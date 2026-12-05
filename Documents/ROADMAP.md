@@ -97,6 +97,11 @@ Send the requests early; the work continues while waiting.
 6. **QGIS on PostGIS.** Re-point the project's vector layers to PostGIS and store styles in the database's `layer_styles` table. s12/s13 still export a file-based rebuild kit.
 
 ## Phase 3. Web dashboard (design now, build after Phase 2)
+**Status 2026-12-05: prototype running locally** (DASHBOARD.md).
+- **Stack:** Martin + TiTiler + FastAPI + Caddy on :8080.
+- **Tabs:** map (17 grid layers, 7 overlays), charts (action area, SMA coverage, 2008–2026 compliance), weight-slider scenario, about.
+- **Checks:** all routes PASS; screenshots in Documents/images.
+- **Next:** read-only database role; deploy to Jetstream2 or share through ngrok.
 **Architecture (recommended):**
 - **Data:** PostGIS + COGs.
 - **Map tiles:**

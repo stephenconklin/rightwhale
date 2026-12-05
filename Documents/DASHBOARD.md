@@ -1,0 +1,56 @@
+# Web dashboard (ROADMAP Phase 3)
+
+A live dashboard served from the PostGIS database and the COGs, as one Docker Compose stack. It runs on the Mac (OrbStack) now and can move unchanged to a Linux server (Jetstream2).
+
+## Start / stop / share
+```
+cd ~/Documents/ConklinGeospatial/Projects/RightWhale/infra
+docker compose --profile dashboard up -d --build     # db + Martin + TiTiler + API + Caddy
+open http://localhost:8080                           # the dashboard
+docker compose --profile dashboard stop              # stop (data stays in the db volume)
+ngrok http 8080                                      # share a temporary public link (needs an ngrok account)
+```
+Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`. The map position is kept in the URL (`#zoom/lat/lon`).
+
+## Architecture
+| Service | Image | Role |
+|---|---|---|
+| db | imresamu/postgis:17-3.5 | PostGIS (DATABASE.md) |
+| martin | ghcr.io/maplibre/martin | Vector tiles: tables and views in `reference`, `regulatory`, `science`, `web`, plus the function `grid.cell_tiles` (any grid layer, by query parameters) |
+| titiler | ghcr.io/developmentseed/titiler | Raster tiles from `Data/cogs` (hillshade relief; grid layers at zooms below 7, with an interval colormap) |
+| api | built from `infra/api` (FastAPI) | JSON endpoints and the web page (`infra/api/static/index.html`; MapLibre GL JS + Chart.js from jsDelivr) |
+| web | caddy:2 | Single entry point on 127.0.0.1:8080. Routes: `/tiles/*` → Martin, `/cog/*` → TiTiler, everything else → API |
+
+The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells made tiles of up to 1.4 MB there, and as vector cells from zoom 7. Clicking the map at any zoom shows the cell's values across months (`/api/cell_at`).
+
+## Tabs
+- **Map:**
+  - 17 grid layers: density (two eras), relative risk (annual and monthly traffic), speed-weighted risk, cumulative index, U.S. and Canadian traffic, monthly traffic share, density change, bottom-temperature change, trend and recent change, depth.
+  - Period picker.
+  - Colour classes: quantiles of non-zero values above 0.1% of the maximum, or a diverging scale centred on 0.
+  - Overlays: critical habitat, SMAs, Canada 2026 zones, action area, Boston TSS corridors, DFO 2025 habitat, OBIS sightings. Hand-made layers carry an **unofficial** tag.
+- **Charts:**
+  - Action area by month: whales; risk with annual vs monthly traffic.
+  - Share of risk inside active SMAs: plain and speed-weighted.
+  - Speed-zone compliance 2008–2026 for any SMA (NOAA metrics).
+- **Scenario:** sliders for the cumulative-index stressor weights. The action-area index is recomputed in PostGIS (`results.cumulative_scenario`) and compared with the default weights.
+- **About:** caveats and the database load history.
+
+## API (`/api/docs` has the interactive list)
+| Endpoint | Returns |
+|---|---|
+| health, layers | Vintage; grid variables and their periods |
+| layer_stats, layer_cog | Colour breaks; COG path for the raster view |
+| cell, cell_at | One cell's values across periods |
+| action_area, sma_coverage, compliance, cumulative, ch_units, runs | Chart data |
+
+## Checks (2026-12-05)
+- **Every route through Caddy answered 200:** the 9 API endpoints, 19 Martin sources, the grid tile function, a TiTiler tile, and the page. A 204 means the tile has no features.
+- **Rendering:** headless Chrome screenshots (Data/_verify/dashboard_*.png and Documents/images/) show the map, charts and scenario tabs with no console errors.
+- **Database functions:** checked by s34. The scenario function reproduces the pipeline's cumulative index within 0.47%, and the tile function returns tiles.
+
+## Before making it public
+- **Read-only access:** done 2026-12-05. The API and Martin connect as `rw_reader` (SELECT and EXECUTE only; password in infra/.env; grants re-applied by s34 after each load).
+- **HTTPS:** on a server, put Caddy on a real domain (it obtains TLS certificates automatically) and keep port 5433 closed.
+- **Content:** the OBIS layer shows individual sighting points (public data, CC BY/CC0 by dataset). NARWC data, if obtained, must only be shown aggregated (DATA_REQUESTS.md).
+- **Licences:** credit the sources on the page: Duke MGEL (CC BY 4.0), MarineCadastre, DFO (OGL-Canada), Copernicus Marine, GEBCO, NOAA.

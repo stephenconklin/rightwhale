@@ -8,7 +8,7 @@ env_path, svc_path = os.path.join(HERE, '.env'), os.path.join(HERE, 'pg_service.
 if not os.path.exists(env_path):
     pw = secrets.token_urlsafe(24)
     with open(env_path, 'w') as f:
-        f.write(f'POSTGRES_DB=rightwhale\nPOSTGRES_USER=rw\nPOSTGRES_PASSWORD={pw}\n')
+        f.write(f'POSTGRES_DB=rightwhale\nPOSTGRES_USER=rw\nPOSTGRES_PASSWORD={pw}\nREADER_USER=rw_reader\nREADER_PASSWORD={secrets.token_urlsafe(24)}\n')
     os.chmod(env_path, 0o600)
     print('wrote', env_path, '(password generated; not shown)')
 cfg = dict(l.strip().split('=', 1) for l in open(env_path) if '=' in l)

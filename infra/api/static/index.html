@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>North Atlantic right whale: vessel-strike risk dashboard</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root { --ink:#1d2a33; --muted:#5b6b75; --line:#d5dde2; --accent:#0b5d8c; --bg:#f6f8f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); display:grid; grid-template-columns: 400px 1fr; height:100vh; }
+  aside { border-right:1px solid var(--line); overflow-y:auto; background:#fff; }
+  header { padding:14px 16px 8px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0 0 4px; }
+  header p { margin:0; color:var(--muted); font-size:12px; }
+  nav { display:flex; border-bottom:1px solid var(--line); }
+  nav button { flex:1; padding:9px 4px; border:0; background:#fff; cursor:pointer; font-weight:600; color:var(--muted); border-bottom:2px solid transparent; }
+  nav button.on { color:var(--accent); border-bottom-color:var(--accent); }
+  section { padding:12px 16px; display:none; }
+  section.on { display:block; }
+  label { display:block; font-weight:600; margin:10px 0 4px; font-size:12px; }
+  select, input[type=range] { width:100%; }
+  select { padding:5px; border:1px solid var(--line); border-radius:4px; background:#fff; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .chk { display:flex; align-items:center; gap:6px; margin:3px 0; font-size:13px; }
+  .note { color:var(--muted); font-size:12px; margin:6px 0; }
+  .tag { display:inline-block; font-size:10px; padding:1px 5px; border-radius:3px; background:#fbe9e7; color:#a33; margin-left:4px; }
+  #legend { margin-top:8px; font-size:12px; }
+  #legend .bar { display:flex; height:12px; border:1px solid var(--line); }
+  #legend .bar div { flex:1; }
+  #legend .ticks { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; }
+  canvas { margin:6px 0 14px; }
+  h3 { font-size:13px; margin:14px 0 2px; }
+  #map { height:100vh; }
+  .maplibregl-popup-content { font-size:12px; }
+  table.kv td { padding:1px 6px 1px 0; }
+  .err { color:#a33; }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>North Atlantic right whale — vessel-strike risk</h1>
+    <p>Practice analysis by Stephen Conklin (Conklin Geospatial). Relative indices, not strike probabilities. <span id="vintage"></span></p>
+  </header>
+  <nav><button data-tab="map" class="on">Map</button><button data-tab="charts">Charts</button><button data-tab="scenario">Scenario</button><button data-tab="about">About</button></nav>
+
+  <section id="tab-map" class="on">
+    <label for="layer">Grid layer (5 km)</label>
+    <select id="layer"></select>
+    <label for="period">Period</label>
+    <select id="period"></select>
+    <label for="opacity">Opacity</label>
+    <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.8">
+    <div id="legend"></div>
+    <p class="note" id="layernote"></p>
+    <h3>Overlays</h3>
+    <div id="overlays"></div>
+    <p class="note">Click a grid cell for its values across months.</p>
+  </section>
+
+  <section id="tab-charts">
+    <h3>Action area, by month</h3>
+    <p class="note">Expected whales (Duke 2010–2019) and relative risk with annual vs monthly vessel traffic (2025 AIS).</p>
+    <canvas id="c-aa" height="220"></canvas>
+    <h3>Risk inside active U.S. Seasonal Management Areas</h3>
+    <p class="note">Share of modeled relative risk inside zones that are active that month; speed-weighted uses the lethality of observed vessel speeds.</p>
+    <canvas id="c-sma" height="200"></canvas>
+    <h3>Speed-zone compliance, 2008–2026 (NOAA metrics)</h3>
+    <label for="zone">Seasonal Management Area</label>
+    <select id="zone"></select>
+    <p class="note">Share of distance travelled by vessels ≥ 65 ft above 10 knots (and above 12 knots) while the zone was active, by season (November–October).</p>
+    <canvas id="c-comp" height="200"></canvas>
+  </section>
+
+  <section id="tab-scenario">
+    <h3>Cumulative-index weights</h3>
+    <p class="note">Index = expected whales × (w<sub>vessel</sub>·vessel traffic + w<sub>gear</sub>·fixed fishing gear + w<sub>wind</sub>·wind leases), stressors rescaled 0–1, summed over the action area. Pipeline default 1, 1, 0.3.</p>
+    <label>Vessel traffic <span id="wv-v">1</span></label><input id="wv" type="range" min="0" max="3" step="0.1" value="1">
+    <label>Fixed fishing gear <span id="wg-v">1</span></label><input id="wg" type="range" min="0" max="3" step="0.1" value="1">
+    <label>Wind leases <span id="ww-v">0.3</span></label><input id="ww" type="range" min="0" max="3" step="0.1" value="0.3">
+    <canvas id="c-cum" height="230"></canvas>
+    <p class="note" id="cum-note"></p>
+  </section>
+
+  <section id="tab-about">
+    <h3>What this shows</h3>
+    <p class="note">Monthly right whale density (Duke University MGEL model v12.2), vessel traffic (MarineCadastre AIS 2025; DFO AIS 2025 for Canada), fishing gear, wind leases, ocean temperature (GLORYS12) and management areas, on the model's 5 km grid. Data are processed by a scripted, verified pipeline and served from PostGIS.</p>
+    <h3>Read with care</h3>
+    <ul class="note">
+      <li>Risk values are relative rankings (whales × traffic), not strike or mortality probabilities.</li>
+      <li>The density model covers U.S. waters and Canadian basins only in Aug–Sep; it does not cover the Gulf of St. Lawrence.</li>
+      <li>Layers marked <span class="tag">unofficial</span> were digitized or typed by hand from published documents (DFO 2025 important habitat, pre-2007 Boston lanes, Canada 2026 zones).</li>
+      <li>Monthly traffic spreads the annual transit count by each cell's monthly share of AIS track segments.</li>
+      <li>Sightings (OBIS) reflect survey effort as well as whales.</li>
+    </ul>
+    <h3>Data loads</h3>
+    <div id="runs" class="note"></div>
+  </section>
+</aside>
+<div id="map"></div>
+
+<script>
+const O = location.origin;
+const api = p => fetch(O + p).then(r => { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); });
+let VINTAGE = null, charts = {};
+
+// friendly layer catalogue: [label, variable, default period, kind]  kind: seq | div | pct
+const LAYERS = [
+  ['Whale density 2010–2019 (per 100 km²)', 'duke_density_2010_2019', '04', 'seq'],
+  ['Whale density 2003–2009 (per 100 km²)', 'duke_density_2003_2009', '04', 'seq'],
+  ['Relative risk (annual traffic)', 'risk__risk_index', '04', 'seq'],
+  ['Relative risk, annual sum', 'risk__risk_index_annual_sum', 'annual', 'seq'],
+  ['Relative risk (monthly traffic)', 'risk_monthly_traffic__risk_mt', '04', 'seq'],
+  ['Speed-weighted risk', 'risk_speed__risk_speedweighted', '04', 'seq'],
+  ['Speed-weighted risk outside active SMAs (annual)', 'risk_speed__risk_speedweighted_outside_active_sma_annual', 'annual', 'seq'],
+  ['Cumulative index', 'cumulative__cumulative_index', '04', 'seq'],
+  ['U.S. AIS transits (2025 mean, per 100 m cell)', 'ais_2025_mean_transits_5km', 'all', 'seq'],
+  ['Canadian AIS vessels/day (DFO 2025)', 'dfo_ais__dfo_ais_2025_vpd', '08', 'seq'],
+  ['Monthly share of U.S. traffic', 'risk_monthly_traffic__traffic_share', '07', 'seq'],
+  ['Density change 2010s − 2000s, annual', 'change__narw_density_change_annual_2010s_minus_2000s', 'all', 'div'],
+  ['Density change, summer (JJA)', 'change__narw_density_change_summer_jja_2010s_minus_2000s', 'all', 'div'],
+  ['Bottom temperature change 2010–20 − 2003–10 (°C)', 'temperature__bottomt_annual_change_5km_cetmap', 'all', 'div'],
+  ['Bottom temperature trend 2004–2026 (°C/decade)', 'temperature__bottomt_trend_2004_2026_c_per_decade_5km_cetmap', 'all', 'div'],
+  ['Bottom temperature, recent change (WY2021–26 vs 2011–20)', 'temperature__bottomt_recent_change_wy2021_2026_vs_wy2011_202', 'all', 'div'],
+  ['Depth (m)', 'covariates__cov_depth_m_5km', 'all', 'seq'],
+];
+const SEQ = ['#fff7bc','#fee391','#fec44f','#fe9929','#ec7014','#cc4c02','#993404','#662506'];
+const DIV = ['#2166ac','#4393c3','#92c5de','#d1e5f0','#fddbc7','#f4a582','#d6604d','#b2182b'];
+const MONTHS = ['01','02','03','04','05','06','07','08','09','10','11','12'];
+const MNAME = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'May','06':'Jun','07':'Jul','08':'Aug','09':'Sep','10':'Oct','11':'Nov','12':'Dec','annual':'Annual','all':'—'};
+
+const OVERLAYS = [
+  // [id, label, martin source, type, paint, visible, unofficial]
+  ['ch', 'Critical habitat (U.S. + Canada)', 'narw_critical_habitat_us_ca', 'line', {'line-color':'#c62828','line-width':1.6,'line-dasharray':[3,2]}, true],
+  ['sma', 'U.S. Seasonal Management Areas', 'speed_zones_us_sma', 'line', {'line-color':'#1565c0','line-width':1.4}, true],
+  ['ca', 'Canada 2026 Gulf of St. Lawrence zones', 'speed_zones_ca_tc_2026', 'line', {'line-color':'#6a1b9a','line-width':1.2}, false, true],
+  ['aa', 'Action area (mock)', 'action_area', 'line', {'line-color':'#111','line-width':2}, true],
+  ['tss', 'Boston TSS corridors (pre-2007 vs current)', 'boston_tss_corridors', 'line', {'line-color':'#00695c','line-width':1.5}, false, true],
+  ['dfo', 'DFO 2025 important habitat', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#ef6c00','line-width':1.2}, false, true],
+  ['obs', 'OBIS sightings', 'sightings', 'circle', {'circle-radius':2,'circle-color':'#333','circle-opacity':0.5}, false],
+];
+
+const map = new maplibregl.Map({
+  container: 'map', center: [-66, 42.5], zoom: 4.6, hash: true,
+  style: { version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+    sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dde8ef' } }] }
+});
+map.addControl(new maplibregl.NavigationControl(), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+function tiles(path) { return [O + '/tiles/' + path + '/{z}/{x}/{y}']; }
+
+map.on('load', async () => {
+  try { const h = await api('/api/health'); VINTAGE = h.vintage; document.getElementById('vintage').textContent = 'Data: ' + h.vintage; }
+  catch (e) { document.getElementById('vintage').innerHTML = '<span class="err">API not reachable</span>'; return; }
+  // relief from the GEBCO hillshade COG (TiTiler)
+  const hs = `/cogs/${VINTAGE}/covariates/gebco2026_hillshade_1km_range_laea.tif`;
+  map.addSource('hillshade', { type: 'raster', tileSize: 256,
+    tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'] });
+  map.addLayer({ id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-opacity': 0.35 } });
+  map.addSource('land', { type: 'vector', tiles: tiles('ref_land_ne10m'), maxzoom: 10 });
+  // low zooms: raster tiles from the layer's COG (TiTiler); zoom >= 7: vector cells (Martin)
+  map.addSource('grid', { type: 'vector', tiles: [O + '/tiles/cell_tiles/{z}/{x}/{y}?variable=x'], maxzoom: 10 });
+  map.addLayer({ id: 'grid', type: 'fill', source: 'grid', 'source-layer': 'cells', minzoom: 7, paint: { 'fill-color': '#ccc', 'fill-opacity': 0.8 } });
+  map.addLayer({ id: 'land', type: 'fill', source: 'land', 'source-layer': 'ref_land_ne10m', paint: { 'fill-color': '#e8e4da', 'fill-outline-color': '#b9b3a6' } });
+  const box = document.getElementById('overlays');
+  for (const [id, label, src, type, paint, vis, unoff] of OVERLAYS) {
+    map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12 });
+    map.addLayer({ id, type, source: id, 'source-layer': src, paint, layout: { visibility: vis ? 'visible' : 'none' } });
+    const d = document.createElement('div'); d.className = 'chk';
+    d.innerHTML = `<input type="checkbox" id="ov-${id}" ${vis ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${label}${unoff ? '<span class="tag">unofficial</span>' : ''}</label>`;
+    d.querySelector('input').onchange = e => map.setLayoutProperty(id, 'visibility', e.target.checked ? 'visible' : 'none');
+    box.appendChild(d);
+  }
+  await initLayers();
+  map.on('click', onCellClick);
+  map.on('mouseenter', 'grid', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'grid', () => map.getCanvas().style.cursor = '');
+});
+
+let AVAIL = {};
+async function initLayers() {
+  const rows = await api('/api/layers'); rows.forEach(r => AVAIL[r.variable] = r.periods);
+  const sel = document.getElementById('layer');
+  LAYERS.filter(l => AVAIL[l[1]]).forEach((l, i) => { const o = document.createElement('option'); o.value = i; o.textContent = l[0]; sel.appendChild(o); });
+  sel.onchange = () => { fillPeriods(); applyLayer(); };
+  document.getElementById('period').onchange = applyLayer;
+  document.getElementById('opacity').oninput = e => { map.setPaintProperty('grid', 'fill-opacity', +e.target.value); if (map.getLayer('gridr')) map.setPaintProperty('gridr', 'raster-opacity', +e.target.value); };
+  fillPeriods(); applyLayer();
+}
+function current() { return LAYERS.filter(l => AVAIL[l[1]])[+document.getElementById('layer').value]; }
+function fillPeriods() {
+  const [, v, def] = current(); const ps = AVAIL[v]; const p = document.getElementById('period'); p.innerHTML = '';
+  ps.forEach(x => { const o = document.createElement('option'); o.value = x; o.textContent = MNAME[x] || x; if (x === def) o.selected = true; p.appendChild(o); });
+}
+async function applyLayer() {
+  const [label, v, , kind] = current(); const per = document.getElementById('period').value;
+  const st = await api(`/api/layer_stats?variable=${encodeURIComponent(v)}&period=${per}`);
+  let breaks, cols;
+  if (kind === 'div') { const m = st.q[6] !== null ? Math.max(Math.abs(st.q[0]), Math.abs(st.q[6])) : st.maxabs; breaks = [-0.75,-0.5,-0.25,0,0.25,0.5,0.75].map(f => f * m); cols = DIV; }
+  else { const q = (st.qpos || st.q).filter(x => x !== null); breaks = [...new Set(q.map(x => +x.toPrecision(2)))]; cols = SEQ.slice(SEQ.length - breaks.length - 1); }
+  const expr = ['step', ['get', 'value'], cols[0]]; breaks.forEach((b, i) => expr.push(b, cols[i + 1]));
+  map.getSource('grid').setTiles([`${O}/tiles/cell_tiles/{z}/{x}/{y}?variable=${encodeURIComponent(v)}&period=${per}&vintage=${encodeURIComponent(VINTAGE)}`]);
+  map.setPaintProperty('grid', 'fill-color', kind === 'seq' ? ['case', ['<=', ['get', 'value'], 0], 'rgba(0,0,0,0)', expr] : expr);
+  // the same classes as a TiTiler interval colormap for the low-zoom raster view
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const edges = [-1e30, ...breaks, 1e30]; const cm = [];
+  if (kind === 'seq') cm.push([[-1e30, 1e-30], [0, 0, 0, 0]]);
+  for (let i = 0; i < edges.length - 1; i++) cm.push([[kind === 'seq' && i === 0 ? 1e-30 : edges[i], edges[i + 1]], [...rgb(cols[i]), 255]]);
+  try {
+    const c = await api(`/api/layer_cog?variable=${encodeURIComponent(v)}&period=${per}`);
+    const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(JSON.stringify(cm))}`;
+    if (map.getSource('gridr')) map.getSource('gridr').setTiles([url]);
+    else { map.addSource('gridr', { type: 'raster', tileSize: 256, tiles: [url] });
+           map.addLayer({ id: 'gridr', type: 'raster', source: 'gridr', maxzoom: 7, paint: { 'raster-opacity': +document.getElementById('opacity').value, 'raster-resampling': 'nearest' } }, 'grid'); }
+    map.setLayoutProperty('gridr', 'visibility', 'visible'); map.setLayerZoomRange('grid', 7, 24);
+  } catch (e) { if (map.getLayer('gridr')) map.setLayoutProperty('gridr', 'visibility', 'none'); map.setLayerZoomRange('grid', 0, 24); }
+  const fmt = x => Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toFixed(1) : x.toPrecision(2);
+  document.getElementById('legend').innerHTML = `<div class="bar">${cols.slice(0, breaks.length + 1).map(c => `<div style="background:${c}"></div>`).join('')}</div>
+     <div class="ticks"><span>${kind === 'seq' ? '> 0' : fmt(-Math.abs(breaks[0]) * 4 / 3)}</span>${breaks.map(b => `<span>${fmt(b)}</span>`).join('')}<span></span></div>`;
+  document.getElementById('layernote').textContent = `${st.n.toLocaleString()} cells; range ${fmt(st.min)} to ${fmt(st.max)}.` + (kind === 'seq' ? ' Classes are quantiles of non-zero cells; zero cells transparent.' : ' Diverging scale centred on 0.');
+}
+async function onCellClick(e) {
+  const [label, v] = current();
+  const r = await api(`/api/cell_at?lon=${e.lngLat.lng}&lat=${e.lngLat.lat}&variable=${encodeURIComponent(v)}`);
+  if (!r.cell_id || !r.values.length) return;
+  const rows = r.values.map(x => `<tr><td>${MNAME[x.period] || x.period}</td><td>${(+x.value).toPrecision(3)}</td></tr>`).join('');
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<b>${label}</b><br>cell ${r.cell_id}<table class="kv">${rows}</table>`).addTo(map);
+}
+
+// ---------- tabs ----------
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'charts') drawCharts();
+  if (b.dataset.tab === 'scenario') drawScenario();
+  if (b.dataset.tab === 'about') drawRuns();
+});
+const ML = ['J','F','M','A','M','J','J','A','S','O','N','D'];
+function mk(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart(document.getElementById(id), cfg); }
+
+let chartsDone = false;
+async function drawCharts() {
+  if (chartsDone) return; chartsDone = true;
+  const aa = await api('/api/action_area');
+  mk('c-aa', { type: 'line', data: { labels: ML, datasets: [
+      { label: 'Expected whales', data: aa.map(r => r.expected_whales), yAxisID: 'y1', borderColor: '#0b5d8c', backgroundColor: '#0b5d8c' },
+      { label: 'Risk, annual traffic', data: aa.map(r => r.risk_annual_traffic), yAxisID: 'y', borderColor: '#d84315', backgroundColor: '#d84315' },
+      { label: 'Risk, monthly traffic', data: aa.map(r => r.risk_monthly_traffic), yAxisID: 'y', borderColor: '#ef9a9a', backgroundColor: '#ef9a9a', borderDash: [5, 3] } ] },
+    options: { interaction: { mode: 'index', intersect: false }, scales: { y: { title: { display: true, text: 'relative risk' } }, y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'whales' } } } } });
+  const sm = await api('/api/sma_coverage');
+  mk('c-sma', { type: 'bar', data: { labels: ML, datasets: [
+      { label: '% of risk in active SMAs', data: sm.map(r => r.pct_in_active_sma), backgroundColor: '#90caf9' },
+      { label: '% of speed-weighted risk', data: sm.map(r => r.pct_speedweighted_risk_in_active_sma), backgroundColor: '#1565c0' } ] },
+    options: { scales: { y: { max: 100, title: { display: true, text: '%' } } } } });
+  const comp = await api('/api/compliance'); const zones = [...new Set(comp.map(r => r.zone_name))];
+  const zs = document.getElementById('zone'); zones.forEach(z => { const o = document.createElement('option'); o.textContent = z; if (z === 'Great South Channel') o.selected = true; zs.appendChild(o); });
+  const drawComp = () => { const rows = comp.filter(r => r.zone_name === zs.value);
+    mk('c-comp', { type: 'line', data: { labels: rows.map(r => r.season.replace('_', '–').replace(/20(\d\d)$/, '$1')), datasets: [
+        { label: '> 10 kn', data: rows.map(r => r.pct_dist_over_10kn), borderColor: '#c62828', backgroundColor: '#c62828' },
+        { label: '> 12 kn', data: rows.map(r => r.pct_dist_over_12kn), borderColor: '#f48fb1', backgroundColor: '#f48fb1' } ] },
+      options: { scales: { y: { min: 0, title: { display: true, text: '% of ≥ 65 ft distance' } } } } }); };
+  zs.onchange = drawComp; drawComp();
+}
+
+let base = null;
+async function drawScenario() {
+  const w = ['wv', 'wg', 'ww'].map(k => +document.getElementById(k).value);
+  ['wv', 'wg', 'ww'].forEach((k, i) => document.getElementById(k + '-v').textContent = w[i]);
+  if (!base) base = await api('/api/cumulative?wv=1&wg=1&ww=0.3');
+  const sc = await api(`/api/cumulative?wv=${w[0]}&wg=${w[1]}&ww=${w[2]}`);
+  mk('c-cum', { type: 'bar', data: { labels: ML, datasets: [
+      { label: 'Default weights (1, 1, 0.3)', data: base.map(r => r.index_total), backgroundColor: '#cfd8dc' },
+      { label: 'Your weights', data: sc.map(r => r.index_total), backgroundColor: '#00897b' } ] },
+    options: { scales: { y: { title: { display: true, text: 'index, action area' } } } } });
+  const t0 = base.reduce((a, r) => a + r.index_total, 0), t1 = sc.reduce((a, r) => a + r.index_total, 0);
+  const peak = sc.reduce((a, r) => r.index_total > a.index_total ? r : a, sc[0]);
+  document.getElementById('cum-note').textContent = `Annual total ${t1.toFixed(0)} (${t0 ? ((t1 / t0 - 1) * 100).toFixed(0) : 0}% vs default); peak month ${ML[peak.month - 1]}. Weights change magnitude far more than timing: the seasonal pattern comes from whale density.`;
+}
+['wv', 'wg', 'ww'].forEach(k => document.getElementById(k).addEventListener('change', drawScenario));
+
+async function drawRuns() {
+  const r = await api('/api/runs');
+  document.getElementById('runs').innerHTML = r.map(x => `run ${x.run_id}: ${x.started.slice(0, 16)} · ${x.status} · commit ${x.git_commit || '—'}<br><span style="font-size:11px">${x.notes || ''}</span>`).join('<br>');
+}
+// open a tab from the link, e.g. /?tab=charts
+const T0 = new URLSearchParams(location.search).get('tab');
+if (T0) { const b = document.querySelector(`nav button[data-tab="${T0}"]`); if (b) b.click(); }
+</script>
+</body>
+</html>

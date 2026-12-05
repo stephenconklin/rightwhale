@@ -1,0 +1,20 @@
+# One entry point for the dashboard (port 8080 on the Mac; share it with `ngrok http 8080`).
+#   /tiles/*  -> Martin (vector tiles from PostGIS; prefix removed)
+#   /cog/*    -> TiTiler (raster tiles from the COGs)
+#   else      -> API + web page
+:8080 {
+	encode gzip
+	handle_path /tiles/* {
+		reverse_proxy martin:3000
+	}
+	handle /cog/* {
+		reverse_proxy titiler:8000
+	}
+	handle {
+		reverse_proxy api:8080
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

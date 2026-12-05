@@ -42,6 +42,23 @@ for root, _, fs in os.walk(SRC):
                     (RUN, os.path.relpath(dst, PROJ), rel.split('/')[0] if '/' in rel else 'root', VINTAGE,
                      d.GetSpatialRef().GetName() if d.GetSpatialRef() else None, d.RasterCount, os.path.getsize(dst), 'Data/processed/' + rel))
         con.commit(); d = o = None
+# Duke density months (raw ERDAS .img) as COGs for the dashboard: NoData (< -1e30) -> -9999
+for era, tag in (('2010-2019', '2010_2019'), ('2003-2009', '2003_2009')):
+    for m in range(1, 13):
+        dst = DST + f'duke/duke_density_{tag}_month{m:02d}.tif'
+        if os.path.exists(dst) and not FORCE: skipped += 1; continue
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        a = duke('density', era, m); a = np.where(np.isfinite(a), a, -9999).astype(np.float32)
+        mem = gdal.GetDriverByName('MEM').Create('', W, H, 1, gdal.GDT_Float32); mem.SetGeoTransform(GT); mem.SetProjection(GRID_WKT)
+        mem.GetRasterBand(1).SetNoDataValue(-9999); mem.GetRasterBand(1).WriteArray(a)
+        gdal.Translate(dst, mem, format='COG', creationOptions=['COMPRESS=DEFLATE', 'PREDICTOR=3', 'BLOCKSIZE=512', 'OVERVIEWS=AUTO', 'RESAMPLING=AVERAGE'])
+        o = gdal.Open(dst); ok = o.GetMetadataItem('LAYOUT', 'IMAGE_STRUCTURE') == 'COG' and np.array_equal(o.ReadAsArray(), a); o = None
+        done += ok; bad += (not ok)
+        res.append([time.strftime('%Y-%m-%d %H:%M'), 's31', f'cog:duke/duke_density_{tag}_month{m:02d}.tif', 'PASS' if ok else 'FAIL', 'from raw Duke .img'])
+        cur.execute("DELETE FROM catalog.files WHERE path=%s AND vintage=%s", (os.path.relpath(dst, PROJ), VINTAGE))
+        cur.execute("INSERT INTO catalog.files (run_id, path, kind, theme, vintage, bands, bytes, loaded_as) VALUES (%s,%s,'cog','duke',%s,1,%s,%s)",
+                    (RUN, os.path.relpath(dst, PROJ), VINTAGE, os.path.getsize(dst), DUKE.format(era=era, eraf=tag, stat='density', m=m)))
+        con.commit()
 with open(PROJ + '/Data/_verify/verification_results.csv', 'a', newline='') as fh: csv.writer(fh).writerows(res)
 for r in res:
     if r[3] != 'PASS': print('FAIL', r[2], r[4])
