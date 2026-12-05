@@ -121,6 +121,8 @@ Send the requests early; the work continues while waiting.
 - Unofficial layers (digitized DFO habitat, pre-2007 TSS) carry visible "unofficial / derived" labels.
 
 ## Phase 4. Species distribution modeling (after Phase 2; data request from Phase 1 helps)
+**Status 2026-12-05: v1 done** (SDM.md): presence–background model (maxnet form) with target-group vs random background; spatial-block CV, temporal test and Duke benchmark; seasonal suitability COGs in PostGIS and the dashboard. Next (v2): NARWC effort data and GAMs, more covariates, monthly maps, response-curve charts, suitability × traffic.
+
 **Goal (decided):** learn the full SDM workflow and show the results in the dashboard. Reaching into Canadian waters and testing drivers (bottom temperature, prey) are possible extensions once v1 works.
 
 **Approach:**

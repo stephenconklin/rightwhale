@@ -45,7 +45,7 @@ def copy_df(df, table):
 
 def create_from_df(df, table):
     typ = lambda s: 'double precision' if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s) else 'text'
-    cur.execute(f'DROP TABLE IF EXISTS {table}')
+    cur.execute(f'DROP TABLE IF EXISTS {table} CASCADE')   # dependent views are recreated by s32/s34
     cur.execute(f'CREATE TABLE {table} (' + ', '.join(f'{c} {typ(df[c])}' for c in df.columns) + ')')
     copy_df(df, table)
 
@@ -53,6 +53,7 @@ def create_from_df(df, table):
 git = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=PROJ, capture_output=True, text=True).stdout.strip()
 cfg = {k: v for k, v in globals().items() if k.isupper() and k in open(PIPE + '/rw_config.py').read() and isinstance(v, (str, int, float, list, tuple, dict))}
 if not VERIFY:
+    cur.execute("UPDATE catalog.runs SET status='failed', finished=now(), notes=coalesce(notes,'') || ' interrupted (found running at next load)' WHERE status='running'")
     cur.execute('INSERT INTO catalog.runs (kind, vintage, git_commit, config) VALUES (%s,%s,%s,%s) RETURNING run_id',
                 ('load', VINTAGE, git, json.dumps(cfg, default=str)))
     RUN = cur.fetchone()[0]; con.commit()

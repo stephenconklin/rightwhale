@@ -14,6 +14,9 @@ AIS_YEAR = 2025
 OBIS_PULL = '2026-12-04'
 OBIS_RECORDS = 24148
 
+# OBIS target-group (other baleen whales) pull date, for the SDM background (s40a)
+OBIS_TG_PULL = '2026-12-05'
+
 # BOEM wind lease outlines pull date
 WIND_PULL = '2026-12-04'
 
@@ -58,6 +61,7 @@ def F(key):
         'ais_raw': f'ais/ais-transit-count-{AIS_YEAR}.tif',
         'ais_5km': f'ais_{AIS_YEAR}_mean_transits_5km.tif',
         'obis': f'obis/obis_eubalaena_glacialis_{OBIS_PULL}.csv',
+        'obis_tg': f'obis/obis_targetgroup_baleen_{OBIS_TG_PULL}.csv',
         'wind': f'wind/boem_wind_lease_outlines_{WIND_PULL}.geojson',
         'fishing': 'cumulative/fishing_{name}_landings_lbs_' + FISHING_YEARS + '.tif',
         'dfo_points': f'dfo_ais/dfo_ais_{DFO_AIS_YEAR}_points.csv',

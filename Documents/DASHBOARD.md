@@ -10,7 +10,7 @@ open http://localhost:8080                           # the dashboard
 docker compose --profile dashboard stop              # stop (data stays in the db volume)
 ngrok http 8080                                      # share a temporary public link (needs an ngrok account)
 ```
-Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`. The map position is kept in the URL (`#zoom/lat/lon`).
+Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<variable>` to open a grid layer (e.g. `/?layer=sdm__sdm_suitability_tg_summer_jja`). The map position is kept in the URL (`#zoom/lat/lon`).
 
 ## Architecture
 | Service | Image | Role |
@@ -46,7 +46,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 
 ## Checks (2026-12-05)
 - **Every route through Caddy answered 200:** the 9 API endpoints, 19 Martin sources, the grid tile function, a TiTiler tile, and the page. A 204 means the tile has no features.
-- **Rendering:** headless Chrome screenshots (Data/_verify/dashboard_*.png and Documents/images/) show the map, charts and scenario tabs with no console errors.
+- **Rendering:** headless Chrome screenshots (Data/_verify/dashboard_*.png and Documents/images/) show the map, charts and scenario tabs with no console errors. Use `--headless=new --use-angle=swiftshader --enable-unsafe-swiftshader`; with `--disable-gpu` MapLibre gets no WebGL context and the page stays empty.
 - **Database functions:** checked by s34. The scenario function reproduces the pipeline's cumulative index within 0.47%, and the tile function returns tiles.
 
 ## Before making it public

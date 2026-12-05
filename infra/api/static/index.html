@@ -95,6 +95,7 @@
       <li>Layers marked <span class="tag">unofficial</span> were digitized or typed by hand from published documents (DFO 2025 important habitat, pre-2007 Boston lanes, Canada 2026 zones).</li>
       <li>Monthly traffic spreads the annual transit count by each cell's monthly share of AIS track segments.</li>
       <li>Sightings (OBIS) reflect survey effort as well as whales.</li>
+      <li>SDM v1 (species distribution model) is a learning exercise: a presence–background model of OBIS sightings 2010–2019 with depth, slope, distance to the shelf break and seasonal temperature. With target-group background (other baleen whales from the same surveys) it compares right whales with other whales, not with all ocean. Spatial-CV AUC 0.68 (target-group) vs 0.95 (random, inflated by survey effort); see Documents/SDM.md.</li>
     </ul>
     <h3>Data loads</h3>
     <div id="runs" class="note"></div>
@@ -126,6 +127,11 @@ const LAYERS = [
   ['Bottom temperature trend 2004–2026 (°C/decade)', 'temperature__bottomt_trend_2004_2026_c_per_decade_5km_cetmap', 'all', 'div'],
   ['Bottom temperature, recent change (WY2021–26 vs 2011–20)', 'temperature__bottomt_recent_change_wy2021_2026_vs_wy2011_202', 'all', 'div'],
   ['Depth (m)', 'covariates__cov_depth_m_5km', 'all', 'seq'],
+  ['SDM v1 suitability, spring (target-group background)', 'sdm__sdm_suitability_tg_spring_mam', 'all', 'seq'],
+  ['SDM v1 suitability, summer (target-group background)', 'sdm__sdm_suitability_tg_summer_jja', 'all', 'seq'],
+  ['SDM v1 suitability, fall (target-group background)', 'sdm__sdm_suitability_tg_fall_son', 'all', 'seq'],
+  ['SDM v1 suitability, winter (target-group background)', 'sdm__sdm_suitability_tg_winter_djf', 'all', 'seq'],
+  ['SDM v1 suitability, spring (random background)', 'sdm__sdm_suitability_random_spring_mam', 'all', 'seq'],
 ];
 const SEQ = ['#fff7bc','#fee391','#fec44f','#fe9929','#ec7014','#cc4c02','#993404','#662506'];
 const DIV = ['#2166ac','#4393c3','#92c5de','#d1e5f0','#fddbc7','#f4a582','#d6604d','#b2182b'];
@@ -186,6 +192,8 @@ async function initLayers() {
   const rows = await api('/api/layers'); rows.forEach(r => AVAIL[r.variable] = r.periods);
   const sel = document.getElementById('layer');
   LAYERS.filter(l => AVAIL[l[1]]).forEach((l, i) => { const o = document.createElement('option'); o.value = i; o.textContent = l[0]; sel.appendChild(o); });
+  const L0 = new URLSearchParams(location.search).get('layer');   // deep link: ?layer=<variable>
+  if (L0) { const k = LAYERS.filter(l => AVAIL[l[1]]).findIndex(l => l[1] === L0); if (k >= 0) sel.value = k; }
   sel.onchange = () => { fillPeriods(); applyLayer(); };
   document.getElementById('period').onchange = applyLayer;
   document.getElementById('opacity').oninput = e => { map.setPaintProperty('grid', 'fill-opacity', +e.target.value); if (map.getLayer('gridr')) map.setPaintProperty('gridr', 'raster-opacity', +e.target.value); };
