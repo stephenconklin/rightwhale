@@ -101,7 +101,8 @@ Send the requests early; the work continues while waiting.
 - **Stack:** Martin + TiTiler + FastAPI + Caddy on :8080.
 - **Tabs:** map (17 grid layers, 7 overlays), charts (action area, SMA coverage, 2008–2026 compliance), weight-slider scenario, about.
 - **Checks:** all routes PASS; screenshots in Documents/images.
-- **Next:** read-only database role; deploy to Jetstream2 or share through ngrok.
+- **Read-only role** `rw_reader` for Martin and the API: done. SDM layers added (Phase 4).
+- **Next:** share through ngrok (Steve) or deploy to Jetstream2 once an allocation exists.
 **Architecture (recommended):**
 - **Data:** PostGIS + COGs.
 - **Map tiles:**
