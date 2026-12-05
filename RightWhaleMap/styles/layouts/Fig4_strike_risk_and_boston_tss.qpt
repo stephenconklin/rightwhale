@@ -82,7 +82,7 @@
   </LayoutItem>
   <GuideCollection visible="1"/>
  </PageCollection>
- <LayoutItem background="false" blendMode="0" excludeFromExports="0" frame="false" frameJoinStyle="miter" groupUuid="" halign="1" htmlState="1" id="" itemRotation="0" labelText="&lt;b>Whales exposed in the lane corridor&lt;/b> (sum of monthly expected whales within 2.5 nmi of the lane centerline)&lt;br>2003–2009 whale distribution: pre-2007 lanes 18.4 vs current lanes 14.6 → &lt;b>20% fewer&lt;/b>&lt;br>2010–2019 whale distribution: 14.4 vs 9.7 → &lt;b>33% fewer&lt;/b> (March 41%, April 44%)&lt;br>NOAA's 2007 estimate, from 1979–2004 sightings: up to 58% lower risk to right whales.&lt;br>&lt;br>&lt;b>Limits&lt;/b>: density (2010–19) and traffic (2025) come from different years; harbor and canal cells score high partly because 5 km cells mix dense harbor traffic with coastal density; Cape Cod Bay, Dec–May, is a single bay-wide estimate in the model. Pre-2007 lane east of 70°W assumed to continue straight to the current southbound leg." marginX="0" marginY="0" opacity="1" outlineWidthM="0.3,mm" position="163,160,mm" positionLock="false" positionOnPage="163,160,mm" referencePoint="0" size="107,38,mm" templateUuid="{2aa73162-a488-49d6-a256-2163099e943e}" type="65641" uuid="{2aa73162-a488-49d6-a256-2163099e943e}" valign="32" visibility="1" zValue="51">
+ <LayoutItem background="false" blendMode="0" excludeFromExports="0" frame="false" frameJoinStyle="miter" groupUuid="" halign="1" htmlState="1" id="" itemRotation="0" labelText="&lt;b>Whales exposed in the lane corridor&lt;/b> (sum of monthly expected whales within 2.5 nmi of the lane centerline)&lt;br>2003–2009 whale distribution: pre-2007 lanes 18.4 vs current lanes 14.6 → &lt;b>20% fewer&lt;/b>&lt;br>2010–2019 whale distribution: 14.3 vs 9.7 → &lt;b>33% fewer&lt;/b> (March 41%, April 44%)&lt;br>NOAA's 2007 estimate, from 1979–2004 sightings: up to 58% lower risk to right whales.&lt;br>&lt;br>&lt;b>Limits&lt;/b>: density (2010–19) and traffic (2025) come from different years; harbor and canal cells score high partly because 5 km cells mix dense harbor traffic with coastal density; Cape Cod Bay, Dec–May, is a single bay-wide estimate in the model. Pre-2007 lane east of 70°W assumed to continue straight to the current southbound leg." marginX="0" marginY="0" opacity="1" outlineWidthM="0.3,mm" position="163,160,mm" positionLock="false" positionOnPage="163,160,mm" referencePoint="0" size="107,38,mm" templateUuid="{2aa73162-a488-49d6-a256-2163099e943e}" type="65641" uuid="{2aa73162-a488-49d6-a256-2163099e943e}" valign="32" visibility="1" zValue="51">
   <FrameColor alpha="255" blue="0" green="0" red="0"/>
   <BackgroundColor alpha="255" blue="255" green="255" red="255"/>
   <LayoutObject>
@@ -3734,6 +3734,7 @@
  </LayoutItem>
  <customproperties>
   <Option type="Map">
+   <Option name="atlasRasterFormat" type="QString" value="png"/>
    <Option name="curved_polygon_text/recovery_v1" type="QString" value="{&quot;schema&quot;:1,&quot;items&quot;:[]}"/>
    <Option name="singleFile" type="bool" value="true"/>
   </Option>

@@ -30,6 +30,15 @@ DFO_AIS_SERVICE = ('https://egisp.dfo-mpo.gc.ca/arcgis/rest/services/open_data_d
 GLORYS_ERA_FILE = '2003_2020'
 GLORYS_EXT_END = '2026-09'
 
+# GLORYS extension file (temperature_trend / eMOLT) starts at this year; series end comes from GLORYS_EXT_END
+GLORYS_EXT_START = '2021'
+# Water-year windows for the trend and recent-change maps (s20); WY_END follows GLORYS_EXT_END (a WY ends in September)
+TREND_WY_START = 2004
+EARLY_WY = (2004, 2010)
+BASE_WY = (2011, 2020)
+RECENT_WY_START = 2021
+WY_END = int(GLORYS_EXT_END[:4]) if int(GLORYS_EXT_END[5:7]) >= 9 else int(GLORYS_EXT_END[:4]) - 1
+
 # Temperature eras (water years), matched to the Duke eras: label -> ((start year, month), (end year, month))
 TEMP_ERAS = {'2003_2010': ((2003, 10), (2010, 9)), '2010_2020': ((2010, 10), (2020, 9))}
 
@@ -54,6 +63,7 @@ def F(key):
         'dfo_points': f'dfo_ais/dfo_ais_{DFO_AIS_YEAR}_points.csv',
         'dfo_samples': f'dfo_ais/dfo_ais_{DFO_AIS_YEAR}_identify_samples.csv',
         'glorys_era': 'glorys/glorys12_{var}_monthly_' + GLORYS_ERA_FILE + '.nc',
+        'glorys_ext': 'glorys/glorys12_{var}_monthly_' + GLORYS_EXT_START + '_' + GLORYS_EXT_END + '.nc',
         'emolt': f'emolt/emolt_rt_bottom_tow_means_{EMOLT_RANGE}.csv',
         'gazette': f'speed_zones/gazette_{CA_GAZETTE_DATE}.html',
     }[key]

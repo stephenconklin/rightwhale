@@ -68,6 +68,17 @@ The first-pass steps were originally run interactively. They are now scripts, an
 | s09_dfo_2025_habitat.py | DFO 2025 important habitat from CSAS fig. 33, isobath-refined | dfo_2025_important_habitat_digitized |
 | s10_temperature_eras.py | GLORYS era means/changes/p-values; regional tables; NEFSC cross-check | temperature/ |
 | s11_density_change.py | Density change 2010–19 minus 2003–09 | change/ |
+| s01b_check_data_updates.py | Checks every source for a newer release than the versions in rw_config.py | Documents/data_update_check_<date>.csv |
+| s14_speed_zones.py | U.S. SMAs (NOAA OPR) and Canada's Gulf of St. Lawrence zones (Interim Order coordinates) | speed_zones_us_sma, speed_zones_ca_tc_<year> |
+| s15_speed_zone_coverage.py | Risk inside vs outside active U.S. SMAs by month | speedzones/ |
+| s16_speed_zone_canada.py | Gulf of St. Lawrence sightings by Canadian zone class and month | speedzones/gsl_sightings_by_zone_2015_2026.csv |
+| s17_ais_speed_monthly.py | AIS tracks to monthly speed and lethality grids (standalone, background, ~1 h; not in run_all) | ais_speed/ |
+| s18_risk_speed_weighted.py | Speed-weighted risk, monthly and annual | risk_speed/ |
+| s19_uncertainty_ranges.py | Bounds on monthly whales and risk from Duke SE and percentiles | uncertainty/ |
+| s20_temperature_trend.py | GLORYS water-year means, trend, recent change, regional series | temperature/*trend*, *recent_change* |
+| s21_emolt_check.py | GLORYS vs eMOLT bottom sensors | temperature/emolt_vs_glorys_*.csv |
+| s22_export_figures.py | Exports every layout (PDF 300 dpi, PNG 200 dpi); in verify mode compares with Exports/figures | Exports/figures/ |
+| s23_iso_metadata.py | ISO 19115-2 record from the result CSVs | Documents/metadata/ |
 | s12_export_styles.py | QML for every layer, layout templates, manifest | RightWhaleMap/styles/ |
 | s13_build_project.py | Rebuilds the project from styles/ into a new file and checks it | RightWhaleMap_rebuilt.qgz |
 
@@ -91,32 +102,16 @@ This file is the one place to change data versions: the Duke version, AIS year, 
 The project folder is a git repository, created once with `Scripts/git_setup.sh`. Code, documents, styles and the QGIS project are tracked. Data and exports are not; `.gitignore` lists the few small hand-made inputs that are tracked.
 
 ### Run order (full rebuild from raw data)
-1. `s00`–`s11` via `run_all.py`. s07b runs separately, before s07, when the DFO service is reachable.
-2. `speed_zones.py` → `speed_zone_coverage.py` → `speed_zone_canada.py`
-3. `ais_speed_monthly.py` (background, about 1 h) → `risk_speed_weighted.py` → `uncertainty_ranges.py`
-4. `temperature_trend.py` (after the GLORYS extension download) → `emolt_check.py`
-5. `style_sightings.py`, then `fig1_*.py` … `fig5_*.py` with `export(lay, name)`
-6. `make_iso_metadata.py`, `check_data_updates.py`
-7. `s12_export_styles.py`, then `s13_build_project.py` to confirm the project can be rebuilt
+1. **Background downloads, when their sources change:**
+   - `s07b_dfo_ais_sample.py`: /usr/bin/python3; needs the DFO server
+   - `s17_ais_speed_monthly.py`: QGIS Python; about 1 h for a year of AIS tracks
+2. **`Scripts/pipeline/rw.sh`** runs everything else in order:
+   - data steps: s00, s01, s01b, s02–s11, s14–s16, s18–s21
+   - outputs: s22 figure export, s23 metadata
+   - project: s12 style export, s13 project rebuild check
+3. **Authoring tools, only when a figure or style design changes:** `Scripts/fig1..fig5*.py`, `rw_layout.py`, `style_sightings.py`. They rebuild layouts in the open project; save the project afterwards and re-run s12 and s22. Text typed into layouts by hand, such as Fig 4's results box, lives only in the saved project.
 
-### What runs when
-| Kind | Steps | When to re-run |
-|---|---|---|
-| One-time builds (static sources) | s04 Boston TSS from the 2004 chart; s09 DFO 2025 habitat from the report figure; s08 reference layers and hand-placed labels; s07a DFO sample points; s00 CRS setup (cheap, safe to repeat) | Only if the method changes or a better source replaces it (DATA_GAPS.md G1, G4) |
-| Source refresh | s01 + check_data_updates.py (every refresh); s02/s03/s11 (new Duke model or AIS year); s05 (`FORCE_FISHING=True` for new footprints); s07b → s07 (new DFO AIS year, new OBIS pull); s06 (new GEBCO year); s10, temperature_trend.py, emolt_check.py (new GLORYS months); speed_zones.py and the coverage scripts (SMA changes, each year's Canadian Interim Order); ais_speed_monthly.py → risk_speed_weighted.py → uncertainty_ranges.py (new AIS track year) | When check_data_updates.py reports a newer release |
-| Outputs | style_sightings.py, fig1–fig5, make_iso_metadata.py, then s12/s13 | After any analysis step changes |
-
-How runs work:
-- Each step is a standalone script run inside QGIS with `exec`. The exceptions run outside QGIS: `ais_speed_monthly.py` (QGIS's bundled Python, background), `s07b` (/usr/bin/python3, background) and `make_iso_metadata.py` (plain Python).
-- Steps read `Data/raw` and `Data/processed` and overwrite their own outputs.
-- The only built-in skipping:
-  - s01 downloads only missing files.
-  - s05 reuses existing fishing rasters unless `FORCE_FISHING=True`.
-  - s07b resumes from its last sample.
-  - s07 falls back to the previous DFO values if sampling is incomplete.
-- Everything else recomputes; most steps take seconds.
-- There is no automatic dependency tracking, so upstream steps must be re-run first (order above).
-- **Data versions are written into the scripts** (e.g., AIS 2025 file names, the OBIS and wind file dates, Duke v12.2, GLORYS to 2026-09, Canada's 2026 zones, years in figure text). A refresh therefore means editing those names before re-running.
+The originals of the moved scripts are in `Scripts/` with their old names; the pipeline versions in `Scripts/pipeline/` are the ones to use.
 
 ## Key decisions
 See METHODS.md section 1.
@@ -151,3 +146,5 @@ See METHODS.md section 1.
 - 2026-12-04: Data update check: all automated sources current (Duke v12.2, AIS 2025, GLORYS to 2026-09, OBIS, SMAs, GEBCO 2026); population 382 (2025) added to Fig 1.
 - 2026-12-04: GLORYS checked against eMOLT bottom sensors (cooling confirmed, understated by GLORYS); ISO 19115-2 metadata record for the speed-weighted risk product, schema-validated; QGIS layer metadata attached.
 - 2026-12-04: All first-pass steps scripted (Scripts/pipeline s00-s13, run_all.py) and verified against the first-pass outputs: 159 outputs, 134 PASS, 14 CLOSE, 9 DIFF (all explained), 2 new (VERIFICATION.md). Project styles/layouts exported and the project rebuilt from them; legend-label save bug fixed in rw_layout.py.
+- 2026-12-04: Phase 0 (mostly): data versions moved into Scripts/pipeline/rw_config.py (used by s01-s13); headless runner Scripts/pipeline/rw.sh (full verification run in 261 s, identical results); .gitignore + git_setup.sh, private GitHub repo stephenconklin/rightwhale; DATA_GAPS.md and ROADMAP.md added. Next: NEXT_SESSION.md.
+- 2026-12-05: Promotion: Data/processed now holds the scripted pipeline's outputs (first pass kept in Data/_verify/firstpass_snapshot). Later scripts moved into the pipeline (s01b, s14-s23); full Terminal run plus verification passes. Fig 4 text updated (14.3 vs 9.7); figures re-exported. G1 research done, data-request drafts written (DATA_REQUESTS.md).

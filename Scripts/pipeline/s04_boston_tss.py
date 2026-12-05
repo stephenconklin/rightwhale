@@ -127,6 +127,8 @@ def on_circle(pa, pb):
 meet = intersect(p_w, p_e, CFR[1], CFR[2])
 assert GEOD.inv(PC[0], PC[1], *p_w)[2] < RPC, 'west end of the charted band should lie inside the precautionary area'
 p_start = on_circle(p_w, meet)        # where the band's centreline leaves the precautionary area
+log(f'charted band: first full-width column {GEOD.inv(PC[0], PC[1], *p_w)[2] / NMI:.2f} nmi from the precautionary-area centre '
+    '(pre-2007 precautionary area radius was 5 nmi per the 2006 U.S. IMO proposal NAV 52/3; current 6.17 nmi; both schemes are clipped at 6.17 nmi for a like-for-like comparison)')
 log('pre-2007 line start', [round(v, 5) for v in p_start], f'({GEOD.inv(PC[0], PC[1], *p_start)[2] / NMI:.2f} nmi from the precautionary-area centre)',
     '-> meets current southbound leg at', [round(v, 5) for v in meet])
 log('current line start (33 CFR 167.77)', [round(v, 5) for v in CFR[0]], f'({GEOD.inv(PC[0], PC[1], *CFR[0])[2] / NMI:.2f} nmi from centre)')

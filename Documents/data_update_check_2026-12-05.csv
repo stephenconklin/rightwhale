@@ -1,0 +1,15 @@
+id,source,in_project,latest_found,newer_available,how_to_update
+D01,Duke NARW density model,12.2 (2024-03-20),12.2 (2024-03-20),no,"seamap.env.duke.edu/models/Duke/EC; re-run risk, change, uncertainty and figure scripts"
+D04,AIS Vessel Transit Counts (annual),2025,2025,no,"download COG, rebuild ais_*_mean_transits_5km.tif, re-run risk"
+P11,AIS vessel tracks (monthly GeoParquet) for speed,2025-01..2025-12,2026-06,check,Scripts/ais_speed_monthly.py YEAR; use a full calendar year
+D19,GLORYS12 monthly temperature,2026-09,2026-09,no,copernicusmarine subset (see METHODS); re-run Scripts/temperature_trend.py
+D05,OBIS right whale occurrences,"24,148 records (2026-12-04)","24,148 records",no,"re-query OBIS, rebuild sightings layer, re-run style_sightings.py and Fig 1"
+D21,U.S. Seasonal Management Areas,downloaded 2026-12-04,last edit 2026-10-27,no,"Scripts/speed_zones.py, speed_zone_coverage.py; watch the 2026 ANPRM (91 FR 10580) for a proposed rule"
+D08,GEBCO grid,2026,2026,no,download.gebco.net subsets; rebuild covariates/hillshade
+R01,"NARW population estimate (NARW Consortium report card, each Oct-Nov)",382 in 2025 (released 2026-11-16),manual check,check,narwc.org report card; update Fig 1 context line
+R02,NOAA NEFSC population estimate (Linden),1990-2024 report (2025-12-02),manual check,check,repository.library.noaa.gov
+D22,"Transport Canada Gulf of St. Lawrence interim order (annual, ~April)","2026 order (Canada Gazette I, 2026-04-25)",manual check,check,new order each spring; retype Schedule coordinates in Scripts/speed_zones.py
+D18,DFO important habitat science advice,CSAS Res. Doc. 2025/059,manual check,check,publications.gc.ca; check for official GIS release
+R03,"DFO vessel-strike risk, Gulf of St. Lawrence",CSAS SAR 2026/047 (Sep 2026),manual check,check,compare with Canadian zone results
+D09,NOAA NMFS Fishing Footprints,2020-2024 average,manual check,check,Northeast Ocean Data; re-sample if a 2021-2025 layer appears
+D02,U.S. critical habitat,81 FR 4837 (2016),manual check,check,Federal Register; no revision as of 2026-12-04

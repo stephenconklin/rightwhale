@@ -3264,6 +3264,7 @@
  </LayoutItem>
  <customproperties>
   <Option type="Map">
+   <Option name="atlasRasterFormat" type="QString" value="png"/>
    <Option name="curved_polygon_text/recovery_v1" type="QString" value="{&quot;schema&quot;:1,&quot;items&quot;:[]}"/>
    <Option name="singleFile" type="bool" value="true"/>
   </Option>

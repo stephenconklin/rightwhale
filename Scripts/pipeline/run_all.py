@@ -40,10 +40,14 @@ Then the analysis and figure scripts in Scripts/ (they always write to Data/proc
 import os, time, traceback
 
 PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
-STEPS = ['s00_setup', 's01_download_sources', 's02_action_area_density', 's03_ais_risk', 's04_boston_tss', 's05_fishing_cumulative',
-         's06_bathymetry', 's07a_dfo_ais_points', 's07_critical_habitat', 's08_reference_layers', 's09_dfo_2025_habitat',
-         's10_temperature_eras', 's11_density_change', 's12_export_styles', 's13_build_project']
-NO_COMPARE = {'s00_setup', 's01_download_sources', 's07a_dfo_ais_points', 's12_export_styles', 's13_build_project'}   # checked by other means
+STEPS = ['s00_setup', 's01_download_sources', 's01b_check_data_updates', 's02_action_area_density', 's03_ais_risk',
+         's04_boston_tss', 's05_fishing_cumulative', 's06_bathymetry', 's07a_dfo_ais_points', 's07_critical_habitat',
+         's08_reference_layers', 's09_dfo_2025_habitat', 's10_temperature_eras', 's11_density_change',
+         's14_speed_zones', 's15_speed_zone_coverage', 's16_speed_zone_canada', 's18_risk_speed_weighted',
+         's19_uncertainty_ranges', 's20_temperature_trend', 's21_emolt_check', 's22_export_figures', 's23_iso_metadata',
+         's12_export_styles', 's13_build_project']
+# s07b (DFO AIS sampler) and s17 (AIS track speeds) are long downloads run separately in the background; see their docstrings.
+NO_COMPARE = {'s01b_check_data_updates', 's22_export_figures', 's23_iso_metadata', 's00_setup', 's01_download_sources', 's07a_dfo_ais_points', 's12_export_styles', 's13_build_project'}   # checked by other means
 
 
 def _inventory(ver_dir, gpkg):
@@ -124,7 +128,9 @@ if __name__ == '__main__':
         try: params[k] = _json.loads(v)
         except ValueError: params[k] = v
     steps = a.steps
-    if a.start: steps = [s for s in STEPS if s >= a.start.split('_')[0]]
+    if a.start:
+        i0 = next(i for i, s in enumerate(STEPS) if s.startswith(a.start))
+        steps = STEPS[i0:]
     t0 = time.time()
     summary = run(steps, verify=a.verify, params=params or None, quiet=not a.loud)
     print(f'== done in {time.time() - t0:.0f} s')

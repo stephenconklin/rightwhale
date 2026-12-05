@@ -1990,7 +1990,7 @@
     <Option/>
    </customproperties>
   </LayoutObject>
-  <Extent xmax="1619371.29224831005558372" xmin="705681.50883499789051712" ymax="1933041.03007201408036053" ymin="1348279.56868749437853694"/>
+  <Extent xmax="1619371.29224831005558372" xmin="705681.50883499777410179" ymax="1933041.03007201431319118" ymin="1348279.56868749437853694"/>
   <crs>
    <spatialrefsys nativeFormat="Wkt">
     <wkt>PROJCRS["unknown",BASEGEOGCRS["unknown",DATUM["World Geodetic System 1984",ELLIPSOID["WGS 84",6378137,298.257223563,LENGTHUNIT["metre",1]],ID["EPSG",6326]],PRIMEM["Greenwich",0,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8901]]],CONVERSION["unknown",METHOD["Albers Equal Area",ID["EPSG",9822]],PARAMETER["Latitude of false origin",34,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8821]],PARAMETER["Longitude of false origin",-78,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8822]],PARAMETER["Latitude of 1st standard parallel",27.3333333333333,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8823]],PARAMETER["Latitude of 2nd standard parallel",40.6666666666667,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8824]],PARAMETER["Easting at false origin",0,LENGTHUNIT["metre",1],ID["EPSG",8826]],PARAMETER["Northing at false origin",0,LENGTHUNIT["metre",1],ID["EPSG",8827]]],CS[Cartesian,2],AXIS["(E)",east,ORDER[1],LENGTHUNIT["metre",1,ID["EPSG",9001]]],AXIS["(N)",north,ORDER[2],LENGTHUNIT["metre",1,ID["EPSG",9001]]]]</wkt>
@@ -4438,7 +4438,7 @@
     <Option/>
    </customproperties>
   </LayoutObject>
-  <Extent xmax="1246053.23139640060253441" xmin="-370789.25019581918604672" ymax="1289067.10465231304988265" ymin="-605670.17846356972586364"/>
+  <Extent xmax="1246053.23139640060253441" xmin="-370789.25019581918604672" ymax="1289067.10465231304988265" ymin="-605670.17846356960944831"/>
   <crs>
    <spatialrefsys nativeFormat="Wkt">
     <wkt>PROJCRS["unknown",BASEGEOGCRS["unknown",DATUM["World Geodetic System 1984",ELLIPSOID["WGS 84",6378137,298.257223563,LENGTHUNIT["metre",1]],ID["EPSG",6326]],PRIMEM["Greenwich",0,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8901]]],CONVERSION["unknown",METHOD["Albers Equal Area",ID["EPSG",9822]],PARAMETER["Latitude of false origin",34,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8821]],PARAMETER["Longitude of false origin",-78,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8822]],PARAMETER["Latitude of 1st standard parallel",27.3333333333333,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8823]],PARAMETER["Latitude of 2nd standard parallel",40.6666666666667,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8824]],PARAMETER["Easting at false origin",0,LENGTHUNIT["metre",1],ID["EPSG",8826]],PARAMETER["Northing at false origin",0,LENGTHUNIT["metre",1],ID["EPSG",8827]]],CS[Cartesian,2],AXIS["(E)",east,ORDER[1],LENGTHUNIT["metre",1,ID["EPSG",9001]]],AXIS["(N)",north,ORDER[2],LENGTHUNIT["metre",1,ID["EPSG",9001]]]]</wkt>
@@ -5032,6 +5032,7 @@
  </LayoutItem>
  <customproperties>
   <Option type="Map">
+   <Option name="atlasRasterFormat" type="QString" value="png"/>
    <Option name="curved_polygon_text/recovery_v1" type="QString" value="{&quot;schema&quot;:1,&quot;items&quot;:[]}"/>
    <Option name="singleFile" type="bool" value="true"/>
   </Option>

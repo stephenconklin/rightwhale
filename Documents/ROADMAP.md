@@ -24,9 +24,11 @@ Status 2026-12-04: the core pipeline is scripted and verified (VERIFICATION.md),
 **Status 2026-12-04:**
 - **Item 1, versions file:** done as `rw_config.py` (plain Python rather than YAML, so it works without extra packages). Wired into s01–s13.
 - **Item 2, terminal runner:** done (`rw.sh` + `run_all.py` command line). Full verification run passed.
-- **Item 3, git:** `.gitignore` and `Scripts/git_setup.sh` are ready for Steve to run.
-- **Item 4, promotion:** waiting for Steve's decision.
-- **Item 5, later scripts into the pipeline:** next session.
+- **Item 3, git:** done (private repo stephenconklin/rightwhale).
+- **Item 4, promotion:** done 2026-12-05; all PASS on re-check.
+- **Item 5, later scripts into the pipeline:** done 2026-12-05 (s01b, s14–s23).
+
+**Phase 0 complete.**
 1. **Versions file** `Scripts/pipeline/rw_config.yaml`: one place for every data version, replacing the names written into ~15 scripts.
    - AIS year
    - Duke version

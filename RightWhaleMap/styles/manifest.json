@@ -2531,17 +2531,12 @@
  "themes": {
   "Map: Map": [
    {
-    "id": "Right_whale_critical_habitat__U_S____Canada__54d45fb0_49c0_49dc_971d_5a8798b7c373",
+    "id": "Place_names_b0d25e17_48f9_416d_bbba_89a94562969b",
     "style": "default",
     "uses_style": true
    },
    {
-    "id": "U_S__states_1_500k__coast__514d9f7a_5a40_4161_99fb_e2163701edf5",
-    "style": "default",
-    "uses_style": true
-   },
-   {
-    "id": "Canada_2026_speed_zones__Transport_Canada__a24bd12f_02c0_49a5_85f0_59142118678b",
+    "id": "Land__Natural_Earth_10m__340b9431_17b7_4899_b1fd_ccd963dbf045",
     "style": "default",
     "uses_style": true
    },
@@ -2556,27 +2551,7 @@
     "uses_style": true
    },
    {
-    "id": "International_boundary_6519d3fb_8367_4a0d_8f17_63ff68fe32af",
-    "style": "default",
-    "uses_style": true
-   },
-   {
-    "id": "GEBCO_2026_hillshade_range_wide__1_km__a18f13fe_e900_4a6b_8431_877d94f86406",
-    "style": "default",
-    "uses_style": true
-   },
-   {
-    "id": "Land__Natural_Earth_10m__340b9431_17b7_4899_b1fd_ccd963dbf045",
-    "style": "default",
-    "uses_style": true
-   },
-   {
-    "id": "GEBCO_2026_elevation_range_wide__1_km__77a5c122_4544_42af_b7d7_063308356746",
-    "style": "default",
-    "uses_style": true
-   },
-   {
-    "id": "U_S__Seasonal_Management_Areas__10_kn__e1e27ecb_9047_49c7_be8c_6a4564685573",
+    "id": "Depth_contours__GEBCO_2026__b90f3161_0c0a_4d03_80b8_2ffb493ba30b",
     "style": "default",
     "uses_style": true
    },
@@ -2591,7 +2566,27 @@
     "uses_style": true
    },
    {
-    "id": "Depth_contours__GEBCO_2026__b90f3161_0c0a_4d03_80b8_2ffb493ba30b",
+    "id": "U_S__Seasonal_Management_Areas__10_kn__e1e27ecb_9047_49c7_be8c_6a4564685573",
+    "style": "default",
+    "uses_style": true
+   },
+   {
+    "id": "Right_whale_critical_habitat__U_S____Canada__54d45fb0_49c0_49dc_971d_5a8798b7c373",
+    "style": "default",
+    "uses_style": true
+   },
+   {
+    "id": "Canada_2026_speed_zones__Transport_Canada__a24bd12f_02c0_49a5_85f0_59142118678b",
+    "style": "default",
+    "uses_style": true
+   },
+   {
+    "id": "GEBCO_2026_hillshade_range_wide__1_km__a18f13fe_e900_4a6b_8431_877d94f86406",
+    "style": "default",
+    "uses_style": true
+   },
+   {
+    "id": "U_S__states_1_500k__coast__514d9f7a_5a40_4161_99fb_e2163701edf5",
     "style": "default",
     "uses_style": true
    },
@@ -2601,7 +2596,12 @@
     "uses_style": true
    },
    {
-    "id": "Place_names_b0d25e17_48f9_416d_bbba_89a94562969b",
+    "id": "International_boundary_6519d3fb_8367_4a0d_8f17_63ff68fe32af",
+    "style": "default",
+    "uses_style": true
+   },
+   {
+    "id": "GEBCO_2026_elevation_range_wide__1_km__77a5c122_4544_42af_b7d7_063308356746",
     "style": "default",
     "uses_style": true
    }

@@ -57,6 +57,17 @@ After the data versions moved into `rw_config.py`, the whole pipeline was run wi
 
 Log: `Data/_verify/headless_full_run.log`
 
+## Promotion (2026-12-05)
+- **Snapshot:** the first-pass outputs were copied to `Data/_verify/firstpass_snapshot/` (962 MB) so they can be restored.
+- **Promotion run:** `rw.sh` in real mode rewrote `Data/processed` from the scripts (157 s, exit 0).
+- **Re-check:** `rw.sh --verify` against the promoted outputs gave **PASS on every output** (s02–s11 and the s13 project checks), so the pipeline gives identical results run to run. Logs: `promotion_run.log`, `post_promotion_verify.log`.
+- **Later scripts (s14–s23):** moved into the pipeline, checked in verification mode against their earlier outputs, then promoted (`new_steps_verify.log`, `promotion_s14_s23.log`).
+  - s14, s16, s19 and s21 PASS.
+  - s15 and s18 are CLOSE: 1–2 cells, from the promoted risk inputs.
+  - s20's regional tables are DIFF: the depth mask comes from the promoted 1 km bathymetry. Regional means move by ≤ 0.14 °C (Cape Cod Bay early era; most ≤ 0.02). The Fig 2 values still round to 9.6 and 7.3 °C.
+  - s22 figures are CLOSE (0.1–0.8% of pixels).
+- **Fig 4 text:** "14.4 vs 9.7" became "14.3 vs 9.7" (2010–19 whales in the pre-2007 corridor). The percentages (20%, 33%, March 41%, April 44%) are unchanged. Figures were re-exported; project rebuild check (s13) all PASS. Log: `figures_styles_rebuild.log`.
+
 ## Explained differences
 
 **s04 Boston TSS (CLOSE ×2, DIFF ×2, NEW ×1).** The script measures chart graticule lines at sub-pixel precision, while the first pass used integer pixels.

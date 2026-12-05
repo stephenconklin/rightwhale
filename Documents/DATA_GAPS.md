@@ -28,8 +28,14 @@ These are places where the data we wanted was not available, could not be downlo
   - The digitized line matches the 1 nmi zone width within about 5%.
   - The eastern end runs off the chart edge and is assumed to join the current southbound leg.
 - **Uncertainty:** probably tens of metres on the centreline (Hausdorff 56 m between the two digitizing methods). The bigger uncertainty is the assumed eastern continuation.
-- **To close:**
-  - The pre-2007 coordinates should be in the **2006 annual edition of 33 CFR Part 167** (govinfo.gov, Code of Federal Regulations annual editions) and in the USCG rulemaking for the 2007 change (Federal Register 2006–07; IMO approval Dec 2006). Typing those coordinates would replace the digitized line with the legal one.
+- **Research, 2026-12-05:**
+  - **CFR:** the Boston TSS was only written into 33 CFR 167.75–.77 in December 2010 (75 FR 77534). The 2006 CFR has no coordinates for it.
+  - **2006 U.S. proposal to the IMO (NAV 52/3):** gives the post-2007 scheme in NAD83 but not the pre-2007 scheme. It says the precautionary area (radius **5 nmi** then; 6.17 nmi in today's CFR) was unchanged in 2007.
+  - **Check against the chart:** the digitized band's first full-width section is 4.45 nmi from the centre, consistent with a charted 5-nmi circle.
+  - **Method unchanged:** both schemes stay clipped at 6.17 nmi so the corridors compare the same stretch of route.
+  - **Remaining source for the original (1973) coordinates:** IMO *Ships' Routeing* (editions before 2007) or IMO circulars of that era. These are not free online; a library or IMO request is needed.
+- **To close (original plan, superseded):**
+  - The pre-2007 coordinates were expected to be in the **2006 annual edition of 33 CFR Part 167** (govinfo.gov, Code of Federal Regulations annual editions) and in the USCG rulemaking for the 2007 change (Federal Register 2006–07; IMO approval Dec 2006). Typing those coordinates would replace the digitized line with the legal one.
   - Another option is to ask NOAA Office of Coast Survey or the USCG First District for an archived ENC (US5MA*) from before July 2007.
   - Once a layer exists, compare it with the digitized line (s04 already computes Hausdorff distance and corridor overlap).
 
