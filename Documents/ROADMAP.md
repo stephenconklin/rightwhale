@@ -45,6 +45,13 @@ Status 2026-12-04: the core pipeline is scripted and verified (VERIFICATION.md),
 5. **Bring the later scripts into the pipeline:** speed zones, coverage, AIS speed, speed-weighted risk, uncertainty, temperature trend, eMOLT, figures and metadata become s15+ with verify mode, so `run_all` covers everything.
 
 ## Phase 1. Data gaps (external requests start now; they take weeks)
+**Status 2026-12-05:**
+- **G1:** researched. Not in the 2006 CFR; the 2006 IMO proposal shows a 5-nmi precautionary circle then, and the chart agrees.
+- **G2:** closed (DFO monthly GeoTIFFs, s07c).
+- **G7:** done (s18b).
+- **G13:** no archive exists; s01c saves dated snapshots of active Slow Zones.
+- **G3/G4/G5-6:** request drafts in DATA_REQUESTS.md, for Steve to send.
+- **New sources found:** NOAA speed-zone vessel metrics 2008–2026; proposed 2022 seasonal speed zones.
 Send the requests early; the work continues while waiting.
 
 | Gap | Action | Who does it | Lead time |
@@ -59,6 +66,11 @@ Send the requests early; the work continues while waiting.
 | G12 shelf names | GNIS / Canadian names for labels | Claude | small |
 
 ## Phase 2. PostGIS integration (~2–3 sessions)
+**Status 2026-12-05: complete.**
+- **Database:** Docker (`imresamu/postgis:17-3.5`) in OrbStack, `sql/01_schema.sql`.
+- **Steps:** s30 load (276/276 PASS), s31 COGs (204), s32 views (match within 0.5%), s33 PostGIS project copy (all valid; renders match).
+- **Docs:** DATABASE.md.
+- **Change from the plan:** `grid.cell_value` uses integer layer IDs and model-domain cells (see DATABASE.md). Vector tables are replaced on each load; grid values keep every vintage.
 1. **Install.** Docker Compose (`postgis/postgis:17-3.5`) is recommended because the same file later deploys the dashboard backend. Postgres.app is the alternative.
    - Credentials go in `~/.pg_service.conf` and `~/.pgpass`, which Steve sets up himself.
    - QGIS connects through the service name.

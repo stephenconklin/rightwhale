@@ -45,8 +45,16 @@ S = RAW + '/' + F('dfo_samples')
 NPTS = sum(1 for _ in open(RAW + '/' + F('dfo_points'))) - 1
 dfo = {u: {m: [] for m in range(1, 13)} for u, _ in UNITS}
 dfo_cell = {u: {m: {} for m in range(1, 13)} for u, _ in UNITS}     # (row, col) -> list of point values
-complete = os.path.exists(S) and sum(1 for _ in open(S)) - 1 >= NPTS
-if complete:
+# Canadian traffic source, in order of preference: (1) DFO monthly rasters averaged to 5 km (s07c), (2) point samples (s07b),
+# (3) the previous table's values. The source used is logged and written to critical_habitat_dfo_ais_source.txt.
+R7 = [IN + f'/dfo_ais/dfo_ais_{DFO_AIS_YEAR}_vpd_month{m:02d}.tif' for m in range(1, 13)]
+USE_RASTER = all(os.path.exists(p) for p in R7)
+VPD = {m: read(R7[m - 1]) for m in range(1, 13)} if USE_RASTER else None
+complete = (not USE_RASTER) and os.path.exists(S) and sum(1 for _ in open(S)) - 1 >= NPTS
+if USE_RASTER:
+    DFO_PREV = None
+    log('DFO traffic source: monthly rasters averaged to 5 km (s07c)')
+elif complete:
     for r in csv.DictReader(open(S)):
         for m in range(1, 13):
             v = r[f'm{m:02d}']
@@ -68,7 +76,12 @@ for era in ('2003-2009', '2010-2019'):
         for u, label in UNITS:
             f = frac[u]; pm = 100 * (f * ok).sum() / f.sum()
             ew = (np.nan_to_num(d) * K * f).sum() if pm > 0 else None
-            if DFO_PREV is None:
+            if USE_RASTER:
+                v = VPD[m]; fw = f * np.isfinite(v)
+                dv = (fw * np.nan_to_num(v)).sum() / fw.sum() if fw.sum() > 0 else None     # area-weighted mean vessels/day
+                # exposure summed cell by cell: expected whales in the cell x the cell's mean vessels/day
+                ex = (np.nan_to_num(d) * K * fw * np.nan_to_num(v)).sum() if fw.sum() > 0 else None
+            elif DFO_PREV is None:
                 dv = np.mean(dfo[u][m]) if dfo[u][m] else None
                 # exposure summed cell by cell: expected whales in the cell x mean vessels/day at the cell's points
                 ex = sum(np.nan_to_num(d[rc]) * K * f[rc] * np.mean(v) for rc, v in dfo_cell[u][m].items()) if dfo_cell[u][m] else None
@@ -79,6 +92,7 @@ for era in ('2003-2009', '2010-2019'):
             out.append([era, m, label, round(pm, 1), '' if ew is None else round(ew, 2), '' if dv is None else round(dv, 3),
                         '' if ua is None else round(ua, 2), '' if (ew is None or ex is None) else round(ex, 3),
                         int(round(f.sum() * CELL_KM2))])   # area from the cell fractions (km2)
+open(PROC + '/critical_habitat_dfo_ais_source.txt', 'w').write('rasters (s07c)\n' if USE_RASTER else 'point samples (s07b)\n' if DFO_PREV is None else 'previous table (fallback)\n')
 write_csv(PROC + '/critical_habitat_monthly_whales_traffic.csv',
           ['density_era', 'month', 'ch_unit', 'pct_area_modeled', 'expected_whales', f'dfo_ais_{DFO_AIS_YEAR}_mean_vessels_per_day',
            f'us_ais_{AIS_YEAR}_mean_transits_annual', 'exposure_whales_x_dfo_vessels_per_day', 'area_km2'], out)

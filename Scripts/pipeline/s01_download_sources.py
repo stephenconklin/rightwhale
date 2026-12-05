@@ -53,6 +53,9 @@ SRC = [
         geometryType='esriGeometryEnvelope', inSR='4326', spatialRel='esriSpatialRelIntersects'), 'geojson', 13, ''),
     ('D18', 'dfo_reports/CSAS_ResDoc_2025_059_NARW_important_habitat.pdf', 'MANUAL', 'manual', None,
      'Ratelle et al. 2025, DFO CSAS Res. Doc. 2025/059 (publications.gc.ca); Fig. 33 image extracted with `pdfimages -png` (p. 58)'),
+    ('D14', f'dfo_ais/TIF_for_Download_Albers_{DFO_AIS_YEAR}.zip',
+     'https://api-proxy.edh-cde.dfo-mpo.gc.ca/catalogue/records/eac8e835-e7c8-450d-96b0-ff42d416c815/attachments/TIF_for_Download_Albers_2025.zip',
+     'file', 78_206_196, 'DFO NW Atlantic vessel density 2025 (open.canada.ca); extract to dfo_ais/tif_<year>/ (s07c). Other years: new record id on open.canada.ca'),
     ('D19', F('glorys_era').format(var='bottomT'), 'CMEMS', 'cmems', None,
      'copernicusmarine subset -i cmems_mod_glo_phy_my_0.083deg_P1M-m -x -103 -X -10 -y 15 -Y 72; bottomT and thetao (-z 0 -Z 1); '
      '2003-01..2020-12 and 2021-01..2026-09 (~/venvs/cmems, user login required)'),

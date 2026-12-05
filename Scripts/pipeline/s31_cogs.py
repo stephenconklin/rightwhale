@@ -1,0 +1,49 @@
+"""Step 31. Cloud-Optimized GeoTIFFs of every processed raster, for the dashboard's raster tiles (TiTiler) and for sharing.
+Data/processed/<path>.tif -> Data/cogs/<vintage>/<path>.tif   (DEFLATE, 512 px tiles, internal overviews; projection unchanged)
+Overview resampling: NEAREST for p-values, masks, fractions and class-like layers; AVERAGE otherwise.
+Each COG is checked (opens as a valid COG layout, same size, values identical to the source) and registered in
+PostGIS catalog.files (kind 'cog'). Existing COGs for the same vintage are rebuilt only if the source is newer, or FORCE."""
+PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+exec(open(PIPE + '/rw_common.py').read())
+import numpy as np, psycopg2, csv
+os.environ.setdefault('PGSERVICEFILE', PROJ + '/infra/pg_service.conf')
+FORCE = globals().get('FORCE', False)
+VINTAGE = f'ais{AIS_YEAR}_duke{DUKE_VERSION}_glorys{GLORYS_EXT_END}_obis{OBIS_PULL}'
+SRC = PROC_REAL; DST = PROJ + f'/Data/cogs/{VINTAGE}/'
+NEAREST = ('pvalue', 'fraction', 'mask', 'share', 'p_lt')
+con = psycopg2.connect(service='rightwhale'); cur = con.cursor()
+cur.execute("SELECT max(run_id) FROM catalog.runs WHERE kind='load' AND vintage=%s", (VINTAGE,)); RUN = cur.fetchone()[0]
+done = bad = skipped = 0; res = []
+for root, _, fs in os.walk(SRC):
+    for f in sorted(fs):
+        if not f.endswith('.tif'): continue
+        src = os.path.join(root, f); rel = os.path.relpath(src, SRC); dst = DST + rel
+        if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src) and not FORCE:
+            skipped += 1; continue
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        rs = 'NEAREST' if any(k in f.lower() for k in NEAREST) else 'AVERAGE'
+        d = gdal.Open(src); dt = d.GetRasterBand(1).DataType
+        pred = '3' if dt in (gdal.GDT_Float32, gdal.GDT_Float64) else '2'
+        gdal.Translate(dst, d, format='COG', creationOptions=['COMPRESS=DEFLATE', f'PREDICTOR={pred}', 'BLOCKSIZE=512',
+                       'OVERVIEWS=AUTO', f'RESAMPLING={rs}', 'BIGTIFF=IF_SAFER', 'NUM_THREADS=ALL_CPUS'])
+        o = gdal.Open(dst)
+        layout = o.GetMetadataItem('LAYOUT', 'IMAGE_STRUCTURE')
+        same = (o.RasterXSize, o.RasterYSize, o.RasterCount) == (d.RasterXSize, d.RasterYSize, d.RasterCount)
+        if same:   # compare values (bands one by one; NaN-safe)
+            for b in range(1, d.RasterCount + 1):
+                a1 = d.GetRasterBand(b).ReadAsArray(); a2 = o.GetRasterBand(b).ReadAsArray()
+                same &= bool(np.array_equal(a1, a2, equal_nan=True) if a1.dtype.kind == 'f' else np.array_equal(a1, a2))
+        ok = layout == 'COG' and same
+        done += ok; bad += (not ok)
+        res.append([time.strftime('%Y-%m-%d %H:%M'), 's31', 'cog:' + rel, 'PASS' if ok else 'FAIL', f'layout={layout}; identical={same}; overview resampling {rs}'])
+        cur.execute("DELETE FROM catalog.files WHERE path=%s AND vintage=%s", (os.path.relpath(dst, PROJ), VINTAGE))
+        cur.execute("INSERT INTO catalog.files (run_id, path, kind, theme, vintage, crs, bands, bytes, loaded_as) "
+                    "VALUES (%s,%s,'cog',%s,%s,%s,%s,%s,%s)",
+                    (RUN, os.path.relpath(dst, PROJ), rel.split('/')[0] if '/' in rel else 'root', VINTAGE,
+                     d.GetSpatialRef().GetName() if d.GetSpatialRef() else None, d.RasterCount, os.path.getsize(dst), 'Data/processed/' + rel))
+        con.commit(); d = o = None
+with open(PROJ + '/Data/_verify/verification_results.csv', 'a', newline='') as fh: csv.writer(fh).writerows(res)
+for r in res:
+    if r[3] != 'PASS': print('FAIL', r[2], r[4])
+log(f'COGs: {done} written and checked, {bad} failed, {skipped} up to date ->', DST)
+con.close()

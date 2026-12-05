@@ -40,6 +40,7 @@ These are places where the data we wanted was not available, could not be downlo
   - Once a layer exists, compare it with the digitized line (s04 already computes Hausdorff distance and corridor overlap).
 
 ### G2. Canadian vessel traffic: DFO service unreachable and a different metric (high)
+**Update 2026-12-05: CLOSED for traffic data.** open.canada.ca has DFO's monthly vessels-per-day GeoTIFFs (1 km, 2013–2025). `s07c_dfo_ais_raster.py` averages them to 5 km and s07 uses them. They agree with the earlier point samples within 1–11%. The metric difference (vessels/day vs transits) remains.
 - **Wanted:** monthly AIS traffic for Canadian critical habitat and the Gulf of St. Lawrence, comparable to the U.S. transit counts.
 - **Problem:**
   - DFO's NW Atlantic Vessel Density 2025 is published only as a MapServer, with no download, so it has to be sampled point by point with `identify` (5,265 points × 12 months).
@@ -95,6 +96,7 @@ These are places where the data we wanted was not available, could not be downlo
   - Re-query OBIS each year (`check_data_updates.py` tracks the record count).
 
 ### G7. U.S. vessel traffic volume is annual only (medium)
+**Update 2026-12-05: DONE.** `s18b_risk_monthly_traffic.py` spreads each cell's annual transits over months by its share of the year's AIS track segments. Action-area traffic is strongly seasonal (2–3% of the year in Dec–Feb, 19% in July). With monthly traffic the action-area risk peak moves from April to May, and the annual total is about 36% lower.
 - **Problem:**
   - MarineCadastre transit counts are annual, so monthly risk applies one year's traffic to every month. Speed is monthly, from the 2025 tracks.
   - Small craft without AIS are under-represented.
@@ -135,5 +137,6 @@ These are places where the data we wanted was not available, could not be downlo
 - **To close:** use names and positions from USGS GNIS (undersea features) and the Canadian Geographical Names Database.
 
 ### G13. U.S. Dynamic Management Areas and Slow Zones not mapped (low–medium)
+**Update 2026-12-05:** NOAA's DMA service (NEFSC_Dynamic_Management_Areas) holds only the currently active zones, with no archive. `s01c_noaa_services.py` saves a dated snapshot each run; a daily scheduled run would build the archive. NOAA's speed-zone vessel metrics (transits and distance by speed class per SMA and month, 2008–2026) were found and fetched; they cover the mandatory zones, not the voluntary ones.
 - **Problem:** these are voluntary and short-lived, so they were not attempted. Only mandatory SMAs are in the coverage analysis.
 - **To close:** NOAA publishes current and historical Slow Zones (RSS and map service). An archive for 2025 would show how much risk outside SMAs fell under voluntary zones.

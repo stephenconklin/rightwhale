@@ -40,14 +40,14 @@ Then the analysis and figure scripts in Scripts/ (they always write to Data/proc
 import os, time, traceback
 
 PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
-STEPS = ['s00_setup', 's01_download_sources', 's01b_check_data_updates', 's02_action_area_density', 's03_ais_risk',
-         's04_boston_tss', 's05_fishing_cumulative', 's06_bathymetry', 's07a_dfo_ais_points', 's07_critical_habitat',
+STEPS = ['s00_setup', 's01_download_sources', 's01b_check_data_updates', 's01c_noaa_services', 's02_action_area_density', 's03_ais_risk',
+         's04_boston_tss', 's05_fishing_cumulative', 's06_bathymetry', 's07a_dfo_ais_points', 's07c_dfo_ais_raster', 's07_critical_habitat',
          's08_reference_layers', 's09_dfo_2025_habitat', 's10_temperature_eras', 's11_density_change',
-         's14_speed_zones', 's15_speed_zone_coverage', 's16_speed_zone_canada', 's18_risk_speed_weighted',
+         's14_speed_zones', 's15_speed_zone_coverage', 's16_speed_zone_canada', 's18_risk_speed_weighted', 's18b_risk_monthly_traffic',
          's19_uncertainty_ranges', 's20_temperature_trend', 's21_emolt_check', 's22_export_figures', 's23_iso_metadata',
-         's12_export_styles', 's13_build_project']
+         's12_export_styles', 's13_build_project', 's30_load_postgis', 's31_cogs', 's32_db_views', 's33_project_postgis']
 # s07b (DFO AIS sampler) and s17 (AIS track speeds) are long downloads run separately in the background; see their docstrings.
-NO_COMPARE = {'s01b_check_data_updates', 's22_export_figures', 's23_iso_metadata', 's00_setup', 's01_download_sources', 's07a_dfo_ais_points', 's12_export_styles', 's13_build_project'}   # checked by other means
+NO_COMPARE = {'s33_project_postgis', 's32_db_views', 's30_load_postgis', 's31_cogs', 's01c_noaa_services', 's01b_check_data_updates', 's22_export_figures', 's23_iso_metadata', 's00_setup', 's01_download_sources', 's07a_dfo_ais_points', 's12_export_styles', 's13_build_project'}   # checked by other means
 
 
 def _inventory(ver_dir, gpkg):

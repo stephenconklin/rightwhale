@@ -28,7 +28,7 @@ Estimate North Atlantic right whale (NARW) exposure to vessel strike risk inside
 - `Scripts/pipeline/` scripted core pipeline s00-s13 + run_all.py
 - `Data/_verify/` verification-mode outputs, comparison results, layout renders
 - `RightWhaleMap/styles/` QML styles, layout templates (.qpt) and manifest for rebuilding the project
-- `Documents/` this README, METHODS.md, DATA_SOURCES.md, QA_LOG.md, FIGURES.md, VERIFICATION.md, DATA_GAPS.md (data we could not get, and how to get it); `metadata/` (ISO 19115-2 record); `data_update_check_<date>.csv` (latest source check)
+- `Documents/` this README, METHODS.md, DATA_SOURCES.md, QA_LOG.md, FIGURES.md, VERIFICATION.md, DATA_GAPS.md (data we could not get, and how to get it), DATA_REQUESTS.md (drafts), DATABASE.md (PostGIS), WORKLOG_<date>.md; `metadata/` (ISO 19115-2 record); `data_update_check_<date>.csv` (latest source check)
 
 ## Scripts (run in the QGIS Python console unless noted)
 | Script | What it does | Main outputs |
@@ -77,6 +77,10 @@ The first-pass steps were originally run interactively. They are now scripts, an
 | s19_uncertainty_ranges.py | Bounds on monthly whales and risk from Duke SE and percentiles | uncertainty/ |
 | s20_temperature_trend.py | GLORYS water-year means, trend, recent change, regional series | temperature/*trend*, *recent_change* |
 | s21_emolt_check.py | GLORYS vs eMOLT bottom sensors | temperature/emolt_vs_glorys_*.csv |
+| s01c_noaa_services.py | NOAA OPR layers: proposed seasonal speed zones (2022), current DMA/Slow Zone snapshot, NEFSC aerial survey design, speed-zone vessel metrics 2008-2026 | Data/raw/noaa_services/, speedzones/noaa_speedzone_*.csv |
+| s07c_dfo_ais_raster.py | DFO monthly vessel-density GeoTIFFs averaged to 5 km (replaces point sampling) | dfo_ais/ |
+| s18b_risk_monthly_traffic.py | Relative risk with monthly traffic (monthly share of AIS track segments) | risk_monthly_traffic/ |
+| s30_load_postgis.py ... s33_project_postgis.py | PostGIS load, COGs, analysis views, PostGIS copy of the project (see DATABASE.md) | database `rightwhale`, Data/cogs/, RightWhaleMap_postgis.qgz |
 | s22_export_figures.py | Exports every layout (PDF 300 dpi, PNG 200 dpi); in verify mode compares with Exports/figures | Exports/figures/ |
 | s23_iso_metadata.py | ISO 19115-2 record from the result CSVs | Documents/metadata/ |
 | s12_export_styles.py | QML for every layer, layout templates, manifest | RightWhaleMap/styles/ |
@@ -148,3 +152,4 @@ See METHODS.md section 1.
 - 2026-12-04: All first-pass steps scripted (Scripts/pipeline s00-s13, run_all.py) and verified against the first-pass outputs: 159 outputs, 134 PASS, 14 CLOSE, 9 DIFF (all explained), 2 new (VERIFICATION.md). Project styles/layouts exported and the project rebuilt from them; legend-label save bug fixed in rw_layout.py.
 - 2026-12-04: Phase 0 (mostly): data versions moved into Scripts/pipeline/rw_config.py (used by s01-s13); headless runner Scripts/pipeline/rw.sh (full verification run in 261 s, identical results); .gitignore + git_setup.sh, private GitHub repo stephenconklin/rightwhale; DATA_GAPS.md and ROADMAP.md added. Next: NEXT_SESSION.md.
 - 2026-12-05: Promotion: Data/processed now holds the scripted pipeline's outputs (first pass kept in Data/_verify/firstpass_snapshot). Later scripts moved into the pipeline (s01b, s14-s23); full Terminal run plus verification passes. Fig 4 text updated (14.3 vs 9.7); figures re-exported. G1 research done, data-request drafts written (DATA_REQUESTS.md).
+- 2026-12-05: Canadian traffic from DFO monthly GeoTIFFs (s07c, G2 closed); monthly U.S. traffic product (s18b, G7); NOAA speed-zone metrics and proposed 2022 zones fetched (s01c); PostGIS database built, loaded and cross-checked (s30-s33, DATABASE.md). Phase 2 complete.
