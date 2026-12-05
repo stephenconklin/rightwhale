@@ -1,0 +1,62 @@
+"""In-situ check of GLORYS12 bottom temperature against eMOLT bottom (fishing-segment) temperatures, 2018-10 to 2026-09.
+eMOLT: erddap.emolt.net eMOLT_RT, segment_type = 3 (gear on the bottom), mean per tow, 40-45.5N, 72-65W (QC'd data only).
+For each tow: GLORYS bottomT in the same month at the nearest 1/12-degree cell, and the GLORYS 2010-10..2020-09 monthly climatology there.
+Outputs Data/processed/temperature/emolt_vs_glorys_*.csv: overall bias/RMSE/correlation, and water-year mean anomalies
+(observed minus climatology, model minus climatology) for tows deeper than 100 m in the Gulf of Maine and for all tows."""
+import csv, collections, numpy as np
+from osgeo import gdal
+gdal.UseExceptions()
+PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+RAW = PROJ + '/Data/raw/glorys/'; OUT = PROJ + '/Data/processed/temperature/'
+E = PROJ + '/Data/raw/emolt/emolt_rt_bottom_tow_means_2018_2026.csv'
+bands = {}
+for f in ('glorys12_bottomT_monthly_2003_2020.nc', 'glorys12_bottomT_monthly_2021_2026-09.nc'):
+    ds = gdal.Open(f'NETCDF:"{RAW + f}":bottomT'); gt = ds.GetGeoTransform()
+    for b in range(1, ds.RasterCount + 1):
+        t = float(ds.GetRasterBand(b).GetMetadata()['NETCDF_DIM_time'])
+        d = str(np.datetime64('1950-01-01T00') + np.timedelta64(int(t), 'h'))
+        bands[(int(d[:4]), int(d[5:7]))] = (RAW + f, b)
+cache = {}
+def grid(y, m):
+    if (y, m) not in cache:
+        f, b = bands[(y, m)]; ds = gdal.Open(f'NETCDF:"{f}":bottomT'); band = ds.GetRasterBand(b)
+        a = band.ReadAsArray().astype(np.float32); nd = band.GetNoDataValue()
+        if nd is not None: a[a == nd] = np.nan
+        a = a * (band.GetScale() or 1.0) + (band.GetOffset() or 0.0); cache[(y, m)] = a
+    return cache[(y, m)]
+clim = {}
+for m in range(1, 13):
+    ys = [y for y in range(2010, 2021) if (2010, 10) <= (y, m) <= (2020, 9)]
+    clim[m] = np.nanmean(np.stack([grid(y, m) for y in ys]), axis=0)
+rows = list(csv.DictReader(open(E)))[1:]
+recs = []
+for r in rows:
+    try: lat, lon, dep, T = float(r['latitude']), float(r['longitude']), float(r['depth']), float(r['temperature'])
+    except ValueError: continue
+    y, m = int(r['time'][:4]), int(r['time'][5:7])
+    if (y, m) not in bands or not (-2 < T < 30): continue
+    c = int((lon - gt[0]) / gt[1]); rr = int((lat - gt[3]) / gt[5])
+    g = grid(y, m)[rr, c]; cl = clim[m][rr, c]
+    if not (np.isfinite(g) and np.isfinite(cl)): continue
+    wy = y + 1 if m >= 10 else y
+    gom = (lat >= 42.0) and (lon >= -70.5) and (lon <= -66.0)
+    recs.append((wy, m, lat, lon, dep, T, g, cl, gom))
+A = np.array([(r[0], r[4], r[5], r[6], r[7], r[8]) for r in recs], float)
+wy, dep, obs, mod, cl, gom = A.T
+def stats_(sel):
+    d = mod[sel] - obs[sel]
+    return dict(n=int(sel.sum()), bias_model_minus_obs=round(float(d.mean()), 2), rmse=round(float(np.sqrt((d ** 2).mean())), 2),
+                r_values=round(float(np.corrcoef(obs[sel], mod[sel])[0, 1]), 3),
+                r_anomalies=round(float(np.corrcoef(obs[sel] - cl[sel], mod[sel] - cl[sel])[0, 1]), 3))
+with open(OUT + 'emolt_vs_glorys_summary.csv', 'w', newline='') as fh:
+    w = csv.writer(fh); w.writerow(['subset', 'n_tows', 'bias_model_minus_obs_C', 'rmse_C', 'r_values', 'r_anomalies'])
+    for name, sel in (('all tows', np.ones_like(wy, bool)), ('Gulf of Maine, depth > 100 m', (gom == 1) & (dep > 100)), ('depth <= 50 m', dep <= 50)):
+        s = stats_(sel); w.writerow([name] + list(s.values())); print(name, s)
+with open(OUT + 'emolt_vs_glorys_wy_anomalies.csv', 'w', newline='') as fh:
+    w = csv.writer(fh); w.writerow(['subset', 'water_year', 'n_tows', 'obs_anomaly_C', 'glorys_anomaly_C'])
+    for name, base in (('Gulf of Maine, depth > 100 m', (gom == 1) & (dep > 100)), ('all tows', np.ones_like(wy, bool))):
+        for y in range(2019, 2027):
+            sel = base & (wy == y)
+            if sel.sum() >= 20:
+                row = [name, y, int(sel.sum()), round(float((obs[sel] - cl[sel]).mean()), 2), round(float((mod[sel] - cl[sel]).mean()), 2)]
+                w.writerow(row); print(row)

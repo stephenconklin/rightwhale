@@ -1,0 +1,41 @@
+name,class,map_scale,priority,source,lon,lat
+Boston,port,both,1,"Hand-placed label point (approximate), not a survey position",-71.060000,42.360000
+Provincetown,port,action,1,"Hand-placed label point (approximate), not a survey position",-70.190000,42.050000
+New Bedford,port,action,1,"Hand-placed label point (approximate), not a survey position",-70.930000,41.640000
+Gloucester,port,action,2,"Hand-placed label point (approximate), not a survey position",-70.660000,42.610000
+Plymouth,town,action,2,"Hand-placed label point (approximate), not a survey position",-70.670000,41.960000
+Hyannis,town,action,2,"Hand-placed label point (approximate), not a survey position",-70.280000,41.650000
+Chatham,town,action,2,"Hand-placed label point (approximate), not a survey position",-69.960000,41.680000
+Portland,port,regional,2,"Hand-placed label point (approximate), not a survey position",-70.260000,43.660000
+Saint John,port,regional,2,"Hand-placed label point (approximate), not a survey position",-66.060000,45.270000
+Halifax,port,regional,1,"Hand-placed label point (approximate), not a survey position",-63.570000,44.650000
+New York,port,regional,1,"Hand-placed label point (approximate), not a survey position",-74.010000,40.710000
+Norfolk,port,regional,2,"Hand-placed label point (approximate), not a survey position",-76.290000,36.850000
+Charleston,port,regional,2,"Hand-placed label point (approximate), not a survey position",-79.930000,32.780000
+Savannah,port,regional,2,"Hand-placed label point (approximate), not a survey position",-81.090000,32.080000
+Brunswick,port,regional,3,"Hand-placed label point (approximate), not a survey position",-81.490000,31.150000
+Jacksonville,port,regional,1,"Hand-placed label point (approximate), not a survey position",-81.660000,30.330000
+Cape Ann,cape,action,2,"Hand-placed label point (approximate), not a survey position",-70.600000,42.630000
+Cape Cod,cape,both,1,"Hand-placed label point (approximate), not a survey position",-70.000000,41.900000
+Nantucket,island,both,1,"Hand-placed label point (approximate), not a survey position",-70.100000,41.280000
+Martha's Vineyard,island,action,1,"Hand-placed label point (approximate), not a survey position",-70.620000,41.400000
+Block Island,island,action,3,"Hand-placed label point (approximate), not a survey position",-71.580000,41.170000
+Cape Hatteras,cape,regional,1,"Hand-placed label point (approximate), not a survey position",-75.530000,35.250000
+Grand Manan,island,regional,3,"Hand-placed label point (approximate), not a survey position",-66.800000,44.700000
+Cape Sable,cape,regional,3,"Hand-placed label point (approximate), not a survey position",-65.620000,43.390000
+Cape Cod Canal,waterway,action,2,"Hand-placed label point (approximate), not a survey position",-70.550000,41.770000
+Massachusetts Bay,water,action,1,"Hand-placed label point (approximate), not a survey position",-70.620000,42.350000
+Cape Cod Bay,water,action,1,"Hand-placed label point (approximate), not a survey position",-70.330000,41.860000
+Nantucket Sound,water,action,2,"Hand-placed label point (approximate), not a survey position",-70.250000,41.470000
+Stellwagen Bank,seafloor,action,1,"Hand-placed label point (approximate), not a survey position",-70.330000,42.350000
+Jeffreys Ledge,seafloor,action,2,"Hand-placed label point (approximate), not a survey position",-70.400000,42.800000
+Great South Channel,seafloor,both,1,"Hand-placed label point (approximate), not a survey position",-69.350000,41.150000
+Nantucket Shoals,seafloor,action,1,"Hand-placed label point (approximate), not a survey position",-69.850000,40.950000
+Georges Bank,seafloor,both,1,"Hand-placed label point (approximate), not a survey position",-67.600000,41.400000
+Gulf of Maine,water,regional,1,"Hand-placed label point (approximate), not a survey position",-68.600000,43.200000
+Bay of Fundy,water,regional,1,"Hand-placed label point (approximate), not a survey position",-65.900000,45.050000
+Gulf of St. Lawrence,water,regional,1,"Hand-placed label point (approximate), not a survey position",-62.300000,47.800000
+Scotian Shelf,seafloor,regional,2,"Hand-placed label point (approximate), not a survey position",-62.400000,43.700000
+Cabot Strait,water,regional,3,"Hand-placed label point (approximate), not a survey position",-59.900000,47.300000
+Southeast U.S. calving grounds,region,regional,1,"Hand-placed label point (approximate), not a survey position",-80.600000,30.900000
+Southern New England wind lease areas,region,action,2,"Hand-placed label point (approximate), not a survey position",-70.550000,40.900000

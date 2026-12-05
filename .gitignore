@@ -1,0 +1,47 @@
+# RightWhale repository: code, documents, styles and the QGIS project are tracked; data is not.
+# Data lives in Data/ (raw downloads, processed outputs) and is rebuilt by Scripts/pipeline (see README "Run order").
+
+# ---- data: ignore everything except a few small hand-made inputs the pipeline needs ----
+Data/*
+!Data/raw/
+Data/raw/*
+!Data/raw/reference/
+Data/raw/reference/*
+!Data/raw/reference/place_labels_handplaced.csv
+!Data/raw/historical_chart/
+Data/raw/historical_chart/*
+!Data/raw/historical_chart/13267-12-2004_gcps.csv
+!Data/raw/historical_chart/13267-12-2004.jpg.points
+!Data/raw/dfo_reports/
+Data/raw/dfo_reports/*
+!Data/raw/dfo_reports/fig33/
+Data/raw/dfo_reports/fig33/*
+!Data/raw/dfo_reports/fig33/*.jgw
+!Data/raw/dfo_reports/fig33/*.pgw
+!Data/raw/dfo_reports/fig33/*_mask.png
+!Data/raw/nefsc_bottom_temp/
+Data/raw/nefsc_bottom_temp/*
+!Data/raw/nefsc_bottom_temp/_download.py
+
+# ---- outputs that scripts regenerate ----
+Exports/
+RightWhaleMap/RightWhaleMap_rebuilt.qgz
+RightWhaleMap/Default.gpkg
+
+# ---- housekeeping ----
+_to_delete/
+.DS_Store
+__pycache__/
+*.pyc
+*.aux.xml
+*.qgz~
+*.qgs~
+*.qgd
+.Rhistory
+.ipynb_checkpoints/
+
+# ---- never commit credentials ----
+.env
+*.pgpass
+pg_service.conf
+.copernicusmarine/
