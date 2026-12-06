@@ -1,4 +1,6 @@
-# Web dashboard (ROADMAP Phase 3)
+# Web dashboard: North Atlantic Right Whale Exposure Explorer (ROADMAP Phase 3)
+
+Name (2026-12-06): **North Atlantic Right Whale Exposure Explorer**: where right whales overlap ship traffic, fishing gear and wind leases, and how their ocean is changing. "Exposure" (overlap of whales with stressors) rather than "risk", because the indices are relative, not strike probabilities. Previously "North Atlantic right whale — vessel-strike risk".
 
 A live dashboard served from the PostGIS database and the COGs, as one Docker Compose stack. It runs on the Mac (OrbStack) now and can move unchanged to a Linux server (Jetstream2).
 

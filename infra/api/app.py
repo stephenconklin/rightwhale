@@ -1,4 +1,4 @@
-"""RightWhale dashboard API (FastAPI). Read-only queries against the PostGIS database; serves the web page from /static.
+"""North Atlantic Right Whale Exposure Explorer: dashboard API (FastAPI). Read-only queries against the PostGIS database; serves the web page from /static.
 Endpoints (all GET, JSON):
   /api/health                       database reachable, current vintage
   /api/layers                       grid variables with their periods (for the layer picker)
@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 
 DSN = (f"host={os.environ.get('PGHOST', 'db')} port={os.environ.get('PGPORT', '5432')} dbname={os.environ['POSTGRES_DB']} "
        f"user={os.environ['POSTGRES_USER']} password={os.environ['POSTGRES_PASSWORD']}")
-app = FastAPI(title='RightWhale dashboard API', docs_url='/api/docs', openapi_url='/api/openapi.json')
+app = FastAPI(title='North Atlantic Right Whale Exposure Explorer API', docs_url='/api/docs', openapi_url='/api/openapi.json')
 
 
 @app.middleware('http')

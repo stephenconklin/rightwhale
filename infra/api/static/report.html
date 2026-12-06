@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Right whale area report</title>
+<title>Area report · North Atlantic Right Whale Exposure Explorer</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -57,7 +57,7 @@
 </div>
 <div class="page">
   <div class="rep-head">
-    <div class="kicker">North Atlantic right whale · area report</div>
+    <div class="kicker">North Atlantic Right Whale Exposure Explorer · area report</div>
     <h1 id="r-title">Loading…</h1>
     <p id="r-meta"></p>
   </div>
@@ -66,7 +66,7 @@
   <p id="msg"></p>
   <div id="results"></div>
   <footer>
-    Practice analysis by Stephen Conklin (Conklin Geospatial), from the RightWhale dashboard. Not a regulatory product; not for navigation.
+    Practice analysis by Stephen Conklin (Conklin Geospatial), from the North Atlantic Right Whale Exposure Explorer. Not a regulatory product; not for navigation.
     Definitions and methods: Documents/AREA_ANALYSIS.md. Generated <span id="r-date"></span>. <span id="r-link"></span>
   </footer>
 </div>
@@ -128,7 +128,7 @@ function drawMap(res, vintage) {
 (async () => {
   try {
     const [res, h] = await Promise.all([load(), fetch(O + '/api/health').then(r => r.json())]);
-    document.title = 'Right whale area report: ' + res.area.name;
+    document.title = 'Area report: ' + res.area.name + ' · North Atlantic Right Whale Exposure Explorer';
     $('r-title').textContent = res.area.name;
     $('r-meta').textContent = `${AreaRender.sig(res.area.area_km2)} km² · ${AreaRender.sig(res.area.ocean_km2)} km² of ocean on the 5 km analysis grid · data vintage ${res.area.vintage}`;
     $('r-date').textContent = new Date().toISOString().slice(0, 10);

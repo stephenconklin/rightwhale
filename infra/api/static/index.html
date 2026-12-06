@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>North Atlantic right whale: vessel-strike risk dashboard</title>
+<title>North Atlantic Right Whale Exposure Explorer</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -17,6 +17,7 @@
   header { padding:14px 16px 8px; border-bottom:1px solid var(--line); }
   header h1 { font-size:16px; margin:0 0 4px; }
   header p { margin:0; color:var(--muted); font-size:12px; }
+  header p.sub { color:var(--ink); font-size:12.5px; margin:0 0 3px; }
   nav { display:flex; border-bottom:1px solid var(--line); }
   nav button { flex:1; padding:9px 4px; border:0; background:#fff; cursor:pointer; font-weight:600; color:var(--muted); border-bottom:2px solid transparent; }
   nav button.on { color:var(--accent); border-bottom-color:var(--accent); }
@@ -81,7 +82,8 @@
 <body>
 <aside>
   <header>
-    <h1>North Atlantic right whale — vessel-strike risk</h1>
+    <h1>North Atlantic Right Whale Exposure Explorer</h1>
+    <p class="sub">Where right whales overlap ship traffic, fishing gear and wind leases, and how their ocean is changing.</p>
     <p>Practice analysis by Stephen Conklin (Conklin Geospatial). Relative indices, not strike probabilities. <span id="vintage"></span></p>
   </header>
   <div class="topbar">
