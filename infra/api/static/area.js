@@ -4,7 +4,7 @@
 (function () {
   const S = { mode: null, pts: [], start: null, res: null, sel: null, last: 0, keepView: false, def: null };   // sel: {id} or {geometry, name}; last: when a mode ended
   // keepView: the page was opened with a map position (#zoom/lat/lon) as well as an area, so the first selection does not move the map
-  // def: the example area's results, shown on the Scenario tab when no area is chosen
+  // def: results for all modelled waters, shown on the Scenario tab when no area is chosen
   const $ = id => document.getElementById(id);
   const EMPTY = { type: 'FeatureCollection', features: [] };
 
@@ -161,18 +161,18 @@
 
   // ---------- Scenario tab: cumulative index of the selected area with the user's weights
   const weights = () => ({ vessel: +$('wv').value, gear: +$('wg').value, wind: +$('ww').value });
-  const DEFAULT_AREA = 'example:action-area';
+  const DEFAULT_AREA = 'all:model-domain';
   async function drawScenarioArea() {
     const w = weights(); ['wv', 'wg', 'ww'].forEach(k => $(k + '-v').textContent = $(k).value);
     let res = S.res, note = '';
-    if (!res) {                                       // no area chosen: show the example project area
+    if (!res) {                                       // no area chosen: show all modelled waters
       if (!S.def) {
-        $('cum-note').textContent = 'Loading the example project area…';
+        $('cum-note').textContent = 'Loading all modelled waters…';
         try { S.def = await (await fetch(O + '/api/area?id=' + encodeURIComponent(DEFAULT_AREA))).json(); }
-        catch (e) { $('cum-note').textContent = 'Could not load the example area: ' + e.message; return; }
+        catch (e) { $('cum-note').textContent = 'Could not load the default area: ' + e.message; return; }
         if (S.res) return drawScenarioArea();         // an area was chosen while loading
       }
-      res = S.def; note = ' No area is chosen on the Map tab, so this shows the example project area; choose or draw an area to see its index.';
+      res = S.def; note = ' No area is chosen on the Map tab, so this shows all modelled waters (the whole 5 km grid); choose or draw an area to see its index.';
     }
     if (!res.cumulative) {
       if (charts['c-cum']) { charts['c-cum'].destroy(); delete charts['c-cum']; }

@@ -113,8 +113,6 @@ SELECT row_number() OVER ()::int AS gid, * FROM (
   SELECT CASE WHEN version = 'isobath-refined' THEN 'dfo2' ELSE 'dfo' END, category || ' (DFO 2025, ' || version || ')', web.label_point(geom)
   FROM science.dfo_2025_important_habitat_digitized
   UNION ALL
-  SELECT 'aa', 'Example project area (mock)', web.label_point(geom) FROM science.action_area
-  UNION ALL
   SELECT 'tss', 'Boston TSS ' || scheme, web.label_point(geom) FROM regulatory.boston_tss_corridors
   UNION ALL
   SELECT 'wind', coalesce(nullif(project_name_1, ''), lease_number), web.label_point(geom) FROM regulatory.wind_leases_boem
@@ -225,8 +223,10 @@ WHERE l.themelayer IN ('Traffic Separation Schemes', 'Traffic Separation Schemes
 DROP TABLE IF EXISTS web.analysis_areas;
 CREATE TABLE web.analysis_areas AS
 SELECT * FROM (
-  SELECT 'example:action-area' AS area_id, 'example' AS kind, 'Example project area (mock Section 7 action area)' AS name,
-         'Example' AS grp, 0 AS ord, web.polys(geom) AS geom FROM science.action_area
+  -- the whole model grid (a box around every Duke model cell; land and non-model cells carry no values), the Scenario default
+  SELECT 'all:model-domain' AS area_id, 'all' AS kind, 'All modelled waters (whole 5 km grid)' AS name,
+         'Whole model domain' AS grp, 0 AS ord,
+         (SELECT web.polys(ST_Transform(ST_Segmentize(ST_Envelope(ST_Collect(geom_cm)), 5000), 4326)) FROM grid.cell WHERE in_model) AS geom
   UNION ALL
   SELECT 'sma:' || web.slug(zone_name), 'sma', zone_name || ' SMA (' || start_mmdd || ' to ' || end_mmdd || ')', 'U.S. Seasonal Management Areas', 1, web.polys(geom)
   FROM regulatory.speed_zones_us_sma

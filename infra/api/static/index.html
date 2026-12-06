@@ -113,7 +113,7 @@
   </section>
 
   <section id="tab-charts">
-    <p class="note">Area-by-area results (including the example project area) are on the Area results tab.</p>
+    <p class="note">Area-by-area results are on the Area results tab.</p>
     <h3>Risk inside active U.S. Seasonal Management Areas</h3>
     <p class="note">Share of modeled relative risk inside zones that are active that month; speed-weighted uses the lethality of observed vessel speeds.</p>
     <canvas id="c-sma" height="200"></canvas>
@@ -199,8 +199,6 @@ const LAYERS = [   // [label, variable, default period, kind, group]  kind: seq 
   ['Stressor: fixed fishing gear (0–1, range-wide; U.S. ME–NC only)', 'cumulative__stressor_fixed_gear_rangewide_0to1', 'all', 'seq', 'Cumulative index'],
   ['Stressor: wind lease coverage (0–1)', 'cumulative__stressor_wind_lease_rangewide_0to1', 'all', 'seq', 'Cumulative index'],
   ['Fixed-gear data coverage (1 = covered)', 'cumulative__fishing_gear_coverage_domain', 'all', 'seq', 'Cumulative index'],
-  ['Cumulative index, example area only (own scaling)', 'cumulative__cumulative_index', '04', 'seq', 'Cumulative index'],
-  ['Cumulative index, example area only, annual', 'cumulative__cumulative_index_annual', 'annual', 'seq', 'Cumulative index'],
   ['Gillnet (sink) landings 2020–24 (lbs per 500 m cell)', 'cumulative__fishing_gillnet_sink_landings_lbs_2020_2024', 'all', 'seq', 'Cumulative index'],
   ['Lobster pot landings 2020–24 (lbs per 500 m cell)', 'cumulative__fishing_pot_lobster_landings_lbs_2020_2024', 'all', 'seq', 'Cumulative index'],
   ['Other pot landings 2020–24 (lbs per 500 m cell)', 'cumulative__fishing_pot_other_landings_lbs_2020_2024', 'all', 'seq', 'Cumulative index'],
@@ -234,7 +232,6 @@ const OVERLAYS = [
   ['ch', 'Critical habitat (U.S. + Canada)', 'narw_critical_habitat_us_ca', 'line', {'line-color':'#c62828','line-width':1.6,'line-dasharray':[3,2]}, true],
   ['sma', 'U.S. Seasonal Management Areas', 'speed_zones_us_sma', 'line', {'line-color':'#1565c0','line-width':1.4}, true],
   ['ca', 'Canada 2026 Gulf of St. Lawrence zones', 'speed_zones_ca_tc_2026', 'line', {'line-color':'#6a1b9a','line-width':1.2}, false, true],
-  ['aa', 'Example project area (mock Section 7 action area)', 'action_area', 'line', {'line-color':'#111','line-width':1.5,'line-dasharray':[4,2]}, false],
   ['tss', 'Boston TSS corridors (pre-2007 vs current)', 'boston_tss_corridors', 'line', {'line-color':'#00695c','line-width':1.5}, false, true],
   ['dfo', 'DFO 2025 important habitat (as digitized)', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#ef6c00','line-width':1.2}, false, true,
     ['==', ['get', 'version'], 'as digitized']],
@@ -405,7 +402,7 @@ const GROUPS = [
   ['Regulations and management', ['sma', 'dma', 'ca', 'ch', 'prop']],
   ['Shipping and ocean use', ['ship', 'tss', 'wind']],
   ['Whale observations', ['obs', 'inat', 'survey']],
-  ['Science and analysis areas', ['aa', 'dfo', 'dfo2', 'footprint', 'regions']],
+  ['Science and analysis areas', ['dfo', 'dfo2', 'footprint', 'regions']],
   ['Reference', ['labels', 'contours', 'seafeat', 'eez']],
 ];
 const SOURCE_IMG = { tss: 'chart', dfo: 'fig33' };

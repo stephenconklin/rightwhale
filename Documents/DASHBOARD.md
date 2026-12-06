@@ -26,7 +26,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 ## Tabs
 - **Map** (current state, 2026-12-06; the sections below record how it grew):
   - **Area box:** pick, click or draw an area (see "Area analysis").
-  - **58 grid layers** in groups: whale density, uncertainty (CV), relative risk, vessel traffic and speed, cumulative index (range-wide and example-area), fixed-gear landings and coverage, temperature (with significance fading), bathymetry, SDM v1.
+  - **58 grid layers** in groups: whale density, uncertainty (CV), relative risk, vessel traffic and speed, cumulative index (range-wide), fixed-gear landings and coverage, temperature (with significance fading), bathymetry, SDM v1.
   - Period picker; colour classes are quantiles of non-zero values above 0.1% of the maximum, or a diverging scale centred on 0.
   - **27 overlays in five collapsible groups** (with open/closed chevrons and counts), including two source images. Hand-made layers carry an **unofficial** tag.
   - Labels for states/provinces, places, seafloor features and overlay polygons.
@@ -35,7 +35,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
   - Share of risk inside active SMAs: plain and speed-weighted.
   - Speed-zone compliance 2008–2026 for any SMA (NOAA metrics).
   - SDM v1 response curves.
-- **Scenario:** sliders for the cumulative-index stressor weights, applied to the selected area (default: the example area) and compared with the default weights.
+- **Scenario:** sliders for the cumulative-index stressor weights, applied to the selected area (default: all modelled waters) and compared with the default weights.
 - **Area results:** see "Area analysis" below.
 - **About:** caveats and the database load history.
 
@@ -134,7 +134,7 @@ How the panel behaves:
 ## Area analysis (pick or draw an area)
 Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALYSIS.md.
 - **Choose an area** (box at the top of the sidebar):
-  - **Picker:** 88 ready-made areas in groups (example area, U.S. SMAs, Canada 2026 zones, critical habitat, wind leases singly or by state, temperature regions, DFO 2025 habitat).
+  - **Picker:** 106 ready-made areas in groups (all modelled waters, shipping corridors, Boston TSS before/after, U.S. SMAs, Canada 2026 zones, critical habitat, wind leases singly or by state, temperature regions, DFO 2025 habitat).
   - **Pick on map:** click a point; if several areas contain it, a list appears.
   - **Rectangle:** drag.
   - **Polygon:** click the vertices. Finish with a double-click, Enter or a click on the first point. Backspace removes the last point and Esc cancels.
@@ -170,3 +170,6 @@ Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALY
 - **Shipping approach corridors:** 16 ready-made areas, one per port (whole 5 km cells the lanes cross), plus the Boston TSS corridors before and after 2007. Picking one switches on the shipping overlay so the lanes show inside the stepped outline. Pick-on-map lists them. See AREA_ANALYSIS.md, "Shipping approach corridors".
 - **Narrow-area caveat** for any area mostly made of partly covered cells (e.g. a single lane drawn by hand).
 - **Selected-area style:** bright cyan outline (#00e5ff, as ArcGIS Pro's selection colour) on a dark casing, with a faint cyan fill, on the map, the drawing sketch and the report map; orange was hard to see on the yellow-orange-red ramps. The report map of a shipping corridor also draws its lanes (and the Boston TSS corridors for those areas), with legend entries.
+
+## Example area removed (2026-12-06)
+The mock Section 7 "example project area" is gone from the dashboard: area picker, overlay, polygon label, Scenario default, the two example-area cumulative-index layers, and the unused `/api/action_area` and `/api/cumulative` endpoints. It stays in the pipeline (`science.action_area`, Figures 3–5, s02–s05 outputs) as the reference area that the tests compare the engine with. The Scenario tab now defaults to **All modelled waters** (`all:model-domain`), a ready-made area covering the whole grid, which is not ranked and not listed by pick-on-map.

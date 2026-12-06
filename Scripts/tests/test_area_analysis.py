@@ -3,7 +3,7 @@
 Run: Scripts/tests/py.sh Scripts/tests/test_area_analysis.py
 Writes PASS/FAIL rows to Data/_verify/area_analysis_tests.csv and exits 1 if anything fails.
 
-  T1  example area vs the pipeline, each in the pipeline step's own method: cell centres for s02 (whales) and s03 (risk);
+  T1  the pipeline's reference area (science.action_area) vs the pipeline, each in the pipeline step's own method: cell centres for s02 (whales) and s03 (risk);
       area fractions (10 x 10 supersampled) for s18b (risk, annual and monthly traffic) and s15 (share in active SMAs);
       whale x fixed-gear part of the cumulative index (numpy sum over s05's action-area cells, range-wide gear reference)
   T2  the whole grid: share of modelled whales = 100% every month
@@ -11,13 +11,13 @@ Writes PASS/FAIL rows to Data/_verify/area_analysis_tests.csv and exits 1 if any
   T4  Cape Cod Bay SMA, area-fraction mode vs an independent GDAL calculation (SMA rasterized 20 x 20 per cell x Duke density)
   T4b share of risk in active SMAs vs GDAL rasterized exact (area ∩ zone) fractions
   T5  a shape outside the grid (DFO habitat area): overlap and sightings still reported, grid results empty
-  T6  additivity: the example area split in two halves sums to the whole (whales, risk, cumulative parts)
-  T7  area-fraction vs centre mode on the example area: close (boundary cells only)
+  T6  additivity: the reference area split in two halves sums to the whole (whales, risk, cumulative parts)
+  T7  area-fraction vs centre mode on the reference area: close (boundary cells only)
   T8  input checks: too many vertices, too small, empty -> clear errors; a self-intersecting shape is repaired, not refused
   T9  summary sentences exist and never call the risk index a probability
   T10 the whole grid vs the pipeline's domain-wide SMA figures (s15, s18)
   T12 shipping approach corridors: whole cells, whales vs an independent cell sum; a single lane gets the narrow-area caveat
-  T11 fixed gear: whole-grid landings = raster sums; a Canadian zone has no gear data and says so; example area fully covered
+  T11 fixed gear: whole-grid landings = raster sums; a Canadian zone has no gear data and says so; reference area fully covered
 """
 import os, sys, csv, json, time, math
 import numpy as np, psycopg2, psycopg2.extras
@@ -50,7 +50,9 @@ def area_gj(aid): return q("SELECT ST_AsGeoJSON(geom) AS g FROM web.analysis_are
 def box(x0, y0, x1, y1): return json.dumps({'type': 'Polygon', 'coordinates': [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]})
 
 
-EX = area_gj('example:action-area')
+# the pipeline's reference area (science.action_area; formerly shown on the dashboard as the mock action area) is the fixture
+# that ties the engine to the pipeline outputs; it is no longer a dashboard area
+EX = q("SELECT ST_AsGeoJSON(web.polys(geom)) AS g FROM science.action_area")[0]['g']
 # ---------------- T1
 t = time.time(); rc = AA.summarize(q, EX, centre=True, limit=False); print(f'(T1 run {time.time() - t:.1f} s)')
 ab = csvrows('action_area_monthly_abundance_2010_2019.csv')
@@ -203,7 +205,7 @@ check('T5', 'off-grid area: overlap and sightings reported, grid results empty',
 
 # ---------------- T6 additivity
 rw_, re_ = AA.summarize(q, box(-71.3, 40.4, -69.9, 42.8)), AA.summarize(q, box(-69.9, 40.4, -68.5, 42.8))
-rf = AA.summarize(q, EX)                                    # the catalog geometry (used by T7)
+rf = AA.summarize(q, EX)                                    # area-fraction mode (used by T7)
 rb_ = AA.summarize(q, box(-71.3, 40.4, -68.5, 42.8))        # the same box, built like the halves
 worst = 0
 for i in range(12):
@@ -217,7 +219,7 @@ check('T6', 'two halves sum to the whole box (whales, risk, cumulative parts)', 
 
 # ---------------- T7
 d = max(rel(a['expected'], b['expected']) for a, b in zip(rf['whales']['monthly'], rc['whales']['monthly']) if b['expected'] > 1)
-check('T7', 'area-fraction vs centre mode, example area (expected whales)', d < 0.03, f'max rel diff {100 * d:.2f}% (boundary cells only)')
+check('T7', 'area-fraction vs centre mode, reference area (expected whales)', d < 0.03, f'max rel diff {100 * d:.2f}% (boundary cells only)')
 
 # ---------------- T8
 def err(gj):
@@ -256,7 +258,7 @@ rca = AA.summarize(q, area_gj(cca), area_id=cca)
 ok = (rca['gear'] is None or not rca['gear']['coverage_pct']) and all(c['S_gear'] is None for c in (rca['cumulative'] or {}).get('monthly', [])) \
      and any('no fixed-gear data' in s_ for s_ in rca['summary'])
 check('T11', 'Canadian area on the grid (Roseway Basin): no gear data, gear left out of the index, and the summary says so', ok, f"{cca}: coverage {(rca['gear'] or {}).get('coverage_pct')}")
-check('T11', 'example area: fully covered by gear data', (rc['gear']['coverage_pct'] or 0) >= 99.5, f"{rc['gear']['coverage_pct']}%")
+check('T11', 'reference area: fully covered by gear data', (rc['gear']['coverage_pct'] or 0) >= 99.5, f"{rc['gear']['coverage_pct']}%")
 
 # ---------------- T12  shipping approach corridors (whole cells) and the narrow-area caveat
 cg = area_gj('port:boston')

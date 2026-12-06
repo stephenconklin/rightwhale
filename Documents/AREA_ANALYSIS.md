@@ -1,6 +1,6 @@
 # Area analysis: results spec (as built, 2026-12-05)
 
-The dashboard lets a user **pick or draw an area** and get, for that area, monthly results with plain-language summaries, caveats, a printable report and a data download. The fixed "mock action area" view is now one ready-made choice, renamed **"Example project area (mock Section 7 action area)"**.
+The dashboard lets a user **pick or draw an area** and get, for that area, monthly results with plain-language summaries, caveats, a printable report and a data download. The fixed "mock action area" view was first kept as a ready-made "example project area" and was **removed from the dashboard on 2026-12-06**. It remains in the pipeline only as the reference area (`science.action_area`) that ties the engine to the pipeline outputs in the tests. In the sections below, "example area" means that reference area.
 
 Sections 1–5 define every number (definition, units, uncertainty, "what it is not"). They were written before the build and still hold, except where **section 8** records a change made during the build. Section 6 describes the build and section 9 the checks.
 
@@ -9,7 +9,7 @@ Sections 1–5 define every number (definition, units, uncertainty, "what it is 
 ## 1. Choosing an area
 | Way | Areas |
 |---|---|
-| Pick from a list | example project area; shipping approach corridors (16 ports) and the Boston TSS corridors before/after 2007; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); temperature analysis regions; DFO 2025 habitat areas (unofficial) |
+| Pick from a list | all modelled waters (the whole grid); shipping approach corridors (16 ports) and the Boston TSS corridors before/after 2007; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); temperature analysis regions; DFO 2025 habitat areas (unofficial) |
 | Click a shape on the map | any of the above while its overlay is on |
 | Draw | polygon or rectangle on the map |
 | Share | the area goes in the link (`?area=sma:cape-cod-bay`, or the drawn shape) |
@@ -104,8 +104,8 @@ The rules for the wording:
 | Part | File | What it does |
 |---|---|---|
 | Engine | `infra/api/area_analysis.py` | One module shared by the API and the pipeline: geometry checks, cell weights, all results, summary sentences, caveats, sources, zip contents |
-| Ready-made areas | `sql/03_dashboard.sql`: `web.analysis_areas`, 88 areas: example 1, U.S. SMAs 10, critical habitat units 4, Canada 2026 zones 10, wind leases 39, wind leases by state 12, temperature regions 8, DFO 2025 habitat 4 | `web.mgmt_pieces`: critical habitat, SMA and wind-lease shapes cut into 7,254 pieces of ≤ 128 vertices for fast clipping |
-| Precomputed results | `Scripts/pipeline/s35_area_catalog.py` → `results.area_catalog` (one JSON per ready-made area; ~90 s for 88) | s35 re-computes the example area and checks it equals the stored result |
+| Ready-made areas | `sql/03_dashboard.sql`: `web.analysis_areas`, 106 areas (2026-12-06): all modelled waters 1, U.S. SMAs 10, critical habitat units 4, Canada 2026 zones 10, wind leases 39, wind leases by state 12, temperature regions 8, DFO 2025 habitat 4, shipping corridors 16, Boston TSS corridors 2 | `web.mgmt_pieces`: critical habitat, SMA and wind-lease shapes cut into 7,254 pieces of ≤ 128 vertices for fast clipping |
+| Precomputed results | `Scripts/pipeline/s35_area_catalog.py` → `results.area_catalog` (one JSON per ready-made area; ~100 s for 106) | s35 re-computes one stored area (Cape Cod Bay SMA) and checks it equals the stored result |
 | Fixed-gear landings, region-wide | `Scripts/pipeline/s05a_fishing_regionwide.py` → `fishing_*_landings_lbs_2020_2024.tif` (now region-wide), `fishing_gear_coverage_domain.tif` | see "Fixed gear" below |
 | Fixed stressor references | `Scripts/pipeline/s05c_stressors_rangewide.py` → `stressor_*_rangewide_0to1.tif`, `stressor_rangewide_references.csv`, `cumulative_index_rangewide_month*.tif` (map layer) | vessel: 99th percentile of log1p(transits) over all 45,219 model cells; gear: 99th percentile of log1p(landings) over the cells with landings of that gear. `s05` and its outputs are unchanged |
 | Duke uncertainty grids | `s30_load_postgis.py` | se, p05, p95 for 2010–2019 loaded as grid layers |
@@ -119,7 +119,7 @@ The rules for the wording:
 ## 7. Decided (2026-12-05)
 - Cumulative stressors: fixed range-wide reference.
 - Partial cells: area-fraction weights.
-- The mock action area stays as one ready-made choice, renamed and no longer drawn by default.
+- The mock action area stays as one ready-made choice, renamed and no longer drawn by default. **Superseded 2026-12-06:** removed from the dashboard (picker, overlay, labels, Scenario default, layer list); kept in the pipeline as the reference area for the tests. "All modelled waters" (a box around the whole grid; not ranked and not offered by pick-on-map) is the Scenario default.
 
 ## 8. Changes made during the build
 - **Large vessels above 10 kn inside active SMAs** uses only months when the SMA is active all month. In part-month zones the monthly AIS speeds mix the in-season and out-of-season halves; the first version showed May at 35% for Cape Cod Bay, almost all from the open second half. The whole-area figure (all months) is reported separately.

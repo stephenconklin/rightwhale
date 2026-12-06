@@ -4,10 +4,8 @@ Endpoints (all GET, JSON):
   /api/layers                       grid variables with their periods (for the layer picker)
   /api/layer_stats?variable&period  quantile breaks for colouring a grid layer
   /api/cell?cell_id&variable        one cell's values over periods (click a cell on the map)
-  /api/action_area                  monthly whales, risk (annual traffic) and risk (monthly traffic) in the action area
   /api/sma_coverage                 monthly share of risk inside active U.S. SMAs (plain and speed-weighted)
   /api/compliance?zone              share of >= 65 ft vessel distance above 10 / 12 kn per season (NOAA metrics, 2008-2026)
-  /api/cumulative?wv&wg&ww          cumulative-index scenario: action-area total per month for chosen stressor weights
   /api/ch_units                     expected whales and traffic per critical-habitat unit and month
   /api/runs                         load history (catalog.runs)
 """
@@ -122,16 +120,9 @@ def cell_at(lon: float, lat: float, variable: str):
     return {'cell_id': c[0]['cell_id'], 'values': cell(c[0]['cell_id'], variable)}
 
 
-@app.get('/api/action_area')
-def action_area():
-    return q('SELECT w.month, w.expected_whales, r.risk_annual_traffic, r.risk_monthly_traffic '
-             'FROM results.v_whales_monthly_action_area w JOIN results.v_risk_traffic_comparison_action_area r USING (vintage, month) '
-             'WHERE w.vintage = (SELECT max(vintage) FROM grid.layer) ORDER BY w.month')
-
-
 @app.get('/api/sma_coverage')
 def sma_coverage():
-    return q('SELECT c.month, c.pct_in_active_sma, s.pct_speedweighted_risk_in_active_sma, c.pct_action_area_in_active_sma '
+    return q('SELECT c.month, c.pct_in_active_sma, s.pct_speedweighted_risk_in_active_sma '
              'FROM results.speedzones__sma_risk_coverage_monthly c JOIN results.risk_speed__risk_speedweighted_monthly s USING (month) '
              'ORDER BY c.month')
 
@@ -141,11 +132,6 @@ def compliance(zone: str | None = None):
     if zone:
         return q('SELECT * FROM results.v_sma_compliance WHERE zone_name = %s ORDER BY season', zone)
     return q('SELECT * FROM results.v_sma_compliance ORDER BY zone_name, season')
-
-
-@app.get('/api/cumulative')
-def cumulative(wv: float = Query(1, ge=0, le=5), wg: float = Query(1, ge=0, le=5), ww: float = Query(0.3, ge=0, le=5)):
-    return q('SELECT month, index_total FROM results.cumulative_scenario(%s, %s, %s)', wv, wg, ww)
 
 
 @app.get('/api/ch_units')
@@ -169,10 +155,11 @@ def area_q(timeout_s=40):
 
 
 def _rank(qf, res):
+    if (res.get('area') or {}).get('kind') == 'all': return None      # the whole domain is not ranked against its parts
     v = (res.get('risk') or {}).get('annual_per_1000km2')
     if v is None: return None
     r = qf("""SELECT count(*) FILTER (WHERE risk_annual_per_1000km2 > %s) + 1 AS rank, count(*) AS n
-              FROM results.area_catalog WHERE on_grid AND risk_annual_per_1000km2 IS NOT NULL""", (v,))[0]
+              FROM results.area_catalog WHERE on_grid AND kind <> 'all' AND risk_annual_per_1000km2 IS NOT NULL""", (v,))[0]
     return {'value': v, 'rank': r['rank'], 'of': r['n'],
             'basis': 'annual relative risk per 1,000 km² of ocean, compared with the ready-made areas (1 = highest)'}
 
@@ -189,7 +176,7 @@ def areas():
 @app.get('/api/area_at')
 def area_at(lon: float, lat: float):
     """Ready-made areas containing a point (smallest first), for 'pick on map'."""
-    return q("""SELECT area_id, name, grp FROM web.analysis_areas WHERE ST_Intersects(geom, ST_SetSRID(ST_MakePoint(%s, %s), 4326))
+    return q("""SELECT area_id, name, grp FROM web.analysis_areas WHERE kind <> 'all' AND ST_Intersects(geom, ST_SetSRID(ST_MakePoint(%s, %s), 4326))
                 ORDER BY area_km2 LIMIT 12""", lon, lat)
 
 
