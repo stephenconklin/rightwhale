@@ -115,6 +115,18 @@ SELECT row_number() OVER ()::int AS gid, * FROM (
   SELECT 'aa', 'Action area (mock)', web.label_point(geom) FROM science.action_area
   UNION ALL
   SELECT 'tss', 'Boston TSS ' || scheme, web.label_point(geom) FROM regulatory.boston_tss_corridors
+  UNION ALL
+  SELECT 'wind', coalesce(nullif(project_name_1, ''), lease_number), web.label_point(geom) FROM regulatory.wind_leases_boem
+  WHERE ST_Intersects(geom, ST_MakeEnvelope(-82, 24, -50, 52, 4326))
+  UNION ALL
+  SELECT 'prop', ssz || ' (proposed 2022, withdrawn)', web.label_point(geom) FROM regulatory.speed_zones_us_proposed_2022
+  UNION ALL
+  SELECT 'dma', name || ' Slow Zone (to ' || initcap(substr(expdate, 1, 6)) || ')', web.label_point(geom) FROM regulatory.speed_zones_us_dma_snapshot
+  UNION ALL
+  SELECT 'ship', objnam, web.label_point(geom) FROM regulatory.shipping_regs_enc
+  WHERE objnam IS NOT NULL AND themelayer <> 'Speed Restrictions/Right Whales'
+  UNION ALL
+  SELECT 'survey', location, ST_LineInterpolatePoint(ST_GeometryN(geom, 1), 0.5) FROM science.nefsc_aerial_survey_lines
 ) z;
 ALTER TABLE web.label_states ALTER COLUMN geom TYPE geometry(Point, 4326); ALTER TABLE web.label_states ADD PRIMARY KEY (gid); CREATE INDEX ON web.label_states USING gist (geom);
 ALTER TABLE web.label_places ALTER COLUMN geom TYPE geometry(Point, 4326); ALTER TABLE web.label_places ADD PRIMARY KEY (gid); CREATE INDEX ON web.label_places USING gist (geom);

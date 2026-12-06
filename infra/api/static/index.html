@@ -95,6 +95,7 @@
       <li>Layers marked <span class="tag">unofficial</span> were digitized or typed by hand from published documents (DFO 2025 important habitat, pre-2007 Boston lanes, Canada 2026 zones).</li>
       <li>Monthly traffic spreads the annual transit count by each cell's monthly share of AIS track segments.</li>
       <li>Sightings (OBIS) reflect survey effort as well as whales.</li>
+      <li>DMA / Slow Zones are a dated NOAA snapshot (voluntary 10 kn zones active at the last data pull; see the popup for the date). The 2022 proposed speed zones were withdrawn by NOAA in January 2025 and are shown for comparison only; the 2008 speed rule (SMAs) remains in effect.</li>
       <li>Community sightings come from iNaturalist (research grade, Creative Commons-licensed records with a location accurate to 50 km or better; observer and licence in the map popup). iNaturalist obscures locations of this Critically Endangered species to about 28 km, drawn as circles. They show where people looked, not survey effort, and are not used by the risk layers; the SDM drops all records with location uncertainty above 5 km (iNaturalist, Happywhale, acoustic detections).</li>
       <li>SDM v1 (species distribution model) is a learning exercise: a presence–background model of OBIS sightings 2010–2019 with depth, slope, distance to the shelf break and seasonal temperature. With target-group background (other baleen whales from the same surveys) it compares right whales with other whales, not with all ocean. Spatial-CV AUC 0.69 (target-group) vs 0.95 (random, inflated by survey effort); see Documents/SDM.md.</li>
     </ul>
@@ -110,29 +111,60 @@ const api = p => fetch(O + p).then(r => { if (!r.ok) throw new Error(p + ' ' + r
 let VINTAGE = null, charts = {};
 
 // friendly layer catalogue: [label, variable, default period, kind]  kind: seq | div | pct
-const LAYERS = [
-  ['Whale density 2010–2019 (per 100 km²)', 'duke_density_2010_2019', '04', 'seq'],
-  ['Whale density 2003–2009 (per 100 km²)', 'duke_density_2003_2009', '04', 'seq'],
-  ['Relative risk (annual traffic)', 'risk__risk_index', '04', 'seq'],
-  ['Relative risk, annual sum', 'risk__risk_index_annual_sum', 'annual', 'seq'],
-  ['Relative risk (monthly traffic)', 'risk_monthly_traffic__risk_mt', '04', 'seq'],
-  ['Speed-weighted risk', 'risk_speed__risk_speedweighted', '04', 'seq'],
-  ['Speed-weighted risk outside active SMAs (annual)', 'risk_speed__risk_speedweighted_outside_active_sma_annual', 'annual', 'seq'],
-  ['Cumulative index', 'cumulative__cumulative_index', '04', 'seq'],
-  ['U.S. AIS transits (2025 mean, per 100 m cell)', 'ais_2025_mean_transits_5km', 'all', 'seq'],
-  ['Canadian AIS vessels/day (DFO 2025)', 'dfo_ais__dfo_ais_2025_vpd', '08', 'seq'],
-  ['Monthly share of U.S. traffic', 'risk_monthly_traffic__traffic_share', '07', 'seq'],
-  ['Density change 2010s − 2000s, annual', 'change__narw_density_change_annual_2010s_minus_2000s', 'all', 'div'],
-  ['Density change, summer (JJA)', 'change__narw_density_change_summer_jja_2010s_minus_2000s', 'all', 'div'],
-  ['Bottom temperature change 2010–20 − 2003–10 (°C)', 'temperature__bottomt_annual_change_5km_cetmap', 'all', 'div'],
-  ['Bottom temperature trend 2004–2026 (°C/decade)', 'temperature__bottomt_trend_2004_2026_c_per_decade_5km_cetmap', 'all', 'div'],
-  ['Bottom temperature, recent change (WY2021–26 vs 2011–20)', 'temperature__bottomt_recent_change_wy2021_2026_vs_wy2011_202', 'all', 'div'],
-  ['Depth (m)', 'covariates__cov_depth_m_5km', 'all', 'seq'],
-  ['SDM v1 suitability, spring (target-group background)', 'sdm__sdm_suitability_tg_spring_mam', 'all', 'seq'],
-  ['SDM v1 suitability, summer (target-group background)', 'sdm__sdm_suitability_tg_summer_jja', 'all', 'seq'],
-  ['SDM v1 suitability, fall (target-group background)', 'sdm__sdm_suitability_tg_fall_son', 'all', 'seq'],
-  ['SDM v1 suitability, winter (target-group background)', 'sdm__sdm_suitability_tg_winter_djf', 'all', 'seq'],
-  ['SDM v1 suitability, spring (random background)', 'sdm__sdm_suitability_random_spring_mam', 'all', 'seq'],
+const LAYERS = [   // [label, variable, default period, kind, group]  kind: seq | div
+  ['Whale density 2010–2019 (per 100 km²)', 'duke_density_2010_2019', '04', 'seq', 'Whales'],
+  ['Whale density 2003–2009 (per 100 km²)', 'duke_density_2003_2009', '04', 'seq', 'Whales'],
+  ['Density change 2010s − 2000s, annual', 'change__narw_density_change_annual_2010s_minus_2000s', 'all', 'div', 'Whales'],
+  ['Density change, winter (DJF)', 'change__narw_density_change_winter_djf_2010s_minus_2000s', 'all', 'div', 'Whales'],
+  ['Density change, spring (MAM)', 'change__narw_density_change_spring_mam_2010s_minus_2000s', 'all', 'div', 'Whales'],
+  ['Density change, summer (JJA)', 'change__narw_density_change_summer_jja_2010s_minus_2000s', 'all', 'div', 'Whales'],
+  ['Density change, fall (SON)', 'change__narw_density_change_fall_son_2010s_minus_2000s', 'all', 'div', 'Whales'],
+  ['Share-of-total density change, annual (percentage points)', 'change__narw_density_sharechange_annual_2010s_minus_2000s_pc', 'all', 'div', 'Whales'],
+  ['Relative risk (annual traffic)', 'risk__risk_index', '04', 'seq', 'Strike risk'],
+  ['Relative risk, annual sum', 'risk__risk_index_annual_sum', 'annual', 'seq', 'Strike risk'],
+  ['Relative risk (monthly traffic)', 'risk_monthly_traffic__risk_mt', '04', 'seq', 'Strike risk'],
+  ['Relative risk (monthly traffic), annual sum', 'risk_monthly_traffic__risk_mt_annual_sum', 'annual', 'seq', 'Strike risk'],
+  ['Speed-weighted risk', 'risk_speed__risk_speedweighted', '04', 'seq', 'Strike risk'],
+  ['Speed-weighted risk, annual sum', 'risk_speed__risk_speedweighted_annual_sum', 'annual', 'seq', 'Strike risk'],
+  ['Speed-weighted risk outside active SMAs (annual)', 'risk_speed__risk_speedweighted_outside_active_sma_annual', 'annual', 'seq', 'Strike risk'],
+  ['Relative risk outside active SMAs (annual)', 'speedzones__risk_outside_active_sma_annual', 'annual', 'seq', 'Strike risk'],
+  ['Share of cell inside an SMA', 'speedzones__sma_fraction_5km', 'all', 'seq', 'Strike risk'],
+  ['U.S. AIS transits (2025 mean, per 100 m cell)', 'ais_2025_mean_transits_5km', 'all', 'seq', 'Vessel traffic and speed'],
+  ['Monthly share of U.S. traffic', 'risk_monthly_traffic__traffic_share', '07', 'seq', 'Vessel traffic and speed'],
+  ['Vessel track segments, all sizes (AIS 2025)', 'ais_speed__ais_speed__seg_all', '07', 'seq', 'Vessel traffic and speed'],
+  ['Vessel track segments, ≥ 65 ft', 'ais_speed__ais_speed__seg_ge65ft', '07', 'seq', 'Vessel traffic and speed'],
+  ['Segments ≥ 65 ft above 10 kn', 'ais_speed__ais_speed__seg_ge65ft_over10kn', '07', 'seq', 'Vessel traffic and speed'],
+  ['Mean lethality probability, all vessels', 'ais_speed__ais_speed__plethal_all', '07', 'seq', 'Vessel traffic and speed'],
+  ['Mean lethality probability, ≥ 65 ft', 'ais_speed__ais_speed__plethal_ge65ft', '07', 'seq', 'Vessel traffic and speed'],
+  ['Canadian AIS vessels/day (DFO 2025)', 'dfo_ais__dfo_ais_2025_vpd', '08', 'seq', 'Vessel traffic and speed'],
+  ['Canadian AIS vessels/day, annual mean (DFO 2025)', 'dfo_ais__dfo_ais_2025_vpd_annual', 'annual', 'seq', 'Vessel traffic and speed'],
+  ['Cumulative index', 'cumulative__cumulative_index', '04', 'seq', 'Cumulative index'],
+  ['Cumulative index, annual', 'cumulative__cumulative_index_annual', 'annual', 'seq', 'Cumulative index'],
+  ['Stressor: vessel traffic (0–1)', 'cumulative__stressor_vessel_traffic_0to1', 'all', 'seq', 'Cumulative index'],
+  ['Stressor: fixed fishing gear (0–1)', 'cumulative__stressor_fixed_gear_0to1', 'all', 'seq', 'Cumulative index'],
+  ['Stressor: wind lease coverage (0–1)', 'cumulative__stressor_wind_lease_0to1', 'all', 'seq', 'Cumulative index'],
+  ['Gillnet (sink) landings 2020–24 (lbs)', 'cumulative__fishing_gillnet_sink_landings_lbs_2020_2024', 'all', 'seq', 'Cumulative index'],
+  ['Lobster pot landings 2020–24 (lbs)', 'cumulative__fishing_pot_lobster_landings_lbs_2020_2024', 'all', 'seq', 'Cumulative index'],
+  ['Other pot landings 2020–24 (lbs)', 'cumulative__fishing_pot_other_landings_lbs_2020_2024', 'all', 'seq', 'Cumulative index'],
+  ['Bottom temperature change 2010–20 − 2003–10 (°C)', 'temperature__bottomt_annual_change_5km_cetmap', 'all', 'div', 'Temperature (GLORYS12)'],
+  ['Bottom temperature trend 2004–2026 (°C/decade)', 'temperature__bottomt_trend_2004_2026_c_per_decade_5km_cetmap', 'all', 'div', 'Temperature (GLORYS12)'],
+  ['Bottom temperature, recent change (WY2021–26 vs 2011–20)', 'temperature__bottomt_recent_change_wy2021_2026_vs_wy2011_202', 'all', 'div', 'Temperature (GLORYS12)'],
+  ['Bottom temperature, mean 2010–2020 (°C)', 'temperature__bottomt_annual_2010_2020_mean_5km_cetmap', 'all', 'seq', 'Temperature (GLORYS12)'],
+  ['Surface temperature change 2010–20 − 2003–10 (°C)', 'temperature__sst_annual_change_5km_cetmap', 'all', 'div', 'Temperature (GLORYS12)'],
+  ['Surface temperature trend 2004–2026 (°C/decade)', 'temperature__sst_trend_2004_2026_c_per_decade_5km_cetmap', 'all', 'div', 'Temperature (GLORYS12)'],
+  ['Surface temperature, recent change (WY2021–26 vs 2011–20)', 'temperature__sst_recent_change_wy2021_2026_vs_wy2011_2020_5k', 'all', 'div', 'Temperature (GLORYS12)'],
+  ['Surface temperature, mean 2010–2020 (°C)', 'temperature__sst_annual_2010_2020_mean_5km_cetmap', 'all', 'seq', 'Temperature (GLORYS12)'],
+  ['Depth (m)', 'covariates__cov_depth_m_5km', 'all', 'seq', 'Habitat and SDM'],
+  ['Slope (degrees)', 'covariates__cov_slope_deg_5km', 'all', 'seq', 'Habitat and SDM'],
+  ['Distance to the 200 m isobath (km)', 'covariates__cov_dist_shelfbreak200_km_5km', 'all', 'div', 'Habitat and SDM'],
+  ['SDM v1 suitability, spring (target-group background)', 'sdm__sdm_suitability_tg_spring_mam', 'all', 'seq', 'Habitat and SDM'],
+  ['SDM v1 suitability, summer (target-group background)', 'sdm__sdm_suitability_tg_summer_jja', 'all', 'seq', 'Habitat and SDM'],
+  ['SDM v1 suitability, fall (target-group background)', 'sdm__sdm_suitability_tg_fall_son', 'all', 'seq', 'Habitat and SDM'],
+  ['SDM v1 suitability, winter (target-group background)', 'sdm__sdm_suitability_tg_winter_djf', 'all', 'seq', 'Habitat and SDM'],
+  ['SDM v1 suitability, spring (random background)', 'sdm__sdm_suitability_random_spring_mam', 'all', 'seq', 'Habitat and SDM'],
+  ['SDM v1 suitability, summer (random background)', 'sdm__sdm_suitability_random_summer_jja', 'all', 'seq', 'Habitat and SDM'],
+  ['SDM v1 suitability, fall (random background)', 'sdm__sdm_suitability_random_fall_son', 'all', 'seq', 'Habitat and SDM'],
+  ['SDM v1 suitability, winter (random background)', 'sdm__sdm_suitability_random_winter_djf', 'all', 'seq', 'Habitat and SDM'],
 ];
 const SEQ = ['#fff7bc','#fee391','#fec44f','#fe9929','#ec7014','#cc4c02','#993404','#662506'];
 const DIV = ['#2166ac','#4393c3','#92c5de','#d1e5f0','#fddbc7','#f4a582','#d6604d','#b2182b'];
@@ -147,6 +179,15 @@ const OVERLAYS = [
   ['aa', 'Action area (mock)', 'action_area', 'line', {'line-color':'#111','line-width':2}, true],
   ['tss', 'Boston TSS corridors (pre-2007 vs current)', 'boston_tss_corridors', 'line', {'line-color':'#00695c','line-width':1.5}, false, true],
   ['dfo', 'DFO 2025 important habitat', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#ef6c00','line-width':1.2}, false, true],
+  ['wind', 'BOEM wind lease areas', 'wind_leases_boem', 'line', {'line-color':'#2e7d32','line-width':1.3}, false],
+  ['ship', 'Shipping lanes, TSS, precautionary areas (NOAA ENC)', 'shipping_regs_enc', 'line', {'line-color':'#6d4c41','line-width':1}, false, false,
+    ['!=', ['get', 'themelayer'], 'Speed Restrictions/Right Whales']],
+  ['dma', 'DMA / Slow Zones (NOAA snapshot)', 'speed_zones_us_dma_snapshot', 'line', {'line-color':'#d81b60','line-width':1.6}, false],
+  ['prop', '2022 proposed speed zones (withdrawn Jan 2025)', 'speed_zones_us_proposed_2022', 'line', {'line-color':'#0288d1','line-width':1.3,'line-dasharray':[2,2]}, false],
+  ['eez', 'U.S. EEZ / maritime boundary', 'ref_us_eez_maritime_boundaries', 'line', {'line-color':'#455a64','line-width':1,'line-dasharray':[1,2]}, false],
+  ['contours', 'Depth contours (50–4,000 m; 200 m bold)', 'ref_depth_contours', 'line',
+    {'line-color':'#5f7d8c','line-width':['match', ['get', 'elev_m'], -200, 1.2, 0.5],'line-opacity':0.7}, false],
+  ['survey', 'NEFSC aerial survey track lines (design)', 'nefsc_aerial_survey_lines', 'line', {'line-color':'#8e24aa','line-width':1,'line-dasharray':[3,1]}, false],
   ['obs', 'OBIS sightings (survey records)', 'sightings', 'circle', {'circle-radius':2,'circle-color':'#333','circle-opacity':0.5}, false, false,
     ['==', ['get', 'source_group'], 'survey/other']],
   // iNaturalist: the circle is the published location uncertainty (~28 km; locations are obscured for this endangered species)
@@ -216,6 +257,20 @@ map.on('load', async () => {
     n.textContent = 'Location obscured by iNaturalist (~' + Math.round(e.features[0].properties.acc_m / 1000) + ' km); research grade.';
     div.appendChild(n); new maplibregl.Popup({ maxWidth: '340px' }).setLngLat(e.lngLat).setDOMContent(div).addTo(map);
   });
+  // attribute popups for regulatory overlays
+  const POPUP = {
+    wind: p => `${p.project_name_1 ? p.project_name_1 + ' · ' : ''}${p.lease_number}: ${p.company} (${p.lease_type}, leased ${p.lease_date})`,
+    dma: p => `${p.name}: DMA / Slow Zone, voluntary 10 kn, expires ${p.expdate} (NOAA snapshot ${p.snapshot_date})`,
+    prop: p => `${p.ssz}: proposed seasonal speed zone ${p.st_mo}/${p.st_day}–${p.end_mo}/${p.end_day} (2022 proposal, withdrawn Jan 2025)`,
+    ship: p => `${p.themelayer}${p.objnam ? ': ' + p.objnam : ''}`,
+    sma: p => `${p.zone_name} SMA: ${p.rule || ''} ${p.start_mmdd || ''}–${p.end_mmdd || ''}`,
+    ca: p => `${p.zone_name}: ${p.rule || ''} ${p.start_mmdd || ''}–${p.end_mmdd || ''}`,
+  };
+  for (const [lid, fmt] of Object.entries(POPUP)) {
+    map.on('click', lid, e => { const d = document.createElement('div'); d.style.fontSize = '12px';
+      [...new Set(e.features.map(f => fmt(f.properties)))].slice(0, 4).forEach(t => { const r = document.createElement('div'); r.textContent = t; d.appendChild(r); });
+      new maplibregl.Popup({ maxWidth: '340px' }).setLngLat(e.lngLat).setDOMContent(d).addTo(map); });
+  }
   map.on('mouseenter', 'inat', () => map.getCanvas().style.cursor = 'pointer');
   map.on('mouseleave', 'inat', () => map.getCanvas().style.cursor = '');
   map.on('mouseenter', 'grid', () => map.getCanvas().style.cursor = 'pointer');
@@ -257,7 +312,7 @@ function addLabels(overlays, ov0) {
   for (const [id, , , , paint, vis] of overlays) {
     const col = paint['line-color']; if (!col) continue;
     lbl('lbl-' + id, 'label_zones', { 'text-field': ['get', 'label'], 'text-font': FONT_B, 'text-size': 10.5, 'text-max-width': 10,
-        visibility: (vis || ov0.includes(id)) ? 'visible' : 'none' }, { 'text-color': col }, { filter: ['==', ['get', 'overlay'], id], minzoom: 5.5 });
+        visibility: (vis || ov0.includes(id)) ? 'visible' : 'none' }, { 'text-color': col }, { filter: ['==', ['get', 'overlay'], id], minzoom: ({ wind: 7, ship: 7, survey: 6.5 })[id] || 5.5 });
   }
   const d = document.createElement('div'); d.className = 'chk';
   d.innerHTML = '<input type="checkbox" id="ov-labels" checked><label for="ov-labels" style="margin:0;font-weight:400">Place names, states/provinces, seafloor names</label>';
@@ -269,7 +324,10 @@ let AVAIL = {};
 async function initLayers() {
   const rows = await api('/api/layers'); rows.forEach(r => AVAIL[r.variable] = r.periods);
   const sel = document.getElementById('layer');
-  LAYERS.filter(l => AVAIL[l[1]]).forEach((l, i) => { const o = document.createElement('option'); o.value = i; o.textContent = l[0]; sel.appendChild(o); });
+  let grp = null, og = null;      // options grouped by theme (value = index among available layers)
+  LAYERS.filter(l => AVAIL[l[1]]).forEach((l, i) => {
+    if (l[4] !== grp) { grp = l[4]; og = document.createElement('optgroup'); og.label = grp; sel.appendChild(og); }
+    const o = document.createElement('option'); o.value = i; o.textContent = l[0]; og.appendChild(o); });
   const L0 = new URLSearchParams(location.search).get('layer');   // deep link: ?layer=<variable>
   if (L0) { const k = LAYERS.filter(l => AVAIL[l[1]]).findIndex(l => l[1] === L0); if (k >= 0) sel.value = k; }
   sel.onchange = () => { fillPeriods(); applyLayer(); };
@@ -310,6 +368,9 @@ async function applyLayer() {
   document.getElementById('layernote').textContent = `${st.n.toLocaleString()} cells; range ${fmt(st.min)} to ${fmt(st.max)}.` + (kind === 'seq' ? ' Classes are quantiles of non-zero cells; zero cells transparent.' : ' Diverging scale centred on 0.');
 }
 async function onCellClick(e) {
+  // a click on a feature with its own popup (iNaturalist, wind, DMA, zones, shipping) does not also open the cell popup
+  const own = ['inat', 'wind', 'dma', 'prop', 'ship', 'sma', 'ca'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
+  if (own.length && map.queryRenderedFeatures(e.point, { layers: own }).length) return;
   const [label, v] = current();
   const r = await api(`/api/cell_at?lon=${e.lngLat.lng}&lat=${e.lngLat.lat}&variable=${encodeURIComponent(v)}`);
   if (!r.cell_id || !r.values.length) return;

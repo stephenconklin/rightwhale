@@ -7,9 +7,15 @@
   ref_states_provinces_ne10m        Natural Earth 10m state/province polygons of USA and CAN (name, postal, country, type), for labels
   ref_undersea_features_gebco       GEBCO/IHO undersea feature names, points (D12), for labels
   ref_places_labels                 42 hand-placed label points (incl. 2 country labels) (Data/raw/reference/place_labels_handplaced.csv), approximate
+  wind_leases_boem                  BOEM wind lease outlines (D07), as downloaded
+  shipping_regs_enc                 NOAA ENC Direct shipping lanes, TSS, precautionary areas, fairways, ATBA, PSSA (D06)
+  speed_zones_us_proposed_2022      NOAA proposed (2022, not adopted) seasonal speed zones (s01c)
+  speed_zones_us_dma_snapshot       NOAA DMA / Slow Zones active at the latest s01c snapshot (dated in snapshot_date)
+  nefsc_aerial_survey_lines/strata  NEFSC right whale aerial survey design (s01c)
   duke_model_footprint_JJA          outline of cells the Duke model predicts in all of June-August (2003-2009 and 2010-2019)"""
 PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
 exec(open(PIPE + '/rw_common.py').read())
+import re
 REF = RAW + '/reference/'
 RANGE_BOX = QgsRectangle(-110, 10, -5, 78); ATL_BOX = QgsRectangle(-84, 21, -54, 50)
 ATL_STATES = ['CT', 'DE', 'FL', 'GA', 'MA', 'MD', 'ME', 'NC', 'NH', 'NJ', 'NY', 'PA', 'RI', 'SC', 'VA', 'VT']
@@ -55,6 +61,19 @@ add_features(sp, [(_multi(f.geometry().intersection(clipr)), [f['name'], f['post
 write_layer(sp, 'ref_states_provinces_ne10m'); n['states_poly'] = sp.featureCount()
 und = QgsVectorLayer(RAW + '/gebco/gebco_undersea_features_point_features.geojson', 'und', 'ogr')
 write_layer(und, 'ref_undersea_features_gebco'); n['undersea'] = und.featureCount()
+# regulatory and survey layers kept as downloaded (written to the GeoPackage so s30 loads them with the rest)
+import glob as _glob
+NS = RAW + '/noaa_services/'
+for path, name in ((RAW + '/' + F('wind'), 'wind_leases_boem'), (RAW + '/shipping/shipping_lanes_regs_atlantic.geojson', 'shipping_regs_enc'),
+                   (NS + 'proposed_seasonal_speed_zones_2022.geojson', 'speed_zones_us_proposed_2022'),
+                   (NS + 'nefsc_aerial_survey_lines.geojson', 'nefsc_aerial_survey_lines'), (NS + 'nefsc_aerial_survey_strata.geojson', 'nefsc_aerial_survey_strata')):
+    lay_ = QgsVectorLayer(path, name, 'ogr'); write_layer(lay_, name); n[name] = lay_.featureCount()
+snap = sorted(_glob.glob(NS + 'dma_slow_zones_snapshot_*.geojson'))[-1]
+src_ = QgsVectorLayer(snap, 'dma', 'ogr')
+dma = memory_layer('MultiPolygon', src_.crs(), [('name', str), ('expdate', str), ('triggertype', str), ('snapshot_date', str)])
+sd = re.search(r'(\d{4}-\d{2}-\d{2})', snap).group(1)
+add_features(dma, [(_multi(f.geometry()), [f['NAME'], f['EXPDATE'], f['TRIGGERTYPE'], sd]) for f in src_.getFeatures()])
+write_layer(dma, 'speed_zones_us_dma_snapshot'); n['dma'] = dma.featureCount()
 eez = QgsVectorLayer(REF + 'us_eez_maritime_boundaries.geojson', 'eez', 'ogr'); write_layer(eez, 'ref_us_eez_maritime_boundaries'); n['eez'] = eez.featureCount()
 
 labels = memory_layer('Point', WGS84, [('name', str), ('class', str), ('map_scale', str), ('priority', int), ('source', str)])

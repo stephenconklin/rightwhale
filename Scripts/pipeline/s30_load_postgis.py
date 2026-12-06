@@ -31,7 +31,7 @@ def chk(output, ok, detail, close=False):
 
 def schema_for(layer):
     if layer.startswith('ref_'): return 'reference'
-    if layer.startswith(('narw_critical_habitat', 'speed_zones', 'boston_tss')): return 'regulatory'
+    if layer.startswith(('narw_critical_habitat', 'speed_zones', 'boston_tss', 'wind_leases', 'shipping_regs')): return 'regulatory'
     return 'science'
 
 

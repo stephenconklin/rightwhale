@@ -82,3 +82,17 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 - **Fonts:** the glyph files are served from `infra/api/static/fonts/`: Noto Sans Regular and Italic and Open Sans Semibold, ranges 0-255, 256-511 and 8192-8447, copied from demotiles.maplibre.org (OFL/Apache fonts). The dashboard no longer depends on an outside font server. A character outside those ranges would need another range file.
 - **Debug:** `/?debug=1` writes rendered label counts and map errors into `<body data-debug>` every 2 s.
 - **Testing:** headless Chrome screenshots are unreliable for symbol layers. Check labels in a real browser; the Claude desktop app's built-in browser can open http://127.0.0.1:8080.
+
+## Overlays added 2026-12-05 evening
+| Overlay | Table | Source | Notes |
+|---|---|---|---|
+| BOEM wind lease areas | `regulatory.wind_leases_boem` | D07 | popup: project, lease number, company, lease date; labels from zoom 7 |
+| Shipping lanes, TSS, precautionary areas | `regulatory.shipping_regs_enc` | D06 (NOAA ENC Direct) | right-whale speed restriction polygons left out (same as the SMA overlay) |
+| DMA / Slow Zones | `regulatory.speed_zones_us_dma_snapshot` | s01c snapshot | voluntary 10 kn; shows only the zones active at the last s01c run (popup gives the snapshot date). Re-run `rw.sh --steps s01c s08 s30 s34` to refresh |
+| 2022 proposed speed zones | `regulatory.speed_zones_us_proposed_2022` | s01c | proposal withdrawn by NMFS on 15 Jan 2025; the 2008 rule (50 CFR 224.105) remains in effect |
+| U.S. EEZ / maritime boundary | `reference.ref_us_eez_maritime_boundaries` | D17 | |
+| Depth contours | `reference.ref_depth_contours` | GEBCO 2026 | 50, 100, 200 (bold), 1,000–4,000 m |
+| NEFSC aerial survey track lines | `science.nefsc_aerial_survey_lines` | s01c | survey design, not flown effort |
+
+- **Grid layer list:** 53 layers in six groups (Whales; Strike risk; Vessel traffic and speed; Cumulative index; Temperature; Habitat and SDM), up from 22.
+- **Popups:** a click on a feature with its own popup (iNaturalist, wind, DMA, proposed zones, shipping, SMA, Canadian zones) no longer also opens the grid-cell popup.
