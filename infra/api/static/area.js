@@ -27,12 +27,15 @@
   // ---------- map layers: selected area + drawing sketch
   function initLayers() {
     map.addSource('asel', { type: 'geojson', data: EMPTY });
-    map.addLayer({ id: 'asel-fill', type: 'fill', source: 'asel', paint: { 'fill-color': '#ffca28', 'fill-opacity': 0.12 } });
-    map.addLayer({ id: 'asel-line', type: 'line', source: 'asel', paint: { 'line-color': '#ff8f00', 'line-width': 2.5 } });
+    // selection style: bright cyan (as selected features in ArcGIS Pro) on a dark casing, visible on the yellow-orange-red ramps
+    map.addLayer({ id: 'asel-fill', type: 'fill', source: 'asel', paint: { 'fill-color': '#00e5ff', 'fill-opacity': 0.08 } });
+    map.addLayer({ id: 'asel-case', type: 'line', source: 'asel', paint: { 'line-color': '#00363f', 'line-width': 5, 'line-opacity': 0.85 } });
+    map.addLayer({ id: 'asel-line', type: 'line', source: 'asel', paint: { 'line-color': '#00e5ff', 'line-width': 2.5 } });
     map.addSource('adraw', { type: 'geojson', data: EMPTY });
-    map.addLayer({ id: 'adraw-line', type: 'line', source: 'adraw', paint: { 'line-color': '#ff6f00', 'line-width': 2, 'line-dasharray': [2, 1] } });
+    map.addLayer({ id: 'adraw-case', type: 'line', source: 'adraw', paint: { 'line-color': '#00363f', 'line-width': 4, 'line-opacity': 0.8 } });
+    map.addLayer({ id: 'adraw-line', type: 'line', source: 'adraw', paint: { 'line-color': '#00e5ff', 'line-width': 2, 'line-dasharray': [2, 1] } });
     map.addLayer({ id: 'adraw-pts', type: 'circle', source: 'adraw', filter: ['==', ['geometry-type'], 'Point'],
-                   paint: { 'circle-radius': 4, 'circle-color': '#fff', 'circle-stroke-color': '#ff6f00', 'circle-stroke-width': 2 } });
+                   paint: { 'circle-radius': 4, 'circle-color': '#fff', 'circle-stroke-color': '#00838f', 'circle-stroke-width': 2 } });
   }
   const showSel = g => map.getSource('asel').setData(g ? { type: 'Feature', geometry: g, properties: {} } : EMPTY);
   function sketch(coords, closed) {
@@ -131,7 +134,7 @@
       const ovOn = id => { const c = $('ov-' + id); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); const d = c && c.closest('details'); if (d) d.open = true; } };
       if (res.area.kind === 'port') {               // show the lanes inside the stepped analysis outline
         ovOn('ship');
-        $('a-summary').textContent = 'Orange outline: the analysis area (whole 5 km cells the lanes cross); brown lines: the lanes. ' + $('a-summary').textContent;
+        $('a-summary').textContent = 'Cyan outline: the analysis area (whole 5 km cells the lanes cross); brown lines: the lanes. ' + $('a-summary').textContent;
       } else if (res.area.kind === 'tss') ovOn('tss');
       $('a-report').href = '/report?' + linkParams();
       $('a-card').style.display = ''; status('');
