@@ -1,4 +1,7 @@
 -- Dashboard support (ROADMAP Phase 3). Applied by s34_dashboard_db.py (idempotent).
+-- the tile-source views (end of this file) depend on web.* objects that are re-created below: drop them first
+DROP SCHEMA IF EXISTS tiles CASCADE;
+
 
 -- web-mercator copy of the grid for fast vector tiles
 ALTER TABLE grid.cell ADD COLUMN IF NOT EXISTS geom_3857 geometry(Polygon, 3857);
@@ -7,6 +10,15 @@ CREATE INDEX IF NOT EXISTS cell_geom3857_gix ON grid.cell USING gist (geom_3857)
 
 -- Martin function source: /tiles/cell_tiles/{z}/{x}/{y}?variable=...&period=...&vintage=...
 -- Returns the model-domain cells of one grid layer with their value (layer 'cells').
+-- Current vintage = the vintage of the latest successful load (catalog.runs), not the alphabetically largest tag, so a
+-- partly loaded new vintage is never served (code review API-08). Falls back to max(vintage) before any run is recorded.
+CREATE OR REPLACE FUNCTION grid.current_vintage() RETURNS text LANGUAGE sql STABLE PARALLEL SAFE AS $$
+  SELECT coalesce((SELECT r.vintage FROM catalog.runs r
+                    WHERE r.kind = 'load' AND r.status = 'ok' AND EXISTS (SELECT 1 FROM grid.layer l WHERE l.vintage = r.vintage)
+                    ORDER BY r.run_id DESC LIMIT 1),
+                  (SELECT max(vintage) FROM grid.layer))
+$$;
+
 CREATE OR REPLACE FUNCTION grid.cell_tiles(z integer, x integer, y integer, query_params json)
 RETURNS bytea LANGUAGE plpgsql STABLE PARALLEL SAFE AS $$
 DECLARE mvt bytea; lid int; env geometry;
@@ -14,8 +26,10 @@ BEGIN
   SELECT layer_id INTO lid FROM grid.layer
    WHERE variable = query_params->>'variable'
      AND period = coalesce(query_params->>'period', 'annual')
-     AND vintage = coalesce(query_params->>'vintage', (SELECT max(vintage) FROM grid.layer));
+     AND vintage = coalesce(query_params->>'vintage', grid.current_vintage());
   IF lid IS NULL THEN RETURN NULL; END IF;
+  -- below zoom 5 one tile would hold most of the grid; the dashboard draws the COG raster there (code review SEC-05)
+  IF z < 5 THEN RETURN NULL; END IF;
   env := ST_TileEnvelope(z, x, y);
   SELECT ST_AsMVT(t, 'cells', 4096, 'geom') INTO mvt FROM (
     SELECT c.cell_id, v.value, ST_AsMVTGeom(c.geom_3857, env, 4096, 8, true) AS geom
@@ -39,7 +53,7 @@ GROUP BY 1, 2;
 CREATE OR REPLACE FUNCTION results.cumulative_scenario(wv double precision, wg double precision, ww double precision,
                                                        p_vintage text DEFAULT NULL)
 RETURNS TABLE (month int, index_total double precision) LANGUAGE sql STABLE AS $$
-  WITH vt AS (SELECT coalesce(p_vintage, (SELECT max(vintage) FROM grid.layer)) AS v),
+  WITH vt AS (SELECT coalesce(p_vintage, grid.current_vintage()) AS v),
   d AS (SELECT v.cell_id,
                max(v.value) FILTER (WHERE l.variable = 'cumulative__stressor_vessel_traffic_0to1') AS dv,
                max(v.value) FILTER (WHERE l.variable = 'cumulative__stressor_fixed_gear_0to1')    AS dg,
@@ -53,8 +67,9 @@ RETURNS TABLE (month int, index_total double precision) LANGUAGE sql STABLE AS $
 
 -- slim views published as map tiles (schema web); the full observation tables stay unpublished
 CREATE SCHEMA IF NOT EXISTS web;
+-- gid from the record's own id (no window function: location filters reach the spatial index, and ids are stable; SQL-04)
 CREATE OR REPLACE VIEW web.sightings AS
-SELECT row_number() OVER ()::int AS gid,
+SELECT hashtext(id::text) AS gid,
        coalesce(date_year::int, substring(eventdate FROM '([0-9]{4})')::int) AS year,
        coalesce(month::int,
                 CASE WHEN eventdate ~ '^[0-9]{4}-[0-9]{2}' THEN substr(eventdate, 6, 2)::int
@@ -68,7 +83,7 @@ FROM obs.sightings_obis WHERE geom IS NOT NULL;
 -- popup). Locations are iNaturalist's public, obscured positions (~28 km); acc_m is drawn as a circle, never refined.
 DROP VIEW IF EXISTS web.inat_sightings;
 CREATE VIEW web.inat_sightings AS
-SELECT row_number() OVER (ORDER BY inat_id)::int AS gid, inat_id::bigint AS inat_id, observed_on,
+SELECT inat_id::int AS gid, inat_id::bigint AS inat_id, observed_on,                       -- stable id (SQL-04)
        substr(observed_on, 1, 4)::int AS year, substr(observed_on, 6, 2)::int AS month,
        coalesce(public_positional_accuracy_m, 0)::real AS acc_m, (obscured::text = 'True') AS obscured,
        license_code AS license, observer_login AS observer, url, geom
@@ -170,8 +185,11 @@ SELECT slug, name, ord, ST_Multi(env), themes FROM (VALUES
   ('boston',        'Boston approaches (TSS, 2007-)',                                5,  ST_MakeEnvelope(-71.00, 40.75, -68.90, 42.60, 4326), '{L}'),
   ('narragansett-buzzards', 'Narragansett Bay and Buzzards Bay approaches (TSS)',    6,  ST_MakeEnvelope(-72.20, 40.95, -70.60, 41.70, 4326), '{L,Recommended Routes}'),
   ('nantucket-ambrose', 'Nantucket to Ambrose route (TSS lanes and safety fairways)', 7,
-       ST_Collect(ARRAY[ST_MakeEnvelope(-70.30, 40.30, -69.20, 40.70, 4326), ST_MakeEnvelope(-73.40, 40.36, -73.00, 40.56, 4326),
-                        ST_MakeEnvelope(-73.20, 40.20, -70.10, 40.70, 4326)]), '{L,Shipping Fairways Lanes and Zones}'),
+       -- ST_Union, not ST_Collect: the rectangles overlap, and a collection of overlapping polygons is an invalid MultiPolygon
+       -- (ST_Within is not reliable on it; SQL-02). The Ambrose end lies in this corridor and in new-york-nj: by design (both
+       -- routes use the Ambrose approach; decided 2026-12-06), like the junction precautionary areas.
+       ST_Union(ARRAY[ST_MakeEnvelope(-70.30, 40.30, -69.20, 40.70, 4326), ST_MakeEnvelope(-73.40, 40.36, -73.00, 40.56, 4326),
+                      ST_MakeEnvelope(-73.20, 40.20, -70.10, 40.70, 4326)]), '{L,Shipping Fairways Lanes and Zones}'),
   ('western-lis',   'Western Long Island Sound recommended route',                   8,  ST_MakeEnvelope(-73.90, 40.75, -73.50, 41.00, 4326), '{Recommended Routes}'),
   ('new-york-nj',   'New York / New Jersey approaches (Ambrose TSS)',                9,  ST_MakeEnvelope(-74.10, 39.70, -73.00, 40.70, 4326), '{L}'),
   ('delaware-bay',  'Delaware Bay approaches (TSS)',                                 10, ST_MakeEnvelope(-75.30, 38.30, -74.30, 39.00, 4326), '{L}'),
@@ -250,9 +268,11 @@ SELECT * FROM (
   SELECT 'tss:' || web.slug(scheme), 'tss', 'Boston TSS corridor, ' || scheme || ' (2.5 nmi each side of the centreline)', 'Boston TSS corridors, before and after 2007', 9,
          web.polys(geom) FROM regulatory.boston_tss_corridors
   UNION ALL
-  SELECT 'dfo:' || web.slug(category || ' ' || version) || '-' || row_number() OVER (PARTITION BY category, version ORDER BY fid), 'dfo',
-         category || ' (DFO 2025, ' || version || ') ' || row_number() OVER (PARTITION BY category, version ORDER BY fid), 'DFO 2025 habitat (unofficial)', 7, web.polys(geom)
-  FROM science.dfo_2025_important_habitat_digitized
+  -- one area per category and version (pieces dissolved); the id comes from those attributes, not from fid order, so a
+  -- reload keeps it (the '-1' suffix keeps earlier links working; SQL-06)
+  SELECT 'dfo:' || web.slug(category || ' ' || version) || '-1', 'dfo',
+         category || ' (DFO 2025, ' || version || ') 1', 'DFO 2025 habitat (unofficial)', 7, web.polys(geom)
+  FROM (SELECT category, version, ST_Union(geom) AS geom FROM science.dfo_2025_important_habitat_digitized GROUP BY 1, 2) d
 ) a WHERE geom IS NOT NULL AND NOT ST_IsEmpty(geom);
 ALTER TABLE web.analysis_areas ADD PRIMARY KEY (area_id);
 ALTER TABLE web.analysis_areas ALTER COLUMN geom TYPE geometry(MultiPolygon, 4326);
@@ -271,3 +291,24 @@ WITH src AS (
   UNION ALL SELECT 'sma:' || zone_name, ST_Union(ST_MakeValid(geom)) FROM regulatory.speed_zones_us_sma GROUP BY zone_name)
 SELECT key, ST_Subdivide(ST_Transform(ST_CollectionExtract(ST_MakeValid(g), 3), 910001), 128)::geometry(Polygon, 910001) AS geom_cm FROM src;
 CREATE INDEX ON web.mgmt_pieces USING gist (geom_cm); CREATE INDEX ON web.mgmt_pieces (key);
+
+-- ---------------- vector-tile sources (code review SEC-05, 2026-12-06) ----------------
+-- Martin publishes ONLY the views in schema tiles (plus grid.cell_tiles), so a table added to any other schema is never
+-- served by accident. One view per layer the dashboard and report draw; the view keeps the table's name, so tile URLs
+-- do not change. Views run with their owner's rights: the read-only role needs SELECT on these views only.
+CREATE SCHEMA tiles;   -- dropped at the top of this file
+DO $$
+DECLARE n text; s text;
+BEGIN
+  FOREACH n IN ARRAY ARRAY['ref_land_ne10m', 'ref_states_provinces_lines_ne10m', 'ref_country_boundary_ne10m', 'ref_us_eez_maritime_boundaries',
+                           'ref_depth_contours', 'narw_critical_habitat_us_ca', 'speed_zones_us_sma', 'speed_zones_ca_tc_2026',
+                           'boston_tss_corridors', 'wind_leases_boem', 'shipping_regs_enc', 'speed_zones_us_dma_snapshot',
+                           'speed_zones_us_proposed_2022', 'dfo_2025_important_habitat_digitized', 'duke_model_footprint_jja',
+                           'nefsc_aerial_survey_lines', 'undersea_shapes', 'sightings', 'inat_sightings',
+                           'label_places', 'label_states', 'label_undersea', 'label_zones'] LOOP
+    SELECT table_schema INTO s FROM information_schema.tables
+     WHERE table_name = n AND table_schema IN ('reference', 'regulatory', 'science', 'web') ORDER BY table_schema LIMIT 1;
+    IF s IS NULL THEN RAISE EXCEPTION 'tile source % not found', n; END IF;
+    EXECUTE format('CREATE VIEW tiles.%I AS SELECT * FROM %I.%I', n, s, n);
+  END LOOP;
+END $$;

@@ -37,7 +37,7 @@
     </gmd:CI_ResponsibleParty>
   </gmd:contact>
   <gmd:dateStamp>
-    <gco:Date>2026-12-05</gco:Date>
+    <gco:Date>2026-12-06</gco:Date>
   </gmd:dateStamp>
   <gmd:metadataStandardName>
     <gco:CharacterString>ISO 19115-2 Geographic Information - Metadata - Part 2: Extensions for Imagery and Gridded Data</gco:CharacterString>
@@ -59,7 +59,7 @@
             <gco:Integer>408</gco:Integer>
           </gmd:dimensionSize>
           <gmd:resolution>
-            <gco:Measure uom="m">5000</gco:Measure>
+            <gco:Measure uom="m">5000.0</gco:Measure>
           </gmd:resolution>
         </gmd:MD_Dimension>
       </gmd:axisDimensionProperties>
@@ -72,7 +72,7 @@
             <gco:Integer>518</gco:Integer>
           </gmd:dimensionSize>
           <gmd:resolution>
-            <gco:Measure uom="m">5000</gco:Measure>
+            <gco:Measure uom="m">5000.0</gco:Measure>
           </gmd:resolution>
         </gmd:MD_Dimension>
       </gmd:axisDimensionProperties>
@@ -87,12 +87,12 @@
       </gmd:checkPointAvailability>
       <gmd:cornerPoints>
         <gml:Point gml:id="corner_ul">
-          <gml:pos>-337000 1519000</gml:pos>
+          <gml:pos>-337000.0 1519000.0</gml:pos>
         </gml:Point>
       </gmd:cornerPoints>
       <gmd:cornerPoints>
         <gml:Point gml:id="corner_lr">
-          <gml:pos>1703000 -1071000</gml:pos>
+          <gml:pos>1703000.0 -1071000.0</gml:pos>
         </gml:Point>
       </gmd:cornerPoints>
       <gmd:pointInPixel>
@@ -122,12 +122,12 @@
             <gco:CharacterString>North Atlantic right whale relative vessel-strike risk index, speed-weighted, U.S. Atlantic, 5 km monthly (2010-2019 whale density x 2025 vessel traffic)</gco:CharacterString>
           </gmd:title>
           <gmd:alternateTitle>
-            <gco:CharacterString>NARW speed-weighted strike risk (RightWhale practice project, product P14)</gco:CharacterString>
+            <gco:CharacterString>NARW speed-weighted strike risk (North Atlantic Right Whale Exposure Explorer, product P14)</gco:CharacterString>
           </gmd:alternateTitle>
           <gmd:date>
             <gmd:CI_Date>
               <gmd:date>
-                <gco:Date>2026-12-05</gco:Date>
+                <gco:Date>2026-12-06</gco:Date>
               </gmd:date>
               <gmd:dateType>
                 <gmd:CI_DateTypeCode codeList="https://data.noaa.gov/resources/iso19139/schema/resources/Codelist/gmxCodelists.xml#CI_DateTypeCode" codeListValue="creation">creation</gmd:CI_DateTypeCode>
@@ -202,7 +202,7 @@
             <gmd:MD_MaintenanceFrequencyCode codeList="https://data.noaa.gov/resources/iso19139/schema/resources/Codelist/gmxCodelists.xml#MD_MaintenanceFrequencyCode" codeListValue="asNeeded">asNeeded</gmd:MD_MaintenanceFrequencyCode>
           </gmd:maintenanceAndUpdateFrequency>
           <gmd:maintenanceNote>
-            <gco:CharacterString>Check sources with Scripts/check_data_updates.py; rebuild when a new AIS year (about April), a new Duke model version or new speed-zone rules are released.</gco:CharacterString>
+            <gco:CharacterString>Check sources with pipeline step s01b_check_data_updates; rebuild when a new AIS year (about April), a new Duke model version or new speed-zone rules are released.</gco:CharacterString>
           </gmd:maintenanceNote>
         </gmd:MD_MaintenanceInformation>
       </gmd:resourceMaintenance>
@@ -403,7 +403,7 @@
                 <gmd:URL>Data/processed/risk_speed/risk_speedweighted_annual_sum.tif</gmd:URL>
               </gmd:linkage>
               <gmd:description>
-                <gco:CharacterString>Annual sum (cells modeled only in Aug-Sep are NoData here; the monthly files are complete)</gco:CharacterString>
+                <gco:CharacterString>Annual sum (only cells modeled in all 12 months; each monthly file has every cell modeled that month)</gco:CharacterString>
               </gmd:description>
             </gmd:CI_OnlineResource>
           </gmd:onLine>
@@ -443,7 +443,7 @@
       <gmd:report>
         <gmd:DQ_QuantitativeAttributeAccuracy>
           <gmd:nameOfMeasure>
-            <gco:CharacterString>Reproduction of earlier results</gco:CharacterString>
+            <gco:CharacterString>Monthly totals</gco:CharacterString>
           </gmd:nameOfMeasure>
           <gmd:result>
             <gmd:DQ_ConformanceResult>
@@ -455,7 +455,7 @@
                   <gmd:date>
                     <gmd:CI_Date>
                       <gmd:date>
-                        <gco:Date>2026-12-05</gco:Date>
+                        <gco:Date>2026-12-06</gco:Date>
                       </gmd:date>
                       <gmd:dateType>
                         <gmd:CI_DateTypeCode codeList="https://data.noaa.gov/resources/iso19139/schema/resources/Codelist/gmxCodelists.xml#CI_DateTypeCode" codeListValue="revision">revision</gmd:CI_DateTypeCode>
@@ -465,7 +465,7 @@
                 </gmd:CI_Citation>
               </gmd:specification>
               <gmd:explanation>
-                <gco:CharacterString>Unweighted monthly model totals reproduce the first-pass risk index (Jan 3,606.8; Apr 4,929.6). Action-area April whales 287.3 (earlier 287).</gco:CharacterString>
+                <gco:CharacterString>Unweighted monthly model risk totals (risk_index): Jan 3,606.8; Apr 4,929.6. Action-area expected whales in April 287.2.</gco:CharacterString>
               </gmd:explanation>
               <gmd:pass>
                 <gco:Boolean>true</gco:Boolean>
@@ -489,7 +489,7 @@
                   <gmd:date>
                     <gmd:CI_Date>
                       <gmd:date>
-                        <gco:Date>2026-12-05</gco:Date>
+                        <gco:Date>2026-12-06</gco:Date>
                       </gmd:date>
                       <gmd:dateType>
                         <gmd:CI_DateTypeCode codeList="https://data.noaa.gov/resources/iso19139/schema/resources/Codelist/gmxCodelists.xml#CI_DateTypeCode" codeListValue="revision">revision</gmd:CI_DateTypeCode>
@@ -499,7 +499,7 @@
                 </gmd:CI_Citation>
               </gmd:specification>
               <gmd:explanation>
-                <gco:CharacterString>Vanderlaan and Taggart (2007) anchor points P = 0.21 at 8.6 kn, 0.50 at 11.8 kn and 0.79 at 15 kn are reproduced by logit -4.89 + 0.41 v.</gco:CharacterString>
+                <gco:CharacterString>Logit -4.89 + 0.41 v gives P = 0.20 at 8.6 kn, 0.49 at 11.8 kn and 0.78 at 15 kn (Vanderlaan and Taggart 2007 anchor points 0.21, 0.50, 0.79).</gco:CharacterString>
               </gmd:explanation>
               <gmd:pass>
                 <gco:Boolean>true</gco:Boolean>
@@ -523,7 +523,7 @@
                   <gmd:date>
                     <gmd:CI_Date>
                       <gmd:date>
-                        <gco:Date>2026-12-05</gco:Date>
+                        <gco:Date>2026-12-06</gco:Date>
                       </gmd:date>
                       <gmd:dateType>
                         <gmd:CI_DateTypeCode codeList="https://data.noaa.gov/resources/iso19139/schema/resources/Codelist/gmxCodelists.xml#CI_DateTypeCode" codeListValue="revision">revision</gmd:CI_DateTypeCode>
@@ -533,7 +533,7 @@
                 </gmd:CI_Citation>
               </gmd:specification>
               <gmd:explanation>
-                <gco:CharacterString>April 2025: mean speed of vessels &gt;= 65 ft inside active SMAs 5.4-7.5 kn, 3-15% over 10.5 kn; domain mean P(lethal) 0.28-0.33 by month.</gco:CharacterString>
+                <gco:CharacterString>Vessels &gt;= 65 ft over 10.5 kn (10-kn rule + 0.5 kn margin for segment-average speeds) inside active SMAs: 7-19% by month; domain mean P(lethal) 0.28-0.33 by month.</gco:CharacterString>
               </gmd:explanation>
               <gmd:pass>
                 <gco:Boolean>true</gco:Boolean>
@@ -557,7 +557,7 @@
                   <gmd:date>
                     <gmd:CI_Date>
                       <gmd:date>
-                        <gco:Date>2026-12-05</gco:Date>
+                        <gco:Date>2026-12-06</gco:Date>
                       </gmd:date>
                       <gmd:dateType>
                         <gmd:CI_DateTypeCode codeList="https://data.noaa.gov/resources/iso19139/schema/resources/Codelist/gmxCodelists.xml#CI_DateTypeCode" codeListValue="revision">revision</gmd:CI_DateTypeCode>
@@ -567,7 +567,7 @@
                 </gmd:CI_Citation>
               </gmd:specification>
               <gmd:explanation>
-                <gco:CharacterString>Duke per-cell SE and 5th/95th percentiles give a regional CV between about 2% (cells independent) and 42-105% (cells fully correlated) by month; the true value lies between. Traffic and speed uncertainty are not quantified.</gco:CharacterString>
+                <gco:CharacterString>Duke per-cell SE and 5th/95th percentiles give a model-domain CV between about 1-5% (cells independent) and 51-105% (cells fully correlated) by month; the true value lies between. Traffic and speed uncertainty are not quantified.</gco:CharacterString>
               </gmd:explanation>
               <gmd:pass>
                 <gco:Boolean>true</gco:Boolean>
@@ -591,7 +591,7 @@
                   <gmd:date>
                     <gmd:CI_Date>
                       <gmd:date>
-                        <gco:Date>2026-12-05</gco:Date>
+                        <gco:Date>2026-12-06</gco:Date>
                       </gmd:date>
                       <gmd:dateType>
                         <gmd:CI_DateTypeCode codeList="https://data.noaa.gov/resources/iso19139/schema/resources/Codelist/gmxCodelists.xml#CI_DateTypeCode" codeListValue="revision">revision</gmd:CI_DateTypeCode>
@@ -601,7 +601,7 @@
                 </gmd:CI_Citation>
               </gmd:specification>
               <gmd:explanation>
-                <gco:CharacterString>All 12 months of 2025 AIS tracks processed (November re-run after one download timeout). The Gulf of St. Lawrence is outside the density model.</gco:CharacterString>
+                <gco:CharacterString>12 of 12 months of 2025 AIS track speeds present; 12 monthly rows in the speed-weighted risk table. The Gulf of St. Lawrence is outside the density model.</gco:CharacterString>
               </gmd:explanation>
               <gmd:pass>
                 <gco:Boolean>true</gco:Boolean>
@@ -613,7 +613,7 @@
       <gmd:lineage>
         <gmd:LI_Lineage>
           <gmd:statement>
-            <gco:CharacterString>Built in QGIS 4.4 (PyQGIS, GDAL 3.13, NumPy) on the native Duke 5 km grid, so whale density is never resampled. Full processing log: Documents/METHODS.md; scripts in Scripts/.</gco:CharacterString>
+            <gco:CharacterString>Built in QGIS 4.4 (PyQGIS, GDAL 3.13, NumPy) on the native Duke 5 km grid, so whale density is never resampled. Full processing log: Documents/METHODS.md; pipeline in Scripts/pipeline/.</gco:CharacterString>
           </gmd:statement>
           <gmd:processStep>
             <gmd:LI_ProcessStep>
@@ -621,7 +621,7 @@
                 <gco:CharacterString>AIS Vessel Transit Counts 2025 (100 m, EPSG:3857) averaged to the 5 km grid (mean, not sum, because Web Mercator cells are about 73 m on the ground at 42 N).</gco:CharacterString>
               </gmd:description>
               <gmd:dateTime>
-                <gco:DateTime>2026-12-04T00:00:00</gco:DateTime>
+                <gco:DateTime>2026-12-06T00:00:00</gco:DateTime>
               </gmd:dateTime>
             </gmd:LI_ProcessStep>
           </gmd:processStep>
@@ -631,37 +631,37 @@
                 <gco:CharacterString>Monthly relative risk = Duke 2010-2019 monthly density / 100 x 25 x mean transits.</gco:CharacterString>
               </gmd:description>
               <gmd:dateTime>
-                <gco:DateTime>2026-12-04T00:00:00</gco:DateTime>
+                <gco:DateTime>2026-12-06T00:00:00</gco:DateTime>
               </gmd:dateTime>
             </gmd:LI_ProcessStep>
           </gmd:processStep>
           <gmd:processStep>
             <gmd:LI_ProcessStep>
               <gmd:description>
-                <gco:CharacterString>AIS vessel-track segments 2025 (monthly GeoParquet): speed = segment length (Albers) / duration; segments under 1 kn or over 35 kn dropped; densified to 500 m and counted once per 5 km cell; P(lethal) summed per cell (Scripts/ais_speed_monthly.py).</gco:CharacterString>
+                <gco:CharacterString>AIS vessel-track segments 2025 (monthly GeoParquet): speed = segment length (Albers) / duration; segments under 1 kn or over 35 kn dropped; densified to 500 m and counted once per 5 km cell; P(lethal) summed per cell (pipeline step s17_ais_speed_monthly).</gco:CharacterString>
               </gmd:description>
               <gmd:dateTime>
-                <gco:DateTime>2026-12-04T00:00:00</gco:DateTime>
+                <gco:DateTime>2026-12-06T00:00:00</gco:DateTime>
               </gmd:dateTime>
             </gmd:LI_ProcessStep>
           </gmd:processStep>
           <gmd:processStep>
             <gmd:LI_ProcessStep>
               <gmd:description>
-                <gco:CharacterString>Speed-weighted risk = monthly risk x mean P(lethal) per cell, using the monthly domain mean where a cell has no track segments (Scripts/risk_speed_weighted.py).</gco:CharacterString>
+                <gco:CharacterString>Speed-weighted risk = monthly risk x mean P(lethal) per cell, using the monthly domain mean where a cell has no track segments (pipeline step s18_risk_speed_weighted).</gco:CharacterString>
               </gmd:description>
               <gmd:dateTime>
-                <gco:DateTime>2026-12-04T00:00:00</gco:DateTime>
+                <gco:DateTime>2026-12-06T00:00:00</gco:DateTime>
               </gmd:dateTime>
             </gmd:LI_ProcessStep>
           </gmd:processStep>
           <gmd:processStep>
             <gmd:LI_ProcessStep>
               <gmd:description>
-                <gco:CharacterString>U.S. SMAs rasterized at 500 m to cell fractions and weighted by the fraction of each month they are active (Scripts/speed_zone_coverage.py).</gco:CharacterString>
+                <gco:CharacterString>U.S. SMAs rasterized at 500 m to cell fractions and weighted by the fraction of each month they are active (pipeline step s15_speed_zone_coverage).</gco:CharacterString>
               </gmd:description>
               <gmd:dateTime>
-                <gco:DateTime>2026-12-04T00:00:00</gco:DateTime>
+                <gco:DateTime>2026-12-06T00:00:00</gco:DateTime>
               </gmd:dateTime>
             </gmd:LI_ProcessStep>
           </gmd:processStep>

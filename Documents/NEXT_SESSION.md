@@ -15,8 +15,8 @@
 ## Health checks (run before a demo)
 ```
 cd ~/Documents/ConklinGeospatial/Projects/RightWhale
-Scripts/pipeline/rw.sh --verify            # whole pipeline, verification mode (~20 min)
-/bin/zsh Scripts/tests/run_area_checks.sh  # area engine + API tests (~4 min)
+Scripts/pipeline/rw.sh --verify            # whole pipeline, verification mode (~10 min; writes nothing real; exit 1 on a FAIL)
+/bin/zsh Scripts/tests/run_area_checks.sh  # area engine + API tests (~4 min; exit 1 on a FAIL)
 ```
 Last full verification: see `Data/_verify/full_verify_2026-12-06.log` and the 2026-12-06 rows of QA_LOG.
 

@@ -1,17 +1,20 @@
 """Step 17. Monthly vessel speed from AIS tracks. STANDALONE: run in the background with QGIS Python (see docstring below); not part of run_all.
 (moved from Scripts/ais_speed_monthly.py on 2026-12-05; reads data versions from rw_config.py and honours RW_VERIFY)
 Monthly vessel speed on the Duke 5 km grid from MarineCadastre AIS vessel tracks (GeoParquet, 2025).
-Run with QGIS's bundled Python:  /Applications/QGIS-final-4_4_0.app/Contents/MacOS/python3.12 ais_speed_monthly.py [YEAR] [months...]
+Run with QGIS's bundled Python:  /Applications/QGIS-final-4_4_0.app/Contents/MacOS/python3.12 s17_ais_speed_monthly.py [YEAR] [months...]
 For each track segment: speed (kn) = segment length / duration; segments < 1 kn or > 35 kn are dropped.
 Lethality weight: Vanderlaan & Taggart (2007) logistic, P = 1 / (1 + exp(-(-4.89 + 0.41 * v)))  (P = 0.21 at 8.6 kn, 0.5 at 11.8 kn, 0.79 at 15 kn).
 A segment is counted once in every 5 km cell it passes through (segments densified to 500 m).
-Outputs per month (Data/processed/ais_speed/): seg_all, plethal_all, seg_ge65ft, plethal_ge65ft, seg_ge65ft_over10kn, sum_speed_ge65ft (GeoTIFF bands)."""
+Outputs per month (Data/processed/ais_speed/; RW_VERIFY=1: Data/_verify/processed/ais_speed/): seg_all, plethal_all, seg_ge65ft,
+plethal_ge65ft, seg_ge65ft_over10kn, sum_speed_ge65ft (GeoTIFF bands).
+seg_ge65ft_over10kn counts segments faster than 10.5 kn: the 10-kn rule plus a 0.5-kn margin, because a segment's speed is an
+average over its length (decided 2026-12-06, code review PIPE-09; the band name keeps "10kn" so layer names stay stable)."""
 import sys, time, os
 import numpy as np, shapely, pyproj, subprocess, tempfile
 import pyarrow.parquet as pq
 from osgeo import gdal, osr
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
-OUT = PROJ + '/Data/processed/ais_speed/'
+PROJ = os.environ.get('RW_PROJ') or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = PROJ + ('/Data/_verify/processed/ais_speed/' if os.environ.get('RW_VERIFY') == '1' else '/Data/processed/ais_speed/'); os.makedirs(OUT, exist_ok=True)
 REF = PROJ + '/Data/processed/risk/risk_index_month01.tif'
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rw_config.py')).read())   # AIS_YEAR
 YEAR = int(sys.argv[1]) if len(sys.argv) > 1 else AIS_YEAR
@@ -26,13 +29,14 @@ def log(*a):
     s = time.strftime('%H:%M:%S ') + ' '.join(map(str, a)); print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
 def plethal(v): return 1.0 / (1.0 + np.exp(-(-4.89 + 0.41 * v)))
 
-TMP = os.path.join(tempfile.gettempdir(), 'rw_ais_track.parquet')
+OVER_KN = 10.5    # threshold for seg_ge65ft_over10kn (see the docstring)
 for m in MONTHS:
+    TMP = os.path.join(tempfile.gettempdir(), f'rw_ais_track_{YEAR}_{m:02d}_{os.getpid()}.parquet')   # one file per run and month (PIPE-09)
     t0 = time.time(); url = URL.format(y=YEAR, m=m)
     acc = {k: np.zeros(W * H, np.float64) for k in ['seg_all', 'plethal_all', 'seg_ge65ft', 'plethal_ge65ft', 'seg_ge65ft_over10kn', 'sum_speed_ge65ft']}
     # temporary local copy (deleted after processing); downloaded with curl because the
     # standalone interpreter cannot load DuckDB's signed network extension on macOS
-    rc = subprocess.run(['curl', '-sS', '-L', '--retry', '5', '--max-time', '3600', '-o', TMP, url]).returncode
+    rc = subprocess.run(['curl', '-sS', '-f', '-L', '--retry', '5', '--max-time', '3600', '-o', TMP, url]).returncode   # -f: an HTTP error is a failure (PIPE-05)
     if rc != 0: log(f'{YEAR}-{m:02d}: download failed rc={rc}'); continue
     pf = pq.ParquetFile(TMP); nseg = 0; nkeep = 0
     for batch in pf.iter_batches(batch_size=500_000, columns=['vessel_length', 'duration_minutes', 'geometry']):
@@ -61,7 +65,7 @@ for m in MONTHS:
         acc['plethal_all'] += np.bincount(cell_u, weights=p, minlength=W * H)
         acc['seg_ge65ft'] += np.bincount(cell_u[big], minlength=W * H)
         acc['plethal_ge65ft'] += np.bincount(cell_u[big], weights=p[big], minlength=W * H)
-        acc['seg_ge65ft_over10kn'] += np.bincount(cell_u[big & (v[seg_u] > 10.5)], minlength=W * H)
+        acc['seg_ge65ft_over10kn'] += np.bincount(cell_u[big & (v[seg_u] > OVER_KN)], minlength=W * H)
         acc['sum_speed_ge65ft'] += np.bincount(cell_u[big], weights=v[seg_u][big], minlength=W * H)
     drv = gdal.GetDriverByName('GTiff')
     o = drv.Create(OUT + f'ais_speed_{YEAR}_{m:02d}.tif', W, H, len(acc), gdal.GDT_Float32, ['COMPRESS=DEFLATE'])

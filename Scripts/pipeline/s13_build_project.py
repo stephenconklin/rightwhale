@@ -1,6 +1,8 @@
 """Step 13. Rebuild the QGIS project from RightWhaleMap/styles/ (written by s12) into a NEW file, then verify it against the
 open project. Never touches the open project: layers are built in a separate QgsProject().
 OUT_QGZ default: RightWhaleMap/RightWhaleMap_rebuilt.qgz (in RW_VERIFY mode: Data/_verify/RightWhaleMap_rebuilt.qgz).
+In RW_VERIFY mode the styles come from Data/_verify/styles/ (written there by s12), which is also compared file by file
+with the tracked RightWhaleMap/styles/.
 
 How:
   * layers are recreated from the manifest with their ORIGINAL layer ids (QgsMapLayer.setId), styles from the QML files;
@@ -20,9 +22,9 @@ from qgis.core import (QgsProject, QgsVectorLayer, QgsRasterLayer, QgsCoordinate
 
 CUR = QgsProject.instance()
 PROJ_DIR = os.path.dirname(CUR.fileName()); ROOT_DIR = os.path.dirname(PROJ_DIR)
-STY = PROJ_DIR + '/styles'
-M = json.load(open(STY + '/manifest.json'))
 VER = os.environ.get('RW_VERIFY') == '1'
+STY = ROOT_DIR + '/Data/_verify/styles' if VER else PROJ_DIR + '/styles'
+M = json.load(open(STY + '/manifest.json'))
 OUT_QGZ = globals().get('OUT_QGZ') or (ROOT_DIR + '/Data/_verify/RightWhaleMap_rebuilt.qgz' if VER else PROJ_DIR + '/RightWhaleMap_rebuilt.qgz')
 RENDER = ROOT_DIR + '/Data/_verify/layout_render'
 src = lambda s: s.replace('{ROOT}', ROOT_DIR)
@@ -118,6 +120,13 @@ chk('map themes', sorted(RB.mapThemeCollection().mapThemes()), sorted(CUR.mapThe
 li = lambda P: sorted((l.name(), tuple(sorted(collections.Counter(type(i).__name__ for i in l.items()).items()))) for l in P.layoutManager().layouts())
 chk('layouts (names and item types)', li(RB) == li(CUR), True)
 chk('problems', problems, [])
+if VER:   # the verify-mode style export must equal the tracked one
+    def _files(d): return {os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs if not f.startswith('.')}
+    ta, tb = _files(STY), _files(PROJ_DIR + '/styles')
+    differ = sorted(f for f in ta & tb if open(STY + '/' + f, 'rb').read() != open(PROJ_DIR + '/styles/' + f, 'rb').read())
+    chk('styles export identical to tracked RightWhaleMap/styles (files differing, only new, only tracked)',
+        (len(differ), len(ta - tb), len(tb - ta)), (0, 0, 0))
+    if differ or ta ^ tb: print('  differing:', differ[:10], 'only new:', sorted(ta - tb)[:10], 'only tracked:', sorted(tb - ta)[:10])
 
 os.makedirs(RENDER, exist_ok=True)
 s = QgsLayoutExporter.ImageExportSettings(); s.dpi = 60

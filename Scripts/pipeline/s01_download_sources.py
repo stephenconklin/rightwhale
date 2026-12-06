@@ -3,9 +3,10 @@ MODE = 'check' (default): for every source, report whether the local copy exists
         value recorded on 2026-12-04, and whether the source URL still answers. Writes Data/_verify/download_check.csv.
 MODE = 'download': fetch sources whose local copy is missing (existing files are never overwritten unless FORCE = True).
 Raw files are kept exactly as received. Sources that cannot be fetched by script are listed as MANUAL with instructions.
-Other scripts fetch their own data: fishing footprints (s05), DFO AIS density (s07a/s07b), AIS vessel tracks
-(ais_speed_monthly.py), the speed-zone sources (speed_zones.py inputs, listed here), eMOLT (listed here)."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+Other steps fetch their own data: fishing footprints (s05a region-wide, cached; s05 action area), DFO AIS density (s07c
+rasters; s07a/s07b points, superseded), AIS vessel tracks (s17), NOAA OPR services (s01c), the SDM pulls (s40a, s40b), the
+speed-zone sources (s14 inputs, listed here), eMOLT (listed here)."""
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import zipfile, urllib.parse
 
@@ -68,7 +69,7 @@ SRC = [
     ('D21', 'speed_zones/noaa_sma_opr.geojson', AG('https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Seasonal_Management_Areas/FeatureServer/3'),
      'geojson', 10, ''),
     ('D22', F('gazette'), f'https://gazette.gc.ca/rp-pr/p1/{CA_GAZETTE_DATE[:4]}/{CA_GAZETTE_DATE}/html/notice-avis-eng.html', 'file', None,
-     'Interim Order, Gulf of St. Lawrence, 2026 (coordinates typed into speed_zones.py)'),
+     'Interim Order, Gulf of St. Lawrence, 2026 (coordinates typed into s14_speed_zones.py)'),
     ('D26', F('emolt'),
      'https://erddap.emolt.net/erddap/tabledap/eMOLT_RT.csv?tow_id,time,latitude,longitude,depth,temperature&segment_type=3'
      '&time%3E=2018-10-01T00:00:00Z&time%3C2026-10-01T00:00:00Z&latitude%3E=40.0&latitude%3C=45.5&longitude%3E=-72.0&longitude%3C=-65.0&orderByMean(%22tow_id%22)',

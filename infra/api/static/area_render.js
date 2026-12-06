@@ -113,11 +113,11 @@
       // vessels
       const act = v.active_sma || {};
       const sv = section(root, 'Vessel traffic and speed (2025 AIS)', 'U.S. AIS track segments (speed = segment length / duration). The 10-knot rule applies to vessels 65 ft or longer inside active SMAs, so the dashed line (months the SMA is active all month) is the one to read for the rule' +
-        (act.pct_ge65ft_over_10kn != null ? `: ${pct(act.pct_ge65ft_over_10kn)} of ${sig(act.segments_ge65ft)} segments above 10 kn.` : '.'));
-      chart(sv, 'Large vessels (≥ 65 ft): track segments and share above 10 kn', null, { type: 'bar', data: { labels: MN, datasets: [
+        (act.pct_ge65ft_over_10kn != null ? `: ${pct(act.pct_ge65ft_over_10kn)} of ${sig(act.segments_ge65ft)} segments above 10.5 kn.` : '.'));
+      chart(sv, 'Large vessels (≥ 65 ft): track segments and share above 10.5 kn', null, { type: 'bar', data: { labels: MN, datasets: [
         { label: 'Segments ≥ 65 ft', data: v.monthly.map(x => x.segments_ge65ft), backgroundColor: '#bcaaa4', yAxisID: 'y' },
-        { type: 'line', label: '% above 10 kn (whole area)', data: v.monthly.map(x => x.pct_ge65ft_over_10kn), borderColor: C.risk, backgroundColor: C.risk, yAxisID: 'y1' },
-        { type: 'line', label: '% above 10 kn inside SMAs (months fully active)', data: v.monthly.map(x => x.pct_ge65ft_over_10kn_in_active_sma), borderColor: C.sma, backgroundColor: C.sma, borderDash: [4, 2], pointRadius: 4, pointStyle: 'rectRot', yAxisID: 'y1', spanGaps: false } ] },
+        { type: 'line', label: '% above 10.5 kn (whole area)', data: v.monthly.map(x => x.pct_ge65ft_over_10kn), borderColor: C.risk, backgroundColor: C.risk, yAxisID: 'y1' },
+        { type: 'line', label: '% above 10.5 kn inside SMAs (months fully active)', data: v.monthly.map(x => x.pct_ge65ft_over_10kn_in_active_sma), borderColor: C.sma, backgroundColor: C.sma, borderDash: [4, 2], pointRadius: 4, pointStyle: 'rectRot', yAxisID: 'y1', spanGaps: false } ] },
         options: { scales: { y: { min: 0, title: { display: true, text: 'segments' } }, y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '%' } } } } });
       if (v.monthly.some(x => x.dfo_coverage_pct > 0))
         table(sv, ['Month', 'DFO / Transport Canada 2025: vessels per day (mean; a different metric from U.S. transits)', 'Covers'], v.monthly.map((x, i) => [MN[i], sig(x.dfo_vessels_per_day_mean), pct(x.dfo_coverage_pct, 0)]));

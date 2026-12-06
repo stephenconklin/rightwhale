@@ -16,23 +16,23 @@ Products:
   covariates/cov_dist_shelfbreak200_km_5km.tif   distance (km) to the 200 m isobath on the 5 km grid: deep cells (< -200 m)
                                                   negative = distance to the nearest cell shallower than 200 m; shallower
                                                   cells positive = distance to the nearest deep cell; land NoData (GDAL proximity)
-  Note: ext2 and the 1 km range grids use the exact transformer (errorThreshold=0). The first pass used GDAL's default
+  Note: the 500 m U.S. grid (and so the 5 km covariates and contours), ext2 and the 1 km range grids use the exact transformer
+  (errorThreshold=0; the 500 m grid since 2026-12-06, code review PIPE-27). The first pass used GDAL's default
   approximate transformer (0.125 px), whose result depends on internal warp chunking; the two differ by ~0.5 m on average
   and up to ~30 m on steep slopes. Both are display basemaps; the 1 km grid also gives the >150 m depth mask for the
   Gulf of Maine temperature region (step 10 / temperature_trend.py).
   rightwhale.gpkg:ref_depth_contours             -50, -100, -200, -1000, -2000, -3000, -4000 m from the 500 m elevation
                                                   (ContourGenerateEx; all pieces kept)"""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 
 GB = RAW + '/gebco/'
 US = GB + 'gebco_2026_n48.0_s22.0_w-82.5_e-56.0_geotiff.tif'
 GSL = GB + 'gebco_2026_n52.0_s47.9_w-72.0_e-52.0_geotiff.tif'
 RANGE = GB + 'range_n72_s15_w-103_e-10/gebco_2026_n72.0_s15.0_w-103.0_e-10.0_geotiff.tif'
-for z in ('GEBCO_04_Dec_2026_694ae971f6eb.zip', 'GEBCO_04_Dec_2026_50207c1d27cc.zip', 'GEBCO_04_Dec_2026_54e73f49f7dc.zip'):
-    pass  # the zips are kept as received; the GeoTIFFs above were extracted from them (s01 does the extraction)
+# the GEBCO zips (GEBCO_04_Dec_2026_*.zip) are kept as received; s01 extracted the GeoTIFFs above from them
 C = PROC + '/covariates/'; os.makedirs(C, exist_ok=True)
-VRT = PROC + '/covariates/gebco_2026_mosaic.vrt' if VERIFY else GB + 'gebco_2026_mosaic.vrt'
+VRT = C + 'gebco_2026_mosaic.vrt'    # derived: written with the outputs, never into Data/raw (PIPE-27)
 gdal.BuildVRT(VRT, [US, GSL])
 DUKE_BOUNDS = (GT[0], GT[3] + GT[5] * H, GT[0] + GT[1] * W, GT[3])
 co = ['COMPRESS=DEFLATE', 'TILED=YES', 'BIGTIFF=IF_SAFER']
@@ -44,8 +44,8 @@ def hillshade(src, dst, z):
 
 # U.S. 500 m on the Duke extent
 e500 = C + 'gebco2026_elev_500m_cetmap.tif'
-gdal.Warp(e500, US, dstSRS=GRID_WKT, outputBounds=DUKE_BOUNDS, xRes=500, yRes=500, resampleAlg='bilinear',
-          outputType=gdal.GDT_Float32, dstNodata=-32767, creationOptions=co)
+gdal.Warp(e500, US, dstSRS=GRID_WKT, outputBounds=DUKE_BOUNDS, xRes=500, yRes=500, resampleAlg='bilinear', errorThreshold=0,
+          outputType=gdal.GDT_Float32, dstNodata=-32767, creationOptions=co)   # exact transformer: reproducible (PIPE-27)
 gdal.DEMProcessing(C + 'gebco2026_slope_deg_500m.tif', e500, 'slope', computeEdges=True, creationOptions=co)
 hillshade(e500, C + 'gebco2026_hillshade_500m.tif', 3)
 # mosaic (U.S. + Gulf of St. Lawrence), default extent

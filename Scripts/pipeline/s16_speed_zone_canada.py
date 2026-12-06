@@ -5,7 +5,7 @@ The Duke density model does not cover the Gulf, so sightings (effort-biased) sta
 from qgis.core import *
 import collections, csv, statistics
 P = QgsProject.instance()
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())   # PROJ, RAW, PROC (output), IN (inputs), GPKG (output), GPKG_IN, CETMAP, data versions (rw_config)
 os.makedirs(PROC + '/speedzones', exist_ok=True)
 OUT = PROC + '/speedzones/gsl_sightings_by_zone_2015_2026.csv'
@@ -13,23 +13,28 @@ ca = QgsVectorLayer(GPKG_IN + f'|layername=speed_zones_ca_tc_{CA_ORDER_YEAR}', '
 cg = collections.defaultdict(list)
 for f in ca.getFeatures(): cg[f['zone_class']].append(f.geometry())
 U = {k: QgsGeometry.unaryUnion(v) for k, v in cg.items()}
-sl = P.mapLayersByName('OBIS sightings 2010-2026 (fig)')[0]
-tr = QgsCoordinateTransform(sl.crs(), ca.crs(), P)
-tw = QgsCoordinateTransform(sl.crs(), QgsCoordinateReferenceSystem('EPSG:4326'), P)
-e = QgsExpression('coalesce(to_int("month"), to_int(substr("eventDate", 6, 2)))')
-ctx = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(sl))
+# sightings straight from the OBIS file (not the QGIS layer 'OBIS sightings 2010-2026 (fig)', whose name and filter could
+# change; code review PIPE-18). Month = "month", else characters 6-7 of eventDate (as the layer's expression did).
+def _float(x):
+    try: return float(x)
+    except (TypeError, ValueError): return None
+def _int(x):
+    try: return int(float(x))
+    except (TypeError, ValueError): return None
+tr = QgsCoordinateTransform(QgsCoordinateReferenceSystem('EPSG:4326'), ca.crs(), P)
 C = ['restricted', 'dynamic', 'seasonal', 'static', 'outside']   # precedence: most specific first
-cnt = collections.Counter(); late = []
-for f in sl.getFeatures():
-    g = QgsGeometry(f.geometry()); gw = QgsGeometry(g); gw.transform(tw); p = gw.asPoint()
-    if not (-66.5 < p.x() < -58.5 and 46 < p.y() < 51): continue
-    try: yr = int(f['date_year'])
-    except (TypeError, ValueError): continue
-    if yr < 2015: continue
-    ctx.setFeature(f); m = int(e.evaluate(ctx)); g.transform(tr)
+cnt = collections.Counter(); late = []; no_month = 0
+for r in csv.DictReader(open(RAW + '/' + F('obis'), newline='', encoding='utf-8')):
+    x, y, yr = _float(r.get('decimalLongitude')), _float(r.get('decimalLatitude')), _int(r.get('date_year'))
+    if x is None or y is None or yr is None or yr < 2015: continue
+    if not (-66.5 < x < -58.5 and 46 < y < 51): continue
+    m = _int(r.get('month')) or _int((r.get('eventDate') or '')[5:7])
+    if not m or not 1 <= m <= 12: no_month += 1; continue          # a record without a month is skipped, not a crash
+    g = QgsGeometry.fromPointXY(QgsPointXY(x, y)); g.transform(tr)
     cls = next((k for k in C[:-1] if U[k].contains(g)), 'outside')
     cnt[(m, cls)] += 1; cnt[(0, cls)] += 1
-    if cls == 'outside' and m in (10, 11): late.append((p.x(), p.y()))
+    if cls == 'outside' and m in (10, 11): late.append((x, y))
+if no_month: print('records without a month (skipped):', no_month)
 rows = []
 for m in range(13):
     tot = sum(cnt[(m, c)] for c in C)

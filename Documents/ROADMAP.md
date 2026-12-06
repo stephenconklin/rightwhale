@@ -1,4 +1,4 @@
-# Roadmap: right whale vessel-strike project
+# Roadmap: North Atlantic Right Whale Exposure Explorer (RightWhale project)
 
 Updated 2026-12-06. Phases 0–5 are done; the work now turns from building to presenting. The detailed plans for the finished phases are in git history (this file before 2026-12-06).
 
@@ -15,22 +15,22 @@ Updated 2026-12-06. Phases 0–5 are done; the work now turns from building to p
 | 0 Foundations | versions file, headless runner (`rw.sh`), git, promotion of the scripted outputs, all steps in the pipeline | README, VERIFICATION.md |
 | 1 Data gaps | G1 researched, G2 closed (DFO rasters), G7 monthly traffic, G13 DMA snapshots; NOAA speed-zone metrics and the 2022 proposal added; request drafts written | DATA_GAPS.md, DATA_REQUESTS.md |
 | 2 PostGIS | schema, loader (s30), COGs (s31), views (s32), PostGIS project copy (s33) | DATABASE.md |
-| 3 Dashboard | North Atlantic Right Whale Exposure Explorer: map (56 grid layers, 25 overlays in groups, labels), charts, scenario, about; read-only role | DASHBOARD.md |
+| 3 Dashboard | North Atlantic Right Whale Exposure Explorer: map (56 grid layers, 17 overlays + 2 source images in five groups, labels), charts, scenario, about; read-only role | DASHBOARD.md |
 | 4 SDM v1 | presence–background (target-group vs random), spatial-block CV, temporal test, Duke benchmark; maps and response curves on the dashboard | SDM.md |
-| 5 Area analysis | pick one of 98 ready-made areas (all modelled waters, SMAs, critical habitat, wind leases, Canadian zones, DFO habitat, 16 shipping approach corridors, Boston TSS before/after 2007) or draw one; whales with uncertainty, relative risk, vessel speeds, gear, cumulative index, overlap, sightings, environment and temperature by water year; summary sentences, printable report, data zip; tests T1–T13 and A1–A12 | AREA_ANALYSIS.md |
+| 5 Area analysis | pick one of 98 ready-made areas (all modelled waters, SMAs, critical habitat, wind leases, Canadian zones, DFO habitat, 16 shipping approach corridors, Boston TSS before/after 2007) or draw one; whales with uncertainty, relative risk, vessel speeds, gear, cumulative index, overlap, sightings, environment and temperature by water year; summary sentences, printable report, data zip; tests T1–T14 and A1–A15 | AREA_ANALYSIS.md |
 | 5a Fixed gear region-wide | NOAA Fishing Footprints for all U.S. waters Maine–North Carolina (s05a); range-wide stressors and cumulative index (s05c) | AREA_ANALYSIS.md, "Fixed gear" |
 
 ## Next
 ### 6. Presentation (recommended next)
 1. **Findings write-up:** 4–6 results, each with a map or chart and its caveat. Candidates:
    - the 2007 Boston TSS shift: annual relative risk per 1,000 km² in the corridor 257 → 166 (about −35%);
-   - Nantucket Shoals: about 35% of modelled whales in February, little of its risk inside active SMAs;
+   - Nantucket Shoals: a large share of modelled whales in February (27% inside 70.0–68.8° W, 40.5–41.6° N; 34% inside 70.3–69.3° W, 40.3–41.4° N: define the area before quoting a figure), little of its risk inside active SMAs;
    - large-vessel speeds inside SMAs in fully active months vs outside them;
    - whale–gear overlap hotspots (now region-wide);
    - Gulf of Maine bottom-water cooling since 2023 (GLORYS, confirmed by eMOLT).
 2. **Demo script (5 min) and a screen recording** of the dashboard (safe offline).
 3. **Refresh figures 1–5** where newer results change them (s22 re-export).
-4. **Public hosting (optional):** security pass (read-only API is in place; add rate limits and HTTPS, expose no admin ports), licence check (iNaturalist per-record licences, Duke model terms, Copernicus attribution), then Jetstream2 or a small server behind Cloudflare. Until then: local, or ngrok for a live demo.
+4. **Public hosting (optional):** security pass (done 2026-12-06, CODE_REVIEW_FINDINGS.md section 4: read-only transactions and a least-privilege role, request and rate limits, TiTiler locked down, CSP; no access control by decision; on a server add HTTPS and expose no admin ports), licence check (iNaturalist per-record licences, Duke model terms, Copernicus attribution), then Jetstream2 or a small server behind Cloudflare. Until then: local, or ngrok for a live demo.
 
 Decisions needed from Steve: presentation date and audience (hiring panel, technical GIS staff, general).
 

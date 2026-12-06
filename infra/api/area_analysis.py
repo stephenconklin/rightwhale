@@ -6,7 +6,8 @@ same code and give the same numbers.
 
 Method (all on the Duke 5 km grid, CetMap_NA equal-area, SRID 910001):
   * cells: grid cells intersecting the area; weight f = fraction of the cell inside the area (exact intersection);
-    ocean cells only (GEBCO mean depth < 0, or the cell is in the Duke model domain).
+    'ocean' cells = cells of the Duke model domain (grid.cell.in_model): the database stores grid values only there, by
+    design (decided 2026-12-06, code review PIPE-07). Cells outside the model (offshore, Scotian Shelf) count as no data.
   * sums  = sum(value x f); means = sum(value x f) / sum(f) over cells that have a value; coverage = that sum(f) / ocean sum(f).
   * expected whales per cell = Duke density (per 100 km2) x 25 km2 / 100.
   * products (e.g. whales x stressor) are summed per cell, never multiplied after aggregation.
@@ -76,14 +77,12 @@ def cells(q, gj, clip_key=None, centre=False, ocean_only=True):
     fexpr = ("max(CASE WHEN ST_Intersects(ST_Centroid(c.geom_cm), x.g) THEN 1.0 ELSE 0.0 END)" if centre else
              "sum(ST_Area(ST_Intersection(c.geom_cm, x.g))) / 25e6")
     rows = q(f"""WITH a AS (SELECT ST_Subdivide(ST_Transform({AREA_SQL}, 910001), 128) AS g),
-                 {clip}
-                 d AS (SELECT layer_id FROM grid.layer WHERE variable = %s ORDER BY vintage DESC LIMIT 1)
+                 {clip.rstrip().rstrip(',')}
               SELECT c.cell_id, {fexpr} AS f
               FROM x JOIN grid.cell c ON c.geom_cm && x.g AND ST_Intersects(c.geom_cm, x.g)
-              LEFT JOIN grid.cell_value dv ON dv.cell_id = c.cell_id AND dv.layer_id = (SELECT layer_id FROM d)
-              WHERE NOT ST_IsEmpty(x.g) AND ({'TRUE' if not ocean_only else '(dv.value < 0 OR c.in_model)'})
+              WHERE NOT ST_IsEmpty(x.g) AND ({'c.in_model' if ocean_only else 'TRUE'})
               GROUP BY c.cell_id""",
-             (gj, *((clip_key,) if clip_key else ()), V['depth']))    # parameter order follows the SQL text
+             (gj, *((clip_key,) if clip_key else ())))    # parameter order follows the SQL text
     return [(r['cell_id'], min(1.0, float(r['f']))) for r in rows if r['f'] and r['f'] > 1e-9]
 
 
@@ -168,10 +167,13 @@ def active_fraction(st, en, month):
 
 
 def overlap(q, gj, table, label_sql, where='TRUE', extra_sql="NULL"):
-    """Intersection of the area with each feature group of a polygon table: km2 (geodesic)."""
+    """Intersection of the area with each feature group of a polygon table: km2 (geodesic). The clipped pieces of a group
+    are dissolved (ST_Union) before measuring, so features that overlap within a group (several rows per wind lease,
+    overlapping ENC features) are not counted twice (code review API-06)."""
     return q(f"""WITH a AS (SELECT {AREA_SQL} AS g)
                  SELECT {label_sql} AS name, {extra_sql} AS extra,
-                        sum(ST_Area(ST_Intersection(a.g, ST_CollectionExtract(ST_MakeValid(t.geom), 3))::geography)) / 1e6 AS km2
+                        ST_Area(ST_CollectionExtract(ST_Union(ST_CollectionExtract(
+                            ST_Intersection(a.g, ST_CollectionExtract(ST_MakeValid(t.geom), 3)), 3)), 3)::geography) / 1e6 AS km2
                  FROM {table} t, a WHERE ST_Intersects(t.geom, a.g) AND {where} GROUP BY 1, 2 ORDER BY 3 DESC""", (gj,))
 
 
@@ -182,7 +184,7 @@ NARROW_PCT = 50.0         # narrow-area caveat when more than half of the area i
 
 def summarize(q, gj, name='Drawn area', area_id=None, kind='drawn', limit=True, centre=False):
     if isinstance(gj, dict): gj = json.dumps(gj)
-    vintage = q('SELECT max(vintage) AS v FROM grid.layer')[0]['v']
+    vintage = q('SELECT grid.current_vintage() AS v')[0]['v']     # vintage of the latest successful load (code review API-08)
     geo = check_geometry(q, gj, limit=limit)
     cl = cells(q, gj, centre=centre)
     focean = sum(f for _, f in cl)
@@ -241,7 +243,7 @@ def grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre=False):
                   WHERE ST_Intersects(z.geom, a.g)""", (gj,))
     in_act = {p: [0.0, 0.0, 0.0, 0.0] for p in MONTHS}      # risk, speed-weighted risk, segments >= 65 ft, of which > 10 kn
     for z in zones:
-        zc = cells(q, gj, clip_key='sma:' + z['zone_name'])          # exact fractions of cell inside (area ∩ zone), as step 15
+        zc = cells(q, gj, clip_key='sma:' + z['zone_name'], centre=centre)   # exact fractions of cell inside (area ∩ zone), as step 15
         za = agg(q, zc, vintage, [V['risk'], V['risk_sw'], V['seg65'], V['seg65f']])
         for i, p in enumerate(MONTHS):
             af = active_fraction(z['start_mmdd'], z['end_mmdd'], i + 1)
@@ -252,7 +254,7 @@ def grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre=False):
         r1, r3 = _g(a, V['risk'], p), _g(a, V['risk_sw'], p)
         row['pct_in_active_sma'] = _r(min(100.0, 100 * in_act[p][0] / r1), 1) if r1 else None
         row['pct_speed_weighted_in_active_sma'] = _r(min(100.0, 100 * in_act[p][1] / r3), 1) if r3 else None
-    rr = [r['risk_annual_traffic'] or 0 for r in rm]
+    rr = [_g(a, V['risk'], p) or 0 for p in MONTHS]          # unrounded monthly values (API-11)
     res['risk']['peak_months'] = [MONTHS[i] for i in sorted(range(12), key=lambda i: -rr[i])[:3] if rr[i] > 0]
     res['risk']['annual_sum'] = _sig(sum(rr), 4)
     res['risk']['annual_per_1000km2'] = _sig(1000 * sum(rr) / ocean_km2, 4) if ocean_km2 else None
@@ -293,7 +295,7 @@ def grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre=False):
     # ---- whales inside management areas (part of this area inside each)
     inside = {}
     for key, ck in (('critical_habitat', 'ch'), ('sma_any_season', 'sma'), ('wind_leases', 'wind')):
-        sc = cells(q, gj, clip_key=ck)
+        sc = cells(q, gj, clip_key=ck, centre=centre)        # same cell method as the whole area (API-09)
         sa = agg(q, sc, vintage, [V['dens']]) if sc else {}
         inside[key] = [{'month': p, 'expected': _r((_g(sa, V['dens'], p) or 0) * K, 2)} for p in MONTHS]
     res['whales']['inside'] = inside
@@ -342,7 +344,8 @@ def context_results(q, res, gj, km2):
     # ---- overlap with management and ocean-use polygons
     tot = km2
     def ov(group, rows, note=None):
-        return [{'group': group, 'name': r['name'], 'km2': _r(float(r['km2']), 1), 'pct_of_area': _r(100 * float(r['km2']) / tot, 1),
+        # capped at 100%: an area drawn from the layer itself measures up to ~0.2% larger than the densified area outline
+        return [{'group': group, 'name': r['name'], 'km2': _r(float(r['km2']), 1), 'pct_of_area': _r(min(100.0, 100 * float(r['km2']) / tot), 1),
                  'detail': r['extra'], 'note': note} for r in rows if r['km2'] and float(r['km2']) > 0.01]
     O = []
     O += ov('Critical habitat', overlap(q, gj, 'regulatory.narw_critical_habitat_us_ca', 'unit', extra_sql='country'))
@@ -365,14 +368,15 @@ def context_results(q, res, gj, km2):
     sy = q(f"""WITH a AS (SELECT {AREA_SQL} AS g)
                SELECT year, source_group, count(*) AS n FROM web.sightings s, a WHERE ST_Intersects(s.geom, a.g) AND year IS NOT NULL
                GROUP BY 1, 2 ORDER BY 1""", (gj,))
+    # the map's community-sightings layer: licensed records with a usable location only (code review API-05)
     iy = q(f"""WITH a AS (SELECT {AREA_SQL} AS g)
-               SELECT substr(observed_on, 1, 4)::int AS year, count(*) AS n FROM obs.sightings_inat s, a
-               WHERE s.geom IS NOT NULL AND observed_on IS NOT NULL AND ST_Intersects(s.geom, a.g) GROUP BY 1 ORDER BY 1""", (gj,))
+               SELECT s.year, count(*) AS n FROM web.inat_sightings s, a
+               WHERE ST_Intersects(s.geom, a.g) GROUP BY 1 ORDER BY 1""", (gj,))
     by = {}
     for r in sy:
         if r['source_group'] == 'iNaturalist': continue                     # counted from the iNaturalist table instead
         by.setdefault(r['year'], {'year': r['year'], 'survey_other': 0, 'happywhale': 0, 'acoustic_days': 0, 'inaturalist': 0})
-        key = {'survey/other': 'survey_other', 'Happywhale': 'happywhale', 'SanctSound acoustic': 'acoustic_days'}[r['source_group']]
+        key = {'Happywhale': 'happywhale', 'SanctSound acoustic': 'acoustic_days'}.get(r['source_group'], 'survey_other')   # new OBIS groups count as survey/other (API-10)
         by[r['year']][key] += r['n']
     for r in iy:
         by.setdefault(r['year'], {'year': r['year'], 'survey_other': 0, 'happywhale': 0, 'acoustic_days': 0, 'inaturalist': 0})
@@ -431,11 +435,11 @@ def sentences(r):
         s65 = sum(x['segments_ge65ft'] or 0 for x in vs['monthly'])
         if s65 > 0:
             f10 = sum((x['pct_ge65ft_over_10kn'] or 0) * (x['segments_ge65ft'] or 0) for x in vs['monthly']) / s65
-            s_ = f"In 2025 AIS tracks, vessels 65 ft or longer were above 10 knots on {f10:.0f}% of their track segments in this area over the whole year"
+            s_ = f"In 2025 AIS tracks, vessels 65 ft or longer were above 10.5 knots on {f10:.0f}% of their track segments in this area over the whole year"
             act = vs.get('active_sma') or {}
             if act.get('pct_ge65ft_over_10kn') is not None and act.get('segments_ge65ft', 0) >= 20:
                 s_ += (f"; inside SMAs in months they were active throughout, where the 10-knot rule applies, {act['pct_ge65ft_over_10kn']:.0f}% of "
-                       f"{act['segments_ge65ft']:,.0f} segments were above 10 knots (segment-average speeds, not NOAA's distance-based metric)")
+                       f"{act['segments_ge65ft']:,.0f} segments were above 10.5 knots (segment-average speeds, so a 0.5-knot margin over the 10-knot limit; not NOAA's distance-based metric)")
             out.append(s_ + '.')
     g = r.get('gear')
     if g is not None:
@@ -546,7 +550,8 @@ share_of_domain_risk_pct     the area's share of the risk in the whole model dom
 pct_in_active_sma            share of the area's risk inside U.S. SMAs active that month (active days pro-rated)
 pct_speed_weighted_in_active_sma   the same for speed-weighted risk
 segments_all / segments_ge65ft     2025 AIS track segments in the area (all vessels / vessels >= 65 ft)
-pct_ge65ft_over_10kn         share of >= 65 ft segments above 10 knots, whole area, all of the month
+pct_ge65ft_over_10kn         share of >= 65 ft segments above 10.5 knots (10-kn rule + 0.5 kn margin for segment-average
+                             speeds; the field name keeps '10kn'), whole area, all of the month
 segments_ge65ft_in_active_sma / pct_ge65ft_over_10kn_in_active_sma   the same inside U.S. SMAs, in months when the SMA is
                              active for the whole month (AIS speeds are monthly): where the 10-knot rule applies.
                              Segment-average speeds, not NOAA's distance-based metric

@@ -1,5 +1,6 @@
 """Step 33. A copy of the QGIS project whose GeoPackage layers read from PostGIS instead (ROADMAP Phase 2, item 6).
-Writes RightWhaleMap/RightWhaleMap_postgis.qgz; the working project RightWhaleMap.qgz is not changed.
+Writes RightWhaleMap/RightWhaleMap_postgis.qgz (verification mode: Data/_verify/RightWhaleMap_postgis.qgz); the working
+project RightWhaleMap.qgz is not changed.
 Every layer whose source is Data/processed/rightwhale.gpkg|layername=X is pointed at the PostGIS table loaded by s30
 (service 'rightwhale', geometry column geom, EPSG:4326); subset filters and styles are kept. Checks: every re-pointed
 layer is valid with the same feature count, and every layout renders the same as from the working project (60 dpi,
@@ -7,20 +8,16 @@ share of pixels differing > 30/255).
 To open the PostGIS project in QGIS, QGIS must find the service: either set PGSERVICEFILE to
 <project>/infra/pg_service.conf (QGIS > Settings > Options > System > Environment) or copy that file's [rightwhale]
 block into ~/.pg_service.conf."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import re, csv, numpy as np
 from qgis.core import QgsProject, QgsDataSourceUri, QgsLayoutExporter, QgsVectorLayer
 os.environ.setdefault('PGSERVICEFILE', PROJ + '/infra/pg_service.conf')
-SRC = PROJ + '/RightWhaleMap/RightWhaleMap.qgz'; OUT = PROJ + '/RightWhaleMap/RightWhaleMap_postgis.qgz'
+SRC = PROJ + '/RightWhaleMap/RightWhaleMap.qgz'
+OUT = PROJ + ('/Data/_verify/RightWhaleMap_postgis.qgz' if VERIFY else '/RightWhaleMap/RightWhaleMap_postgis.qgz')
 
 
-def schema_for(layer):
-    if layer.startswith('ref_'): return 'reference'
-    if layer.startswith(('narw_critical_habitat', 'speed_zones', 'boston_tss')): return 'regulatory'
-    return 'science'
-
-
+# schema_for(): shared with s30 in rw_common (it lacked wind_leases and shipping_regs here; code review PIPE-06)
 ORIG = QgsProject(); ORIG.read(SRC)
 NP = QgsProject(); NP.read(SRC); NP.setFileName(OUT)
 res = []; n = 0

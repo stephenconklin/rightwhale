@@ -23,33 +23,34 @@ python3 setup_db.py              # first time only: writes .env (random password
 ## Loading (pipeline steps)
 | Step | Does |
 |---|---|
-| s30_load_postgis | Loads GeoPackage layers, observations, result tables and the 5 km grid values. Records the run in `catalog.runs` and every file in `catalog.files`. 276 checks (counts and sums against the files) |
+| s30_load_postgis | Loads GeoPackage layers, observations, result tables and the 5 km grid values. Records the run in `catalog.runs` and every file in `catalog.files`. 428 checks (counts and sums against the files; 2026-12-06). Tables whose columns are unchanged are refilled in place in one transaction, so dependent views and grants stay; a grid-layer name collision stops the load; layers of the vintage without a raster are deleted |
 | s31_cogs | Every processed raster → `Data/cogs/<vintage>/…` (COG); registered in `catalog.files` (kind `cog`) |
 | s32_db_views | (Re)creates `sql/02_views.sql` and compares the views with the pipeline's tables |
-| s35_area_catalog | Precomputes area-analysis results for the 88 ready-made areas into `results.area_catalog` and checks one against a fresh computation (AREA_ANALYSIS.md) |
+| s35_area_catalog | Precomputes area-analysis results for the 98 ready-made areas, then replaces `results.area_catalog` in one transaction, and checks one against a fresh computation (AREA_ANALYSIS.md) |
 | s33_project_postgis | Writes `RightWhaleMap_postgis.qgz` and checks it renders like the working project |
 
-`run_all.py` adds s32, s34 and s35 whenever s30 runs, because s30 drops tables with CASCADE. Run them with `Scripts/pipeline/rw.sh --steps s30 s31 s32 s33` (they also run at the end of a full `rw.sh`). In verification mode, s30 only checks.
+`run_all.py` adds s32, s34 and s35 whenever s30 runs, because a table whose columns change is re-created with CASCADE. Run them with `Scripts/pipeline/rw.sh --steps s30 s31 s32 s33` (they also run at the end of a full `rw.sh`). **Verification mode writes nothing to the database** (read-only sessions; since 2026-12-06): s30, s32, s34 and s35 only check, s31 checks the existing COGs, s33 writes its project copy to `Data/_verify/`.
 
 ## Layout (`sql/01_schema.sql`)
 | Schema | Holds |
 |---|---|
 | `catalog` | `runs` (one row per load, with git commit and the rw_config versions), `files` (every processed file and COG, with sha256 and footprint), `layers` (every loaded table; the `unofficial` flag marks digitized or hand-typed layers), `verification` |
 | `reference` | land, boundaries, states, EEZ, contours, labels |
-| `regulatory` | critical habitat (U.S. + Canada), U.S. SMAs, Canada 2026 zones, Boston TSS corridors |
-| `science` | action area, DFO 2025 habitat (unofficial), Duke JJA footprint, temperature regions |
+| `regulatory` | critical habitat (U.S. + Canada), U.S. SMAs, Canada 2026 zones, Boston TSS corridors, BOEM wind leases, NOAA ENC shipping layers, DMA/Slow Zone snapshot, 2022 proposed speed zones (schema chosen by `rw_common.schema_for`) |
+| `science` | action area, DFO 2025 habitat (unofficial), Duke JJA footprint, temperature regions, NEFSC aerial survey lines and strata |
+| `tiles` | one view per vector layer the dashboard draws (23); Martin publishes only this schema (rebuilt by s34) |
 | `obs` | `sightings_obis` (24,148; `source_group` = survey/other, iNaturalist, Happywhale, SanctSound acoustic; `coordinateuncertaintyinmeters` kept), `sightings_inat` (405 iNaturalist research-grade, obscured locations; 322 also in OBIS), `emolt_tows` (points, EPSG:4326) |
 | `grid` | `cell` (Duke 408 × 518 grid, 5 km, CetMap SRID 910001 + WGS84; `in_model` marks the ~45,000 cells the whale model covers); `layer` (one row per raster layer: variable × period × vintage, with cell count and sum); `cell_value` (layer_id, cell_id, value, model-domain cells only); view `v_cell_value` |
 | `results` | each CSV from `Data/processed` as a table, e.g. `results.risk_index_monthly_action_area` |
 
 - **Projections:** custom SRIDs 910001 (CetMap_NA, the Duke model's Albers) and 910002 (range LAEA).
-- **Vintage:** the current tag is `ais2025_duke12.2_glorys2026-09_obis2026-12-04`, built from `rw_config.py`. Grid values are kept for every vintage, so later refreshes can be compared. Vector and result tables hold the current version and carry `vintage` and `run_id` columns.
-- **Size design:** the first design stored text keys on every value row; that load reached 7.8 GB and was stopped. Using integer layer IDs, 4-byte values and model-domain cells only, the database was about 0.8 GB at first; with the Duke uncertainty layers, SDM, gear and area tables it is 1.95 GB (2026-12-06).
+- **Vintage:** the current tag is `ais2025_duke12.2_glorys2026-09_obis2026-12-04`, built from `rw_config.py`. The dashboard serves `grid.current_vintage()`: the vintage of the latest load with status `ok` in `catalog.runs`, so a partly loaded new vintage is never shown. Grid values are kept for every vintage, so later refreshes can be compared. Vector and result tables hold the current version and carry `vintage` and `run_id` columns.
+- **Size design:** the first design stored text keys on every value row; that load reached 7.8 GB and was stopped. Using integer layer IDs, 4-byte values and model-domain cells only, the database was about 0.8 GB at first; with the Duke uncertainty layers, SDM, gear and area tables it is about 2.1 GB (2,127 MB, 2026-12-06: 363 grid layers, 99 variables).
 
 ## Area analysis tables (`sql/03_dashboard.sql`, s35)
 | Object | Holds |
 |---|---|
-| `web.analysis_areas` | 88 ready-made areas: `area_id` (`kind:slug`), kind, name, group, order, geometry (4326). Kinds: example 1, sma 10, ca 10, ch 4, wind 39 (grouped by lease number), windstate 12 (state names normalised), region 8, dfo 4, port 16, tss 2, all 1 (98 in all; the example area and the 8 temperature regions were removed 2026-12-06) |
+| `web.analysis_areas` | 98 ready-made areas: `area_id` (`kind:slug`), kind, name, group, order, geometry (4326). Kinds: all 1, sma 10, ca 10, ch 4, wind 39 (grouped by lease number), windstate 12 (state names normalised), dfo 4 (one per category and version; ids from those attributes), port 16, tss 2. The example area and the 8 temperature regions were removed 2026-12-06 |
 | `web.mgmt_pieces` | critical habitat, SMA (all and per zone, key `sma:<zone>`) and wind-lease shapes, subdivided to ≤ 128 vertices in SRID 910001 (7,254 pieces), for fast clipping |
 | `web.port_corridor_def`, `web.port_lanes`, `web.port_corridors`, view `web.v_port_lanes_unassigned` | shipping approach corridors: definitions (envelope, layers), the grouped routing pieces (with ENC fids), the whole-cell corridor polygons; unassigned pieces (should be none) |
 | `results.area_catalog` | one row per ready-made area: area and ocean km², on_grid, annual risk per 1,000 km², peak expected whales, full results (`summary` jsonb), vintage, computed_at |
@@ -77,10 +78,10 @@ SELECT * FROM results.v_gsl_sightings_by_zone_class;
 SELECT name, round(risk_annual_per_1000km2::numeric,1) FROM results.area_catalog WHERE on_grid ORDER BY 2 DESC LIMIT 10;
 
 -- what was loaded, when, from which commit
-SELECT run_id, started, vintage, git_commit, status, notes FROM catalog.runs ORDER BY run_id;
+SELECT run_id, started, vintage, git_commit, status, notes FROM catalog.runs ORDER BY run_id;   -- as the owner; the dashboard's /api/runs shows no commits or notes
 ```
 
-## Checks (2026-12-06 full verification: s30 381/381 PASS, 317 grid layers, 97 variables, 1.95 GB; s31 278 COGs; s32 1 known CLOSE. Details below are from 2026-12-05.)
+## Checks (after the code-review fixes, real run 2026-12-06 12:00: s30 428/428 PASS, 363 grid layers, 99 variables; s31 324 COGs; s32 4 PASS + 1 known CLOSE, including the new Gulf of St. Lawrence zone-class comparison; s34 10 PASS. Details below are from 2026-12-05.)
 - s30: 276/276 PASS.
 - s31: 204 COGs, all valid and value-identical to their sources.
 - s32: the views reproduce the pipeline within 0.5% (exact polygon fractions vs the pipeline's 10 × 10 supersampling):

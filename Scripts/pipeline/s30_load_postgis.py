@@ -1,38 +1,37 @@
 """Step 30. Load the pipeline's outputs into PostGIS (ROADMAP Phase 2). Run after the pipeline: rw.sh --steps s30
 Database: the 'rightwhale' service in infra/pg_service.conf (infra/setup_db.py creates it; layout in sql/01_schema.sql).
-Real mode loads; verification mode (RW_VERIFY=1) only CHECKS the database against the files and writes nothing.
+Real mode loads; verification mode (RW_VERIFY=1) only CHECKS the database against the files and writes nothing to it
+(read-only session; check results go only to Data/_verify/verification_results.csv).
 
 What goes where (one run = one row in catalog.runs, tagged with a vintage built from rw_config.py):
   * GeoPackage layers (Data/processed/rightwhale.gpkg) -> reference.* / regulatory.* / science.* in EPSG:4326, with
-    vintage and run_id columns; registered in catalog.layers. Tables are replaced on each load (current version).
-  * Observations: OBIS sightings -> obs.sightings_obis, eMOLT tows -> obs.emolt_tows (points, 4326), replaced.
+    vintage and run_id columns; registered in catalog.layers (schema from rw_common.schema_for). Tables hold the current
+    version: refilled in place when their columns are unchanged (dependent views and grants stay; PIPE-03), else re-created.
+  * Observations: OBIS sightings -> obs.sightings_obis, eMOLT tows -> obs.emolt_tows, iNaturalist (s40b) -> obs.sightings_inat
+    (points, 4326), replaced.
   * Result tables (every CSV in Data/processed) -> results.<folder>_<name> with vintage/run_id, replaced.
   * 5 km grid: grid.cell (the Duke 408 x 518 grid, created once) and grid.cell_value (every raster on that grid plus the
     Duke density months). cell_value keeps EVERY vintage: values for the current vintage are replaced, other vintages stay,
     so the dashboard can compare refreshes.
   * catalog.files: every processed .tif/.csv with size, sha256 and (rasters) footprint.
 Checks after loading (and in verification mode): feature counts, row counts, and per-raster value counts and sums
-against the files. Results go to catalog.verification and Data/_verify/verification_results.csv (step s30)."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+against the files. Results go to Data/_verify/verification_results.csv (step s30) and, in real mode, catalog.verification."""
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import io, re, csv, time, hashlib, subprocess
 import numpy as np, pandas as pd, psycopg2
 os.environ.setdefault('PGSERVICEFILE', PROJ + '/infra/pg_service.conf')
 SRC = PROC_REAL                           # the loader always reads the real outputs
 VINTAGE = f'ais{AIS_YEAR}_duke{DUKE_VERSION}_glorys{GLORYS_EXT_END}_obis{OBIS_PULL}'
-con = psycopg2.connect(service='rightwhale'); con.autocommit = False; cur = con.cursor()
+con = psycopg2.connect(service='rightwhale'); con.autocommit = False
+if VERIFY: con.set_session(readonly=True)   # verification never writes to the database (PIPE-02)
+cur = con.cursor()
 checks = []
 
 
 def chk(output, ok, detail, close=False):
     st = 'PASS' if ok else ('CLOSE' if close else 'DIFF'); checks.append([output, st, detail])
     if st != 'PASS' or not globals().get('QUIET', True): print(f'{st:5s} {output}: {detail}')
-
-
-def schema_for(layer):
-    if layer.startswith('ref_'): return 'reference'
-    if layer.startswith(('narw_critical_habitat', 'speed_zones', 'boston_tss', 'wind_leases', 'shipping_regs')): return 'regulatory'
-    return 'science'
 
 
 def pg_ident(s): return re.sub(r'[^a-z0-9_]', '_', s.lower())[:60]
@@ -43,11 +42,32 @@ def copy_df(df, table):
     cur.copy_expert(f'COPY {table} ({",".join(df.columns)}) FROM STDIN WITH (FORMAT csv, NULL \'\\N\')', buf)
 
 
-def create_from_df(df, table):
+def table_columns(table, skip=('vintage', 'run_id')):
+    """{column: type} of an existing table (None if it does not exist), without the given columns."""
+    cur.execute('SELECT to_regclass(%s)', (table,))
+    if cur.fetchone()[0] is None: return None
+    cur.execute("SELECT attname, format_type(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = %s::regclass AND attnum > 0 "
+                "AND NOT attisdropped", (table,))
+    return {c: t for c, t in cur.fetchall() if c not in skip}
+
+
+def create_from_df(df, table, extra=()):
+    """Replace a table's rows with df. If the table exists with the same columns (plus `extra`, which the caller fills),
+    it is emptied and refilled in this transaction, so views built on it (web.sightings, tiles.*) and the reader's grants
+    stay, and readers see the old rows until commit (code review PIPE-03). Otherwise it is dropped and re-created
+    (dependent views go; run_all always runs s32/s34 after s30). Returns True if refilled in place."""
     typ = lambda s: 'double precision' if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s) else 'text'
+    want = {c: typ(df[c]) for c in df.columns}
+    have = table_columns(table, skip=('vintage', 'run_id') + tuple(extra))
+    if have == want:
+        cur.execute(f'TRUNCATE {table}')
+        copy_df(df, table)
+        cur.execute(f'UPDATE {table} SET vintage = %s, run_id = %s', (VINTAGE, RUN))
+        return True
     cur.execute(f'DROP TABLE IF EXISTS {table} CASCADE')   # dependent views are recreated by s32/s34
-    cur.execute(f'CREATE TABLE {table} (' + ', '.join(f'{c} {typ(df[c])}' for c in df.columns) + ')')
+    cur.execute(f'CREATE TABLE {table} (' + ', '.join(f'{c} {t}' for c, t in want.items()) + ')')
     copy_df(df, table)
+    return False
 
 
 git = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=PROJ, capture_output=True, text=True).stdout.strip()
@@ -74,9 +94,16 @@ for l in layers:
                              dstSRS='EPSG:4326', geometryType='PROMOTE_TO_MULTI',
                              layerCreationOptions=['GEOMETRY_NAME=geom', 'FID=fid', 'OVERWRITE=YES', 'SPATIAL_INDEX=GIST'],
                              accessMode='overwrite')
-        cur.execute(f'DROP TABLE IF EXISTS {tgt} CASCADE')
-        cur.execute(f'ALTER TABLE staging.{pg_ident(l)} SET SCHEMA {schema_for(l)}')
-        cur.execute(f'ALTER TABLE {tgt} ADD COLUMN vintage text DEFAULT %s, ADD COLUMN run_id int DEFAULT %s', (VINTAGE, RUN))
+        stg = f'staging.{pg_ident(l)}'; scols = table_columns(stg)
+        if table_columns(tgt) == scols:      # same columns: refill in place, keeping dependent views and grants (PIPE-03)
+            cl = ', '.join(f'"{c}"' for c in scols)
+            cur.execute(f'TRUNCATE {tgt}')
+            cur.execute(f'INSERT INTO {tgt} ({cl}, vintage, run_id) SELECT {cl}, %s, %s FROM {stg}', (VINTAGE, RUN))
+            cur.execute(f'DROP TABLE {stg}')
+        else:
+            cur.execute(f'DROP TABLE IF EXISTS {tgt} CASCADE')
+            cur.execute(f'ALTER TABLE {stg} SET SCHEMA {schema_for(l)}')
+            cur.execute(f'ALTER TABLE {tgt} ADD COLUMN vintage text DEFAULT %s, ADD COLUMN run_id int DEFAULT %s', (VINTAGE, RUN))
         cur.execute('INSERT INTO catalog.layers VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (table_name) DO UPDATE SET '
                     'source_file=EXCLUDED.source_file, vintage=EXCLUDED.vintage, run_id=EXCLUDED.run_id, features=EXCLUDED.features, '
                     'geom_type=EXCLUDED.geom_type, unofficial=EXCLUDED.unofficial',
@@ -98,10 +125,12 @@ obs['source_group'] = np.where(obs['datasetname'].astype(str).str.contains('iNat
 for df, tbl, lon, lat in ((obs, 'obs.sightings_obis', 'decimallongitude', 'decimallatitude'), (emolt, 'obs.emolt_tows', 'longitude', 'latitude'),
                           (inat, 'obs.sightings_inat', 'longitude', 'latitude')):
     if not VERIFY:
-        create_from_df(df, tbl)
-        cur.execute(f'ALTER TABLE {tbl} ADD COLUMN geom geometry(Point, 4326), ADD COLUMN vintage text DEFAULT %s, ADD COLUMN run_id int DEFAULT %s', (VINTAGE, RUN))
+        if not create_from_df(df, tbl, extra=('geom',)):
+            cur.execute(f'ALTER TABLE {tbl} ADD COLUMN geom geometry(Point, 4326), ADD COLUMN vintage text, ADD COLUMN run_id int')
+            cur.execute(f'CREATE INDEX ON {tbl} USING gist (geom)')
+            cur.execute(f'UPDATE {tbl} SET vintage = %s, run_id = %s', (VINTAGE, RUN))
         cur.execute(f'UPDATE {tbl} SET geom = ST_SetSRID(ST_MakePoint({lon}::float8, {lat}::float8), 4326) WHERE {lon} IS NOT NULL AND {lat} IS NOT NULL')
-        cur.execute(f'CREATE INDEX ON {tbl} USING gist (geom)'); con.commit()
+        con.commit()
     cur.execute(f'SELECT count(*) FROM {tbl}'); n = cur.fetchone()[0]
     chk('table:' + tbl, n == len(df), f'rows {n} vs {len(df)} in the file')
 # cross-check: iNaturalist observations already present in the OBIS download (same date, same obscured coordinates)
@@ -119,8 +148,9 @@ for root, _, fs in os.walk(SRC):
         tbl = 'results.' + pg_ident(rel[:-4].replace('/', '__'))
         df = pd.read_csv(os.path.join(root, f)); df.columns = [pg_ident(c) or f'col{i}' for i, c in enumerate(df.columns)]
         if not VERIFY:
-            create_from_df(df, tbl)
-            cur.execute(f'ALTER TABLE {tbl} ADD COLUMN vintage text DEFAULT %s, ADD COLUMN run_id int DEFAULT %s', (VINTAGE, RUN))
+            if not create_from_df(df, tbl):
+                cur.execute(f'ALTER TABLE {tbl} ADD COLUMN vintage text, ADD COLUMN run_id int')
+                cur.execute(f'UPDATE {tbl} SET vintage = %s, run_id = %s', (VINTAGE, RUN))
             cur.execute(f"COMMENT ON TABLE {tbl} IS %s", (f'from Data/processed/{rel}',)); con.commit()
         cur.execute(f'SELECT count(*) FROM {tbl}'); n = cur.fetchone()[0]
         chk('table:' + tbl, n == len(df), f'rows {n} vs {len(df)} in {rel}')
@@ -172,8 +202,11 @@ def grid_rasters():
 
 
 cur.execute('SELECT cell_id FROM grid.cell WHERE in_model'); DOMAIN = np.zeros(W * H, bool); DOMAIN[[r[0] for r in cur.fetchall()]] = True
-vars_seen = set(); nl = 0
+vars_seen = set(); nl = 0; seen = {}
 for var, per, path, getter, units, note in grid_rasters():
+    if (var, per) in seen:     # pg_ident() cuts names to 60 characters: two rasters must never load into one layer (PIPE-12)
+        raise RuntimeError(f'grid layer name collision: {var}/{per} from {path} and {seen[(var, per)]}')
+    seen[(var, per)] = path
     a = getter().ravel(); idx = np.flatnonzero(np.isfinite(a) & DOMAIN); vals = a[idx].astype(np.float32)
     fs = float(vals.astype(np.float64).sum()); vars_seen.add(var); nl += 1
     if not VERIFY:
@@ -189,6 +222,13 @@ for var, per, path, getter, units, note in grid_rasters():
     n, s = cur.fetchone()
     chk(f'grid:{var}/{per}', n == len(vals) and abs(s - fs) <= 1e-6 * max(1.0, abs(fs)), f'values {n} vs {len(vals)}; sum {s:.6g} vs {fs:.6g}')
 log('grid layers', nl, 'variables', len(vars_seen))
+# layers of this vintage whose raster no longer exists (renamed or deleted) are removed, so the dashboard never lists them (PIPE-12)
+cur.execute('SELECT layer_id, variable, period FROM grid.layer WHERE vintage = %s', (VINTAGE,))
+stale = [r for r in cur.fetchall() if (r[1], r[2]) not in seen]
+if stale and not VERIFY:
+    cur.execute('DELETE FROM grid.layer WHERE layer_id = ANY(%s)', ([r[0] for r in stale],)); con.commit()
+    log('stale grid layers removed:', [f'{v}/{p}' for _, v, p in stale])
+chk('grid:no stale layers in this vintage', VERIFY is False or not stale, f'{len(stale)} layer(s) without a raster: ' + ', '.join(f'{v}/{p}' for _, v, p in stale[:5]))
 
 # ---------------- 5. file catalog ----------------
 if not VERIFY:
@@ -220,8 +260,8 @@ if not VERIFY:
 
 # ---------------- record checks ----------------
 now = time.strftime('%Y-%m-%d %H:%M')
-cur.executemany('INSERT INTO catalog.verification VALUES (%s,%s,%s,%s,%s,%s)', [(RUN, now, 's30', o, st, d) for o, st, d in checks])
 if not VERIFY:
+    cur.executemany('INSERT INTO catalog.verification VALUES (%s,%s,%s,%s,%s,%s)', [(RUN, now, 's30', o, st, d) for o, st, d in checks])
     bad = sum(1 for c in checks if c[1] != 'PASS')
     cur.execute('UPDATE catalog.runs SET finished=now(), status=%s, notes=%s WHERE run_id=%s', ('ok' if bad == 0 else 'failed', f'{len(checks)} checks, {bad} not PASS', RUN))
 con.commit()

@@ -1,9 +1,0 @@
-# Martin vector-tile server config (password comes from the environment, not this file)
-listen_addresses: '0.0.0.0:3000'
-postgres:
-  connection_string: '${DATABASE_URL}'
-  auto_publish:
-    tables:
-      from_schemas: [reference, regulatory, science, obs]
-    functions:
-      from_schemas: [grid]

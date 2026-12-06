@@ -6,7 +6,7 @@ Risk[m] = Duke 2010-2019 density[m] / 100 x 25 (expected whales per cell) x mean
 Annual sum: only cells modeled in all 12 months (40,747 cells); cells modeled only Aug-Sep (Canadian basins) are NoData.
 Outputs: ais_2025_mean_transits_5km.tif; risk/risk_index_month01-12.tif, risk_index_annual_sum.tif;
 risk_index_monthly_action_area.csv (action area = cell centres, as in step 02)."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 
 SRC = RAW + '/' + F('ais_raw')

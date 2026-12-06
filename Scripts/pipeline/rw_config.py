@@ -18,6 +18,11 @@ OBIS_RECORDS = 24148
 OBIS_TG_PULL = '2026-12-05b'   # 'b': re-pull with coordinateUncertaintyInMeters (iNaturalist filter); first pull 2026-12-05 kept
 INAT_PULL = '2026-12-05'        # iNaturalist research-grade right whale observations (s40b), dashboard layer
 
+# U.S. Seasonal Management Areas (NOAA OPR feature service) download date, and the GEBCO grid release used (s01b compares
+# the services against these)
+SMA_PULL = '2026-12-04'
+GEBCO_YEAR = 2026
+
 # BOEM wind lease outlines pull date
 WIND_PULL = '2026-12-04'
 

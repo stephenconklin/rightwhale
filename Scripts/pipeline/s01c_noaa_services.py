@@ -6,8 +6,10 @@
   * North_Atlantic_Right_Whale_Active_Speed_Zone_Vessel_Traffic_Metrics_Hosted_View: per active SMA and month, transits,
     distance and hours by vessel size class (tables *_02_*, Nov-Oct years 2008-09 .. 2025-26). The distance-by-speed-class
     tables (*_01_*, 47,520 rows each) are fetched only when FETCH_SPEED_CLASS = True.
-Raw files go to Data/raw/noaa_services/ (snapshots are never overwritten; the others are re-fetched only if missing or FORCE)."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+Raw files go to Data/raw/noaa_services/ (snapshots are never overwritten; the others are re-fetched only if missing or FORCE).
+Verification mode (RW_VERIFY=1) downloads nothing into Data/raw: it reads the files already there (latest DMA snapshot) and
+fails if one is missing."""
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import datetime
 FORCE = globals().get('FORCE', False); FETCH_SPEED_CLASS = globals().get('FETCH_SPEED_CLASS', False)
@@ -17,6 +19,13 @@ today = datetime.date.today().isoformat()
 
 
 def fetch(url, out, snapshot=False):
+    if VERIFY:   # never write Data/raw in verification mode
+        if snapshot:
+            import glob as _g; snaps = sorted(_g.glob(D + 'dma_slow_zones_snapshot_*.geojson'))
+            if not snaps: raise FileNotFoundError('no DMA snapshot in ' + D + ' (run s01c in real mode)')
+            out = snaps[-1]
+        if not os.path.exists(out): raise FileNotFoundError(out + ' missing (run s01c in real mode)')
+        return len(json.load(open(out))['features'])
     if os.path.exists(out) and not FORCE and not snapshot:
         return len(json.load(open(out))['features'])
     if snapshot and os.path.exists(out):

@@ -10,11 +10,13 @@ Cumulative index (Halpern et al. 2015 form, one receptor): I[m] = E[m] x (1 x D_
 E = expected whales per cell (Duke 2010-2019). Annual = sum of months. Sensitivity: drop each stressor, and equal weights.
 Since 2026-12-05 the fishing rasters are region-wide (step 05a samples the same service the same way, three layers per
 request); this step still uses only the action-area cells, so its outputs are unchanged.
-FORCE_FISHING = True re-downloads the fishing layers (action area only); otherwise existing rasters are reused and, in verification mode,
+FORCE_FISHING = True re-downloads the fishing layers for the ACTION AREA ONLY and writes them under the same names as s05a's
+region-wide rasters, so it REPLACES the region-wide data with action-area-only data: run s05a again afterwards (code review
+DOC-17). Otherwise existing rasters are reused and, in verification mode,
 spot-checked against the live service at SPOT_CELLS random cells.
 Outputs: cumulative/fishing_*_landings_lbs_2020_2024.tif, stressor_*_0to1.tif, cumulative_index_month01-12.tif,
 cumulative_index_annual.tif, cumulative_index_monthly.csv, cumulative_index_sensitivity.csv"""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import random
 from scipy import stats as sst
@@ -37,7 +39,9 @@ def identify(layer, lon, lat):
          f'&mapExtent={lon - 0.5:.4f},{lat - 0.5:.4f},{lon + 0.5:.4f},{lat + 0.5:.4f}&imageDisplay=400,400,96&returnGeometry=false&f=json')
     for attempt in range(4):
         try:
-            res = json.loads(curl(u, timeout=60)).get('results', [])
+            j = json.loads(curl(u, timeout=60))
+            if 'error' in j or 'results' not in j: raise IOError(str(j.get('error'))[:200])   # a service error is not 0 lbs (PIPE-19)
+            res = j['results']
             v = res[0]['attributes'].get('Pixel Value') if res else None
             try: return float(v)
             except (TypeError, ValueError): return 0.0

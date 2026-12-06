@@ -2,8 +2,23 @@
 
 These are places where the data we wanted was not available, could not be downloaded, or had to be rebuilt by hand. For each gap the entry gives what we used instead and how to close it. Priority reflects how much the gap affects the results or figures.
 
-| # | Gap | Priority |
-|---|---|---|
+| # | Gap | Priority | Status (2026-12-06) |
+|---|---|---|---|
+| G1 | Pre-2007 Boston TSS has no GIS layer | High | Open (researched; digitized line in use) |
+| G2 | Canadian vessel traffic: DFO service unreachable, different metric | High | **Closed** for data (DFO GeoTIFFs, s07c); metric difference remains |
+| G3 | Canadian speed zones: no GIS from Transport Canada | Medium | Open (typed from the Interim Order) |
+| G4 | DFO 2025 important habitat: published only as a figure | Medium | Open (digitized, unofficial) |
+| G5 | No whale density for most Canadian waters | High (for any Canada-wide analysis) | Open |
+| G6 | Sightings have no survey effort | Medium | Open |
+| G7 | U.S. vessel traffic volume is annual only | Medium | **Done** (s18b monthly traffic) |
+| G8 | Fishing gear: no vertical-line data, no bulk download | Low–Medium | Partly done (region-wide landings, s05a) |
+| G9 | NOAA shoreline could not be downloaded | Low | Open |
+| G10 | Manual or login-only downloads | Low (workflow) | Open |
+| G11 | Region boxes for the first temperature tables were never recorded | Low (now fixed) | **Fixed** |
+| G12 | Shelf feature names missing from the GEBCO gazetteer | Low | Open (hand-placed labels) |
+| G13 | U.S. Dynamic Management Areas and Slow Zones not mapped | Low–Medium | Partly done (dated snapshots, s01c) |
+
+---|---|---|
 | G1 | Pre-2007 Boston TSS has no GIS layer | High |
 | G2 | Canadian vessel traffic: DFO service unreachable, different metric | High |
 | G3 | Canadian speed zones: no GIS from Transport Canada | Medium |
@@ -42,13 +57,14 @@ These are places where the data we wanted was not available, could not be downlo
 ### G2. Canadian vessel traffic: DFO service unreachable and a different metric (high)
 **Update 2026-12-05: CLOSED for traffic data.** open.canada.ca has DFO's monthly vessels-per-day GeoTIFFs (1 km, 2013–2025). `s07c_dfo_ais_raster.py` averages them to 5 km and s07 uses them. They agree with the earlier point samples within 1–11%. The metric difference (vessels/day vs transits) remains.
 - **Wanted:** monthly AIS traffic for Canadian critical habitat and the Gulf of St. Lawrence, comparable to the U.S. transit counts.
+- **Resolved (kept for the record; written before 2026-12-05):**
 - **Problem:**
   - DFO's NW Atlantic Vessel Density 2025 is published only as a MapServer, with no download, so it has to be sampled point by point with `identify` (5,265 points × 12 months).
-  - On 2026-12-04 the server (egisp.dfo-mpo.gc.ca), along with tc.canada.ca and notmar.gc.ca, stopped responding from this network. The re-sample (s07b) is pending, and s07 reuses the first-pass values.
+  - On 2026-12-04 the server (egisp.dfo-mpo.gc.ca), along with tc.canada.ca and notmar.gc.ca, stopped responding from this network. (Then: the re-sample with s07b was pending. Now: s07 uses the s07c rasters; the source is recorded in `critical_habitat_dfo_ais_source.txt`.)
   - The DFO metric is vessels per day, while the U.S. one is transits per 100 m cell per year. The two cannot be compared or summed across the border, and DFO has no data in U.S. Unit 2.
 - **To close:**
-  - Re-run `s07b_dfo_ais_sample.py` when the server answers (it resumes where it stopped), then `run(['s07_'], verify=True)`.
-  - Look for the dataset on open.canada.ca: a GeoTIFF download would remove the point sampling.
+  - ~~Re-run `s07b_dfo_ais_sample.py` when the server answers~~ (not needed since s07c).
+  - ~~Look for the dataset on open.canada.ca~~ (done: D27, the GeoTIFFs).
   - For a consistent cross-border metric, MarineCadastre AIS tracks (D23) cover only U.S. waters. A common source such as Global Fishing Watch, Spire or exactEarth density, or DFO's own track data on request, would be needed.
 
 ### G3. Canadian speed zones: no GIS from Transport Canada (medium)
@@ -61,7 +77,7 @@ These are places where the data we wanted was not available, could not be downlo
   - Ask Transport Canada (Marine Safety, NARW program) for the shapefiles.
   - Check open.canada.ca for a "North Atlantic right whale vessel management" dataset.
   - Collect the 2026 dynamic-zone notices (NOTSHIPs) for the activation history.
-  - **Annual task:** the Interim Order is reissued each spring, so the 2027 coordinates must be re-entered in `speed_zones.py`.
+  - **Annual task:** the Interim Order is reissued each spring, so the 2027 coordinates must be re-entered in `s14_speed_zones.py` and `CA_ORDER_YEAR` set in rw_config.py.
 
 ### G4. DFO 2025 important habitat: published only as a figure (medium)
 - **Wanted:** GIS polygons of the important habitat and potential feeding habitat in Ratelle et al. (2025), DFO CSAS Res. Doc. 2025/059.
@@ -93,14 +109,14 @@ These are places where the data we wanted was not available, could not be downlo
 - **To close:**
   - Request effort-linked data from the North Atlantic Right Whale Consortium sightings database (by data request).
   - Request NOAA NEFSC aerial survey and DFO/TC surveillance effort.
-  - Re-query OBIS each year (`check_data_updates.py` tracks the record count).
+  - Re-query OBIS each year (s01b tracks the record count).
 
 ### G7. U.S. vessel traffic volume is annual only (medium)
 **Update 2026-12-05: DONE.** `s18b_risk_monthly_traffic.py` spreads each cell's annual transits over months by its share of the year's AIS track segments. Action-area traffic is strongly seasonal (2–3% of the year in Dec–Feb, 19% in July). With monthly traffic the action-area risk peak moves from April to May, and the annual total is about 36% lower.
 - **Problem:**
   - MarineCadastre transit counts are annual, so monthly risk applies one year's traffic to every month. Speed is monthly, from the 2025 tracks.
   - Small craft without AIS are under-represented.
-- **To close:** count monthly transits from the monthly track files `ais_speed_monthly.py` already reads (segments per cell are computed but not used as volume). This is a straightforward extension.
+- **Closed by** s18b (above). The original plan was to count monthly transits from the monthly track files that s17 reads.
 
 ### G8. Fishing gear: no vertical-line data, no bulk download (low–medium)
 - **Problem:**
@@ -132,11 +148,11 @@ These are places where the data we wanted was not available, could not be downlo
 
 ### G11. First-run temperature region boxes were not recorded (low; fixed going forward)
 - **Problem:** the regional tables from the first run used lon/lat boxes that were never written down.
-- **Fix:** the boxes are now fixed in s10 and `temperature_trend.py` and saved as `rightwhale.gpkg:temperature_regions`. The first-run Southern New England values cannot be reproduced exactly (VERIFICATION.md).
+- **Fix:** the boxes are now fixed in s10 and s20 and saved as `rightwhale.gpkg:temperature_regions`. The first-run Southern New England values cannot be reproduced exactly (VERIFICATION.md).
 
 ### G12. Shelf feature names missing from the GEBCO gazetteer (low)
 - **Problem:** the GEBCO gazetteer has no Stellwagen Bank, Great South Channel or Nantucket Shoals.
-- **Used instead:** 40 hand-placed labels (`Data/raw/reference/place_labels_handplaced.csv`).
+- **Used instead:** 42 hand-placed labels (incl. 2 country labels) (`Data/raw/reference/place_labels_handplaced.csv`).
 - **To close:** use names and positions from USGS GNIS (undersea features) and the Canadian Geographical Names Database.
 
 ### G13. U.S. Dynamic Management Areas and Slow Zones not mapped (low–medium)

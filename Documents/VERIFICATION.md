@@ -121,17 +121,10 @@ Log: `Data/_verify/headless_full_run.log`
 - **The project file was out of date** compared with the open session (unsaved layout edits). It was saved before the final run.
 - **METHODS corrections**: contours have no length filter (the log said pieces < 15 km were dropped). The DFO figure check offsets were also corrected; see METHODS.md section 3a.
 
-## Not covered by s00–s13
-These scripts were written as scripts from the start, so their outputs are script outputs by construction:
-- `speed_zones`, `speed_zone_coverage`, `speed_zone_canada`
-- `ais_speed_monthly`, `risk_speed_weighted`
-- `uncertainty_ranges`, `temperature_trend`, `emolt_check`
-- `style_sightings`, `fig1`–`fig5`
-- `make_iso_metadata`, `check_data_updates`
+## Later scripts (now pipeline steps)
+The scripts written as scripts from the start moved into the pipeline on 2026-12-05 (s14–s23, s01b) and have a verification mode: speed zones (s14), speed-zone coverage (s15), Canadian zones (s16), AIS speed (s17, standalone), speed-weighted risk (s18), uncertainty ranges (s19), temperature trend (s20), eMOLT check (s21), figure export (s22), metadata (s23), data-update check (s01b; RW_VERIFY honoured since 2026-12-06). Only the figure authoring tools (`fig1`–`fig5`, `rw_layout.py`, `style_sightings.py`) stay outside the pipeline. README.md gives the run order.
 
-They have no verification mode and always write to `Data/processed` and `Documents`. README.md gives the run order.
-
-## Full verification run, 2026-12-06
+## Full verification run, 2026-12-06 08:58 (before the code-review fixes; numbers as of that run)
 `Scripts/pipeline/rw.sh --verify` (every step, 605 s; log `Data/_verify/full_verify_2026-12-06.log`):
 - **File comparisons s02–s40:** 277 PASS, 0 DIFF, 0 FAIL.
 - **s05a fixed gear:** rebuilt from the cache identical to Data/processed; live spot check of 40 cells (half without a gear pixel) against the NOAA service: 0 differ. s05's own spot check: 0 differ.
@@ -141,7 +134,16 @@ They have no verification mode and always write to `Data/processed` and `Documen
 - **s33 PostGIS project:** 24 PASS, 1 CLOSE (Fig 2 render, 0.17% of pixels; known).
 - **s22 figures:** all five exported and compared. The "ERROR 6: PNG driver does not support update access" lines are GDAL notices from QGIS writing PNG metadata; the exports succeed.
 - **s01 sources:** all present and responding, including D15f (Marine Regions EEZ), added to the check the same day. **s01b updates:** all automated sources current.
-- **Area analysis** (separate, `Scripts/tests/run_area_checks.sh`, 2026-12-06): engine 33/33, API 11/11.
+- **Area analysis** (separate, `Scripts/tests/run_area_checks.sh`, 2026-12-06 morning): engine 33/33, API 11/11 (later the same day: 35 + 3 notes and 15/15, see below).
+
+## Full verification run after the code-review fixes (2026-12-06, afternoon)
+After all review batches (Documents/CODE_REVIEW_FINDINGS.md), the real pipeline (`rw.sh`) was run and then `rw.sh --verify` (log `Data/_verify/review/final_verify2.log`, 480 s of steps):
+- **Result ok:** 1,136 PASS, 2 CLOSE, 1 DIFF (the styles manifest, fixed afterwards as PIPE-31, below), 0 FAIL. The two CLOSEs are the known ones: risk in the action area (s32, 0.51%: exact polygon fractions vs 10 × 10 supersampling) and the Fig 2 render (s33, 0.17% of pixels).
+- **Verify writes nothing real:** database tuple-change counter, catalog row counts and tracked file times identical before and after the run (`fp.sh`).
+- **s30** 428 PASS (363 layers, 99 variables); **s31** 324 COGs checked; **s32** 4 PASS + 1 CLOSE; **s33** 24 PASS + 1 CLOSE; **s34** 10 PASS; **s35** 98 areas.
+- **Two problems found by this run and fixed (PIPE-30, PIPE-31):** s05c ran before s06 although it uses s06's depth raster as its land mask, so the first real run after the s06 change built the range-wide cumulative index from the old mask (11 CLOSE, 9 cells); s05c now runs after s06 and the real run was repeated (s05c then 17 PASS). The styles manifest listed map-theme layers in no fixed order (s13 DIFF); they are now sorted, and s22 → s12 → s13 gives 17 PASS.
+- **Area analysis** (`Scripts/tests/run_area_checks.sh`): engine 38 checks, 0 failed (35 PASS + 3 notes); API 15 of 15.
+- **Dashboard in a browser** (http://127.0.0.1:8080): the map and grid layers load; Cape Cod Bay SMA gives its area results (rank 3 of 85); `/report?area=sma:cape-cod-bay` renders with 9 charts and no console errors; `/api/area/bundle?id=sma:cape-cod-bay` returns a 16 KB zip. The only failed requests are TiTiler tiles north of the grid (z5–6 tiles at 49–52° N), which answer 404 "tile not available" as intended.
 
 ## Pending
 - **DFO AIS point sampling (s07b)** is no longer needed: Canadian traffic now comes from DFO's monthly GeoTIFFs (s07c, gap G2 closed 2026-12-05).

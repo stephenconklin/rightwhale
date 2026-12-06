@@ -26,7 +26,9 @@ def identify(lon, lat):
                 v = at.get('Pixel Value', at.get('Stretch.Pixel Value'))   # field name differs between service versions
                 try: vals[x['layerId']] = float(v)
                 except (TypeError, ValueError): pass
-            return [vals.get(l, '') for l in LAYERS]
+            if len(vals) < len(LAYERS):           # a partial answer is retried, never saved as blanks (PIPE-20)
+                raise ValueError(f'{len(vals)} of {len(LAYERS)} layers answered')
+            return [vals[l] for l in LAYERS]
         except Exception:
             time.sleep(3 * (a + 1))
     raise IOError(f'identify failed at {lon},{lat}')

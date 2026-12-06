@@ -5,11 +5,11 @@ Rasters: same size/grid, NoData mask agreement, max |difference|, share of cells
 CSVs: same rows/columns; max |difference| of numeric columns; exact match of text columns.
 GeoPackage layers: feature count, total area/length, symmetric-difference area / area (polygons) or Hausdorff distance (lines).
 Results are appended to Data/_verify/verification_results.csv."""
-import os, csv, time
+import os, csv, math, time
 import numpy as np
 from osgeo import gdal, ogr
 gdal.UseExceptions(); ogr.UseExceptions()
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+PROJ = os.environ.get('RW_PROJ', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale')
 REAL = PROJ + '/Data/processed'; VER = PROJ + '/Data/_verify/processed'
 RES = PROJ + '/Data/_verify/verification_results.csv'
 
@@ -55,7 +55,10 @@ def _csv(rel, tol):
     for ra, rb in zip(A[1:], B[1:]):
         for x, y in zip(ra, rb):
             try:
-                fx, fy = float(x), float(y); dd = abs(fx - fy) / max(1.0, abs(fx)); maxd = max(maxd, dd)
+                fx, fy = float(x), float(y)
+                if math.isnan(fx) or math.isnan(fy):      # NaN vs a number is a mismatch; NaN vs NaN is equal (PIPE-13)
+                    txt += math.isnan(fx) != math.isnan(fy); continue
+                dd = abs(fx - fy) / max(1.0, abs(fx)); maxd = max(maxd, dd)
             except ValueError:
                 txt += x != y
     st = 'PASS' if maxd <= tol and txt == 0 else ('CLOSE' if maxd <= 100 * tol and txt == 0 else 'DIFF')
@@ -67,6 +70,8 @@ def _layer(name, tol):
     a, b = dsa.GetLayerByName(name), dsb.GetLayerByName(name)
     if b is None:
         return 'FAIL', 'layer missing'
+    if a is None:                                         # a layer the real GeoPackage does not have yet (PIPE-13)
+        return 'NEW', 'no counterpart in Data/processed/rightwhale.gpkg'
     na, nb = a.GetFeatureCount(), b.GetFeatureCount()
     gtype = ogr.GT_Flatten(a.GetGeomType())
     def union(lyr):

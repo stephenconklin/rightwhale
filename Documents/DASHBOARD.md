@@ -18,19 +18,19 @@ Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<varia
 | Service | Image | Role |
 |---|---|---|
 | db | imresamu/postgis:17-3.5 | PostGIS (DATABASE.md) |
-| martin | ghcr.io/maplibre/martin | Vector tiles: tables and views in `reference`, `regulatory`, `science`, `web`, plus the function `grid.cell_tiles` (any grid layer, by query parameters) |
-| titiler | ghcr.io/developmentseed/titiler | Raster tiles from `Data/cogs` (hillshade relief; grid layers at zooms below 7, with an interval colormap) |
-| api | built from `infra/api` (FastAPI) | JSON endpoints and the web page (`infra/api/static/index.html`; MapLibre GL JS + Chart.js from jsDelivr) |
-| web | caddy:2 | Single entry point on 127.0.0.1:8080. Routes: `/tiles/*` → Martin, `/cog/*` → TiTiler, everything else → API |
+| martin | ghcr.io/maplibre/martin 2.0.0 (pinned by digest) | Vector tiles: only the 23 views in schema `tiles` (one per layer the page draws, built by `sql/03_dashboard.sql`), plus the function `grid.cell_tiles` (any grid layer, by query parameters; empty below zoom 5). A new table elsewhere is never published by accident |
+| titiler | ghcr.io/developmentseed/titiler 2.5.1 (pinned) | Raster tiles from `Data/cogs` (hillshade relief; grid layers at zooms below 7, with an interval colormap). On an internal Docker network with no outbound access; Caddy passes only `/cog/tiles/WebMercatorQuad/…` with a single `url=/cogs/…` |
+| api | built from `infra/api` (FastAPI, python:3.12.16-slim) | JSON endpoints and the web page (`static/index.html` + `index.js`; MapLibre GL JS + Chart.js from jsDelivr with SRI hashes) |
+| web | caddy 2.11.9 (pinned) | Single entry point on 127.0.0.1:8080. Routes: `/tiles/*` → Martin (`/tiles/catalog` blocked), `/cog/tiles/…` → TiTiler (checked, see below), everything else → API. Request bodies ≤ 256 KB; Content-Security-Policy (no inline scripts), X-Frame-Options |
 
 The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells made tiles of up to 1.4 MB there, and as vector cells from zoom 7. Clicking the map at any zoom shows the cell's values across months (`/api/cell_at`).
 
 ## Tabs
 - **Area bar** (above the tabs, every tab): pick, click or draw an area (see "Area box above the tabs").
 - **Map** (current state, 2026-12-06; the sections below record how it grew):
-  - **56 grid layers** in groups: whale density, uncertainty (CV), relative risk, vessel traffic and speed, cumulative index (range-wide), fixed-gear landings and coverage, temperature (with significance fading), bathymetry, SDM v1.
+  - **56 grid layers** in six groups: Whales (10), Strike risk (9), Vessel traffic and speed (9), Cumulative index (9), Temperature (GLORYS12) (8; with significance fading), Habitat and SDM (11).
   - Period picker; colour classes are quantiles of non-zero values above 0.1% of the maximum, or a diverging scale centred on 0.
-  - **25 overlays in five collapsible groups** (with open/closed chevrons and counts), including two source images. Hand-made layers carry an **unofficial** tag.
+  - **17 overlays, plus 2 source images and a labels switch, in five collapsible groups** (with open/closed chevrons and counts). Hand-made layers carry an **unofficial** tag.
   - Labels for states/provinces, places, seafloor features and overlay polygons.
 - **Charts:**
   - (The action-area chart moved to the **Area results** tab; see "Area analysis" below.)
@@ -41,13 +41,17 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 - **Area results:** see "Area analysis" below.
 - **About:** caveats and the database load history.
 
-## API (`/api/docs` has the interactive list)
+## API (current, 2026-12-06)
+`/api/docs` and `/api/openapi.json` are served only when the API container runs with `API_DOCS=1` (off by default, so a shared link does not publish the API map).
+
 | Endpoint | Returns |
 |---|---|
-| health, layers | Vintage; grid variables and their periods |
+| health, layers | Current vintage (latest successful load in `catalog.runs`); grid variables and their periods |
 | layer_stats, layer_cog | Colour breaks; COG path for the raster view |
 | cell, cell_at | One cell's values across periods |
-| action_area, sma_coverage, compliance, cumulative, ch_units, runs | Chart data |
+| sma_coverage, compliance, ch_units, sdm_response | Chart data |
+| runs | Load history: run id, times, vintage, status (no commits or notes) |
+| areas, area_at, area, area/bundle | Area analysis (below) |
 
 ## Checks (2026-12-05)
 - **Every route through Caddy answered 200:** the 9 API endpoints, 19 Martin sources, the grid tile function, a TiTiler tile, and the page. A 204 means the tile has no features.
@@ -55,7 +59,9 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 - **Database functions:** checked by s34. The scenario function reproduces the pipeline's cumulative index within 0.47%, and the tile function returns tiles.
 
 ## Before making it public
-- **Read-only access:** done 2026-12-05. The API and Martin connect as `rw_reader` (SELECT and EXECUTE only; password in infra/.env; grants re-applied by s34 after each load).
+- **Read-only access** (hardened 2026-12-06, code review): the API's pooled connections open every transaction READ ONLY; the API and Martin connect as `rw_reader`, which s34 limits to what they read (grid, results, web, regulatory, science, tiles, and `catalog.runs`; no `obs`, `reference` or TEMP), with default privileges so reloaded tables stay readable.
+- **Abuse limits:** drawn shapes are validated before any SQL; bodies ≤ 256 KB; 2 analyses at a time per API worker (503), 10 per client per minute (429, by the right-most public X-Forwarded-For address), 40 s per statement and 90 s per analysis (408); a pool of 8 connections per worker and 8 for Martin.
+- **Access control:** none by decision (code review SEC-06, 2026-12-06): anyone with the ngrok link can use the dashboard. Stop ngrok after a demo.
 - **HTTPS:** on a server, put Caddy on a real domain (it obtains TLS certificates automatically) and keep port 5433 closed.
 - **Content:** the OBIS layer shows individual sighting points (public data, CC BY/CC0 by dataset). NARWC data, if obtained, must only be shown aggregated (DATA_REQUESTS.md).
 - **Licences:** credit the sources on the page: Duke MGEL (CC BY 4.0), MarineCadastre, DFO (OGL-Canada), Copernicus Marine, GEBCO, NOAA.
@@ -77,7 +83,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
   | `web.label_states` | state/province names; postal code below zoom 6, full name above | 55 |
   | `web.label_places` | the hand-placed place labels, approximate positions: ports, towns, capes, islands, water bodies, banks, regions, plus 2 country labels | 42 |
   | `web.label_undersea` | GEBCO/IHO undersea feature names (D12), skipping names already hand-placed | 53 |
-  | `web.label_zones` | one label per overlay polygon (SMAs, critical habitat units, Canadian zones, DFO habitat, action area, TSS) | 31 |
+  | `web.label_zones` | one label per overlay polygon: wind 46, seafloor features 28, survey 17, SMAs 10, Canadian zones 10, DMA 7, shipping 7, proposed zones 5, critical habitat 4, DFO habitat 2 + 2, Boston TSS 2 | 140 |
 
   Polygon labels sit at the centre of the polygon's largest inscribed circle (`web.label_point`, computed in CetMap_NA).
 - **Visibility:**
@@ -99,7 +105,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 | Depth contours | `reference.ref_depth_contours` | GEBCO 2026 | 50, 100, 200 (bold), 1,000–4,000 m |
 | NEFSC aerial survey track lines | `science.nefsc_aerial_survey_lines` | s01c | survey design, not flown effort |
 
-- **Grid layer list:** 53 layers in six groups (Whales; Strike risk; Vessel traffic and speed; Cumulative index; Temperature; Habitat and SDM), up from 22.
+- **Grid layer list (historical, 2026-12-05; 56 now, see Tabs):** 53 layers in six groups (Whales; Strike risk; Vessel traffic and speed; Cumulative index; Temperature; Habitat and SDM), up from 22.
 - **Popups:** a click on a feature with its own popup (iNaturalist, wind, DMA, proposed zones, shipping, SMA, Canadian zones) no longer also opens the grid-cell popup.
 
 ## Added 2026-12-05, late evening (first pass, to refine later)
@@ -124,7 +130,7 @@ The overlays are in five collapsible groups (`GROUPS` in index.html):
 1. **Regulations and management:** SMAs, DMA/Slow Zones, Canadian zones, critical habitat, 2022 proposed zones (withdrawn).
 2. **Shipping and ocean use:** ENC shipping layers; Boston TSS corridors, with *Source image: NOAA chart 13267 (2004)* indented beneath; wind leases.
 3. **Whale observations:** OBIS survey records, iNaturalist, NEFSC survey lines.
-4. **Science and analysis areas:** action area; DFO habitat as digitized, with *Source image: DFO Fig. 33* beneath; DFO isobath-refined; model footprint; temperature regions.
+4. **Science and analysis areas:** DFO habitat as digitized, with *Source image: DFO Fig. 33* beneath; DFO isobath-refined; Duke model footprint. (The action area and temperature regions were removed on 2026-12-06.)
 5. **Reference:** place names/boundaries, contours, seafloor lines/areas, EEZ.
 
 How the panel behaves:
@@ -136,7 +142,7 @@ How the panel behaves:
 ## Area analysis (pick or draw an area)
 Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALYSIS.md.
 - **Choose an area** (box at the top of the sidebar):
-  - **Picker:** 98 ready-made areas in groups (all modelled waters, shipping corridors, Boston TSS before/after, U.S. SMAs, Canada 2026 zones, critical habitat, wind leases singly or by state, temperature regions, DFO 2025 habitat).
+  - **Picker:** 98 ready-made areas in groups (all modelled waters, shipping corridors, Boston TSS before/after, U.S. SMAs, Canada 2026 zones, critical habitat, wind leases singly or by state, DFO 2025 habitat). Only areas with a precomputed catalog row are listed.
   - **Pick on map:** click a point; if several areas contain it, a list appears.
   - **Rectangle:** drag.
   - **Polygon:** click the vertices. Finish with a double-click, Enter or a click on the first point. Backspace removes the last point and Esc cancels.
@@ -145,7 +151,7 @@ Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALY
 - **Area results tab:** summary sentences, rank among the ready-made areas, key numbers, monthly charts (whales with uncertainty range, risk three ways, share in active SMAs, vessels, cumulative index by stressor), overlap table, wind leases, sightings by year and source, environment, caveats and sources. The sidebar widens to 620 px on this tab.
 - **Scenario tab:** the stressor-weight sliders now recompute the cumulative index for the selected area.
 - **Report** (`/report?area=…` or `/report?g=…&name=…`): printable page (US Letter) with map and legend, the same sections as the tab, and a footer stating that it is a practice analysis. "Save as PDF / print" uses the browser's print dialog.
-- **Data (zip):** `area.geojson`, `results.json`, `summary.txt`, `monthly_results.csv`, `overlap.csv`, `sightings_by_year.csv`, `README.txt` (column definitions).
+- **Data (zip), 8 files:** `area.geojson`, `results.json`, `summary.txt`, `monthly_results.csv`, `overlap.csv`, `sightings_by_year.csv`, `temperature_by_water_year.csv`, `README.txt` (column definitions).
 - **Endpoints:**
 
 | Endpoint | Returns |
@@ -162,11 +168,11 @@ Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALY
 
 ## Fixed gear everywhere in U.S. waters (2026-12-05, late)
 - The three landings layers now cover all U.S. waters from Maine to North Carolina (step 05a), not just the example area. Canadian and southeastern U.S. cells show no value (unknown).
-- New grid layers (Cumulative index group): **range-wide cumulative index** (monthly and annual, fixed references), the three **range-wide stressors**, and **fixed-gear data coverage**. The example area's own-scaling index stays, labelled "example area only".
+- New grid layers (Cumulative index group): **range-wide cumulative index** (monthly and annual, fixed references), the three **range-wide stressors**, and **fixed-gear data coverage**. The example area's own-scaling index stayed, labelled "example area only" (superseded 2026-12-06: removed from the dashboard).
 - Area results: gear landings in the summary, coverage stated whenever an area is only partly covered, and "no fixed-gear data … that does not mean there is no gear" where none applies.
 
 ## Fixes 2026-12-06
-- **Scenario tab with no area chosen:** it now shows the example project area (and says so) instead of an empty chart. An area with no grid cells (e.g. the Canadian Gulf of St. Lawrence zones) gets a note instead of a chart. Opening `/?tab=scenario` draws it straight away.
+- **Scenario tab with no area chosen** (superseded later the same day: the default is now All modelled waters): it showed the example project area (and said so) instead of an empty chart. An area with no grid cells (e.g. the Canadian Gulf of St. Lawrence zones) gets a note instead of a chart. Opening `/?tab=scenario` draws it straight away.
 - **Map position in links:** `#zoom/lat/lon` was already applied and kept up to date. The headless test browser had made it look broken. Real bug: a link with an area (`?area=` or `?g=`) zoomed to the area and ignored its map position. Now the link's position wins when it has one (read before the map writes its own: `HASH0`), and the map still zooms to the area when it does not.
 - **Overlay groups:** a chevron shows whether each group is closed (points right) or open (points down); it applies to nested groups too. The heading shows "· n layers" when none is on, or "· k of n on".
 - **Shipping approach corridors:** 16 ready-made areas, one per port (whole 5 km cells the lanes cross), plus the Boston TSS corridors before and after 2007. Picking one switches on the shipping overlay so the lanes show inside the stepped outline. Pick-on-map lists them. See AREA_ANALYSIS.md, "Shipping approach corridors".
@@ -176,7 +182,7 @@ Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALY
 ## Example area removed (2026-12-06)
 The mock Section 7 "example project area" is gone from the dashboard: area picker, overlay, polygon label, Scenario default, the two example-area cumulative-index layers, and the unused `/api/action_area` and `/api/cumulative` endpoints. It stays in the pipeline (`science.action_area`, Figures 3–5, s02–s05 outputs) as the reference area that the tests compare the engine with. The Scenario tab now defaults to **All modelled waters** (`all:model-domain`), a ready-made area covering the whole grid, which is not ranked and not listed by pick-on-map.
 
-## Temperature analysis boxes labelled as examples (2026-12-06)
+## Temperature analysis boxes labelled as examples (2026-12-06; superseded the same day, next section)
 The eight temperature regions are simple lon/lat boxes drawn for this project (s20, 2026-12-04), not official boundaries. On the dashboard they are now "Temperature analysis boxes (examples, not official boundaries)" with an **example** tag in the overlay list, "(example box)" on their map labels, "(example analysis box)" in the area picker, an explaining popup, a note on the About tab, and a sentence in their area results and reports. Their area ids (`region:…`) are unchanged, so old links still work.
 
 ## Temperature analysis boxes replaced by a temperature-by-year chart (2026-12-06)
@@ -184,3 +190,6 @@ The eight temperature analysis boxes are no longer on the dashboard (overlay, la
 
 ## Area box above the tabs (2026-12-06)
 "Analyze an area" moved from the Map tab to a bar above the tabs, pinned with them while the sidebar scrolls, on every tab. It holds the area picker, Pick on map / Draw rectangle / Draw polygon / Clear, and the current area's name with Results, Report (PDF) and Data (zip). Choosing or drawing an area shows the Area results tab, except on the Scenario tab, which stays and redraws for the new area; a link with an area (`?area=`, `?g=`) keeps the tab the link asks for. The summary card on the Map tab and the duplicate report/zip links on the Area results tab are gone.
+
+## Checks (2026-12-06)
+After the code-review fixes and the API rebuild, checked in a browser at http://127.0.0.1:8080: the map, grid layers and overlays load; picking Cape Cod Bay SMA shows its area results; its report page renders all charts with no console errors; the data zip downloads (8 files). Tiles outside the raster's extent answer 404 "tile not available" (Caddy replaces TiTiler's error body), which MapLibre ignores. API tests 15 of 15; see VERIFICATION.md.

@@ -1,6 +1,6 @@
 # Species distribution model v1 (learning exercise)
 
-ROADMAP Phase 4. Script: `Scripts/pipeline/s40_sdm.py` (data pull: `s40a_obis_targetgroup.py`). Outputs: `Data/processed/sdm/`, loaded into PostGIS (`grid.layer` variables `sdm__sdm_suitability_*`) and shown in the dashboard (Map tab, "SDM v1 suitability …"; deep link `/?layer=sdm__sdm_suitability_tg_summer_jja`).
+ROADMAP Phase 4. Script: `Scripts/pipeline/s40_sdm.py` (data pulls: `s40a_obis_targetgroup.py` for the target-group background, `s40b_inat_sightings.py` for the iNaturalist records used in the sensitivity check). Outputs: `Data/processed/sdm/`, loaded into PostGIS (`grid.layer` variables `sdm__sdm_suitability_*`) and shown in the dashboard (Map tab, "SDM v1 suitability …"; deep link `/?layer=sdm__sdm_suitability_tg_summer_jja`).
 
 **What this is:** a first, honest pass through the whole SDM workflow (data → background choice → features → fit → validation → maps → database → dashboard), built to learn where presence-only models go wrong. **What it is not:** a density estimate or a replacement for the Duke model. Suitability is relative (0–1), and the main limit (no survey effort) is still present.
 
@@ -39,7 +39,7 @@ Records dropped (`sdm_uncertainty_filter.csv`):
 |---|---|---|---|---|
 | Filtered (≤ 5 km), main | 0.687 | 0.646 | 0.643 | 0.634 |
 | All records | 0.679 | 0.654 | 0.652 | 0.638 |
-| Filtered, no iNaturalist in background | 0.659 | 0.644 | – | 0.635 |
+| Filtered, no iNaturalist in background | 0.658 | 0.644 | – | 0.634 |
 
 - On any one test set, the training choice moves the temporal AUC by at most 0.01, far less than the fold-to-fold spread (sd ≈ 0.04).
 - The filter is kept because a location should be as precise as the cell it is assigned to, not because it improves the score.
@@ -57,11 +57,11 @@ Records dropped (`sdm_uncertainty_filter.csv`):
 ## 4. Validation
 | Metric | Target-group | Random |
 |---|---|---|
-| Spatial block CV AUC (100 km blocks, 5 folds), mean ± sd | **0.687 ± 0.039** | 0.954 ± 0.008 |
-| Temporal test AUC: 2020–2026 presences vs 2020–2026 target-group records | **0.646** | 0.620 |
-| Spearman with Duke 2010–2019 density, winter / spring / summer / fall | 0.45 / 0.59 / 0.53 / 0.40 | 0.63 / 0.78 / 0.56 / 0.48 |
+| Spatial block CV AUC (100 km blocks, 5 folds), mean ± sd | **0.687 ± 0.039** | 0.953 ± 0.007 |
+| Temporal test AUC: 2020–2026 presences vs 2020–2026 target-group records | **0.646** | 0.617 |
+| Spearman with Duke 2010–2019 density, winter / spring / summer / fall | 0.45 / 0.60 / 0.53 / 0.40 | 0.63 / 0.78 / 0.56 / 0.48 |
 
-Numbers are after the 5 km location filter (section 2a). Before it (first run, 2026-12-05 morning): target-group 0.679 ± 0.062 and 0.652; random 0.949 and 0.617.
+Numbers are after the 5 km location filter (section 2a) and after the 2026-12-06 rebuild of the depth and slope covariates with GDAL's exact transformer (code review PIPE-27; the random-background scores moved in the third decimal, the target-group scores did not). Before it (first run, 2026-12-05 morning): target-group 0.679 ± 0.062 and 0.652; random 0.949 and 0.617.
 
 ## 5. What the numbers say (the lessons)
 1. **A high AUC can be meaningless.**
@@ -75,7 +75,7 @@ Numbers are after the 5 km location filter (section 2a). Before it (first run, 2
    - The target-group model drops only from 0.69 to 0.65 and now does better.
    - Overfitting to effort shows up as poor transfer.
 4. **Agreement with Duke is not the goal metric.**
-   - The random model correlates better with Duke density (spring 0.78 vs 0.59), because Duke density is itself largely a shelf-vs-offshore pattern.
+   - The random model correlates better with Duke density (spring 0.78 vs 0.60), because Duke density is itself largely a shelf-vs-offshore pattern.
    - The target-group model removes most of that shared shelf signal and keeps the contrast with other whales. A higher correlation here partly rewards the bias.
 5. **Coefficients** (`sdm_coefficients.csv`, standardised):
    - Target-group: strong negative SST effect (linear −0.76, quadratic −0.37); right-whale records sit in colder surface water than other baleen whales. Mildly positive for deeper water within the shelf.

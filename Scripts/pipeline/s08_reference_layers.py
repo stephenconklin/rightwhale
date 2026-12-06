@@ -14,7 +14,7 @@
   speed_zones_us_dma_snapshot       NOAA DMA / Slow Zones active at the latest s01c snapshot (dated in snapshot_date)
   nefsc_aerial_survey_lines/strata  NEFSC right whale aerial survey design (s01c)
   duke_model_footprint_JJA          outline of cells the Duke model predicts in all of June-August (2003-2009 and 2010-2019)"""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import re
 REF = RAW + '/reference/'
@@ -38,9 +38,11 @@ def clipped(path, name, box, where=None):
         if g.isEmpty(): continue
         g.convertToMultiType()
         nf = QgsFeature(lay.fields()); nf.setGeometry(g); nf.setAttributes(f.attributes()); feats.append(nf)
-    lay.dataProvider().addFeatures(feats)
+    ok, added = lay.dataProvider().addFeatures(feats)
+    if not ok or len(added) != len(feats):   # never drop a clipped feature silently (PIPE-28)
+        raise RuntimeError(f'{name}: {len(feats) - len(added or [])} of {len(feats)} clipped features not added: {lay.dataProvider().lastError()}')
     write_layer(lay, name)
-    return len(feats)
+    return lay.featureCount()
 
 
 n = {}

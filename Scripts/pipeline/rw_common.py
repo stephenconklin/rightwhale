@@ -15,7 +15,8 @@ from qgis.core import (QgsProject, QgsCoordinateReferenceSystem, QgsCoordinateTr
 from qgis.PyQt.QtCore import QMetaType
 gdal.UseExceptions(); ogr.UseExceptions()
 
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+# project folder: RW_PROJ, else the parent of the pipeline folder the caller set in PIPE, else the Mac default (PIPE-14)
+PROJ = os.environ.get('RW_PROJ') or (os.path.dirname(os.path.dirname(globals()['PIPE'])) if globals().get('PIPE') else '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale')
 PIPE = PROJ + '/Scripts/pipeline'
 RAW = PROJ + '/Data/raw'
 PROC_REAL = PROJ + '/Data/processed'
@@ -150,7 +151,9 @@ def add_features(lay, rows):
     feats = []
     for g, attrs in rows:
         f = QgsFeature(lay.fields()); f.setGeometry(g); f.setAttributes(attrs); feats.append(f)
-    lay.dataProvider().addFeatures(feats)
+    ok, added = lay.dataProvider().addFeatures(feats)
+    if not ok or len(added) != len(feats):    # e.g. a geometry type the layer cannot take: fail instead of dropping it (PIPE-28)
+        raise RuntimeError(f'{lay.name()}: {len(feats) - len(added or [])} of {len(feats)} features not added: {lay.dataProvider().lastError()}')
     return lay
 
 
@@ -172,6 +175,13 @@ def load(gpkg, layer):
     return lay
 
 
+def schema_for(layer):
+    """PostGIS schema of a GeoPackage layer (s30 loads it there; s33 points the QGIS project at it)."""
+    if layer.startswith('ref_'): return 'reference'
+    if layer.startswith(('narw_critical_habitat', 'speed_zones', 'boston_tss', 'wind_leases', 'shipping_regs')): return 'regulatory'
+    return 'science'
+
+
 def write_csv(path, header, rows):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', newline='') as fh:
@@ -181,13 +191,17 @@ def write_csv(path, header, rows):
 
 # --- web -----------------------------------------------------------------------------------------
 def curl(url, out=None, timeout=120, binary=False):
-    """Fetch with curl (follows redirects, gzip). Returns text (or bytes) when out is None, else the output path."""
-    cmd = ['curl', '-sS', '-g', '-L', '--compressed', '-A', 'Mozilla/5.0', '--retry', '3', '--max-time', str(timeout)]
+    """Fetch with curl (follows redirects, gzip). Returns text (or bytes) when out is None, else the output path.
+    HTTP errors fail (-f) instead of saving the error page; a file download goes to <out>.part and replaces <out> only
+    when complete, so an interrupted or failed download never leaves a broken file that looks present (PIPE-05)."""
+    cmd = ['curl', '-sS', '-f', '-g', '-L', '--compressed', '-A', 'Mozilla/5.0', '--retry', '3', '--max-time', str(timeout)]
     if out:
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        r = subprocess.run(cmd + ['-o', out, url], capture_output=True)
+        part = out + '.part'
+        r = subprocess.run(cmd + ['-o', part, url], capture_output=True)
         if r.returncode != 0:
             raise IOError(f'{url}: {r.stderr.decode()[:200]}')
+        os.replace(part, out)
         return out
     r = subprocess.run(cmd + [url], capture_output=True)
     if r.returncode != 0:
@@ -196,22 +210,41 @@ def curl(url, out=None, timeout=120, binary=False):
 
 
 def arcgis_query_geojson(layer_url, where='1=1', bbox=None, out=None, page=2000):
-    """Page through an ArcGIS FeatureServer/MapServer layer query and return a GeoJSON FeatureCollection (WGS84)."""
+    """Page through an ArcGIS FeatureServer/MapServer layer query and return a GeoJSON FeatureCollection (WGS84).
+    Parameters are URL-encoded (a where clause may contain & + %); paging follows exceededTransferLimit, so a server whose
+    record limit is below `page` is still read to the end; an error response raises (code review PIPE-16)."""
+    import urllib.parse
     feats, off = [], 0
     while True:
-        q = f'{layer_url}/query?where={where}&outFields=*&outSR=4326&f=geojson&resultOffset={off}&resultRecordCount={page}'
+        p = {'where': where, 'outFields': '*', 'outSR': 4326, 'f': 'geojson', 'resultOffset': off, 'resultRecordCount': page}
         if bbox:
-            q += f'&geometry={",".join(map(str, bbox))}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects'
-        j = json.loads(curl(q.replace(' ', '%20')))
+            p.update(geometry=','.join(map(str, bbox)), geometryType='esriGeometryEnvelope', inSR=4326, spatialRel='esriSpatialRelIntersects')
+        j = json.loads(curl(f'{layer_url}/query?' + urllib.parse.urlencode(p)))
+        if 'error' in j: raise IOError(f"{layer_url}: {str(j['error'])[:200]}")
         fs = j.get('features', [])
         feats += fs
-        if len(fs) < page or not j.get('properties', {}).get('exceededTransferLimit', len(fs) == page):
+        more = j.get('exceededTransferLimit', j.get('properties', {}).get('exceededTransferLimit'))
+        if not fs or not (more if more is not None else len(fs) >= page):
             break
-        off += page
+        off += len(fs)
     fc = {'type': 'FeatureCollection', 'features': feats}
     if out:
         os.makedirs(os.path.dirname(out), exist_ok=True); json.dump(fc, open(out, 'w'))
     return fc
+
+
+def nc_year_month(ds, band):
+    """(year, month) of a NetCDF band read through GDAL, from NETCDF_DIM_time and the file's own time units
+    ('<unit> since <date>', unit seconds/minutes/hours/days), not an assumed 'hours since 1950' (code review PIPE-17/29)."""
+    import re as _re
+    t = float(ds.GetRasterBand(band).GetMetadata()['NETCDF_DIM_time'])
+    units = ds.GetMetadataItem('time#units') or 'hours since 1950-01-01'
+    m = _re.match(r'\s*(seconds|minutes|hours|days)\s+since\s+(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?', units)
+    if not m: raise ValueError(f'unsupported NetCDF time units: {units!r}')
+    base = np.datetime64(m.group(2) + 'T' + (m.group(3) or '00:00'))
+    secs = t * {'seconds': 1, 'minutes': 60, 'hours': 3600, 'days': 86400}[m.group(1)]
+    d = str(base + np.timedelta64(int(round(secs)), 's'))
+    return int(d[:4]), int(d[5:7])
 
 
 def log(*a):

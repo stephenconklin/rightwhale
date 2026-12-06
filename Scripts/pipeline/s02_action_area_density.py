@@ -3,7 +3,7 @@ Action area: lon/lat box -71.3, 40.4, -68.5, 42.8 (Massachusetts Bay to Southern
 to 50 vertices so it stays a true lon/lat box after projection to CetMap_NA.
 Expected whales = sum over cells whose centre falls in the area of density (animals / 100 km2) / 100 x 25 km2.
 Outputs: rightwhale.gpkg:action_area; action_area_monthly_abundance_2010_2019.csv"""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 
 BOX = (-71.3, 40.4, -68.5, 42.8)

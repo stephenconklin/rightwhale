@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Area report · North Atlantic Right Whale Exposure Explorer</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
 <script src="/static/area_render.js"></script>
 <style>
   :root { --ink:#1d2a33; --muted:#5b6b75; --line:#d5dde2; --accent:#0b5d8c; }
@@ -70,84 +70,6 @@
     Definitions and methods: Documents/AREA_ANALYSIS.md. Generated <span id="r-date"></span>. <span id="r-link"></span>
   </footer>
 </div>
-<script>
-const O = location.origin, P = new URLSearchParams(location.search);
-const $ = id => document.getElementById(id);
-Chart.defaults.devicePixelRatio = 2;                        // crisp charts when printed
-function decodeGeom(s) { return { type: 'Polygon', coordinates: JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))) }; }
-const body = () => JSON.stringify({ geometry: decodeGeom(P.get('g')), name: P.get('name') || 'Drawn area' });
-
-async function load() {
-  if (P.get('area')) { const r = await fetch(O + '/api/area?id=' + encodeURIComponent(P.get('area'))); if (!r.ok) throw new Error('area not found'); return r.json(); }
-  if (P.get('g')) {
-    const r = await fetch(O + '/api/area', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body() });
-    const j = await r.json(); if (!r.ok) throw new Error(j.detail || r.status); return j;
-  }
-  throw new Error('no area in the link (use ?area=<id> or open the report from the dashboard)');
-}
-
-function drawMap(res, vintage) {
-  const map = new maplibregl.Map({ container: 'map', interactive: false, attributionControl: false, preserveDrawingBuffer: true,
-    style: { version: 8, glyphs: O + '/static/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dde8ef' } }] } });
-  const tiles = p => [O + '/tiles/' + p + '/{z}/{x}/{y}'];
-  map.on('load', () => {
-    const hs = `/cogs/${vintage}/covariates/gebco2026_hillshade_1km_range_laea.tif`;
-    map.addSource('hs', { type: 'raster', tileSize: 256, tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'] });
-    map.addLayer({ id: 'hs', type: 'raster', source: 'hs', paint: { 'raster-opacity': 0.35 } });
-    const vec = (id, src, type, paint, extra = {}) => { map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12 }); map.addLayer(Object.assign({ id, type, source: id, 'source-layer': src, paint }, extra)); };
-    vec('land', 'ref_land_ne10m', 'fill', { 'fill-color': '#e8e4da', 'fill-outline-color': '#b9b3a6' });
-    vec('stl', 'ref_states_provinces_lines_ne10m', 'line', { 'line-color': '#a39b8c', 'line-width': 0.6, 'line-dasharray': [4, 2] });
-    vec('ch', 'narw_critical_habitat_us_ca', 'line', { 'line-color': '#c62828', 'line-width': 1.2, 'line-dasharray': [3, 2] });
-    vec('sma', 'speed_zones_us_sma', 'line', { 'line-color': '#1565c0', 'line-width': 1.2 });
-    vec('wind', 'wind_leases_boem', 'line', { 'line-color': '#2e7d32', 'line-width': 1 });
-    map.addSource('area', { type: 'geojson', data: { type: 'Feature', geometry: res.geometry, properties: {} } });
-    map.addLayer({ id: 'af', type: 'fill', source: 'area', paint: { 'fill-color': '#00e5ff', 'fill-opacity': 0.10 } });
-    map.addLayer({ id: 'ac', type: 'line', source: 'area', paint: { 'line-color': '#00363f', 'line-width': 5, 'line-opacity': 0.85 } });
-    map.addLayer({ id: 'al', type: 'line', source: 'area', paint: { 'line-color': '#00e5ff', 'line-width': 2.5 } });
-    if (res.area.kind === 'port') {                 // corridors: draw the routing measures inside the cell outline
-      vec('ship', 'shipping_regs_enc', 'line', { 'line-color': '#6d4c41', 'line-width': 1.1 },
-          { filter: ['in', ['get', 'themelayer'], ['literal', ['Traffic Separation Schemes', 'Traffic Separation Schemes/Traffic Lanes',
-                     'Precautionary Areas', 'Recommended Routes', 'Shipping Fairways Lanes and Zones']]] });
-      document.querySelector('.maplegend').insertAdjacentHTML('beforeend', ' <span style="background:#6d4c41"></span>Traffic lanes, separation zones, precautionary areas');
-    } else if (res.area.kind === 'tss') {
-      vec('tssc', 'boston_tss_corridors', 'line', { 'line-color': '#00695c', 'line-width': 1.2, 'line-dasharray': [2, 1] });
-      document.querySelector('.maplegend').insertAdjacentHTML('beforeend', ' <span style="background:#00695c"></span>Boston TSS corridors (pre-2007 and current)');
-    }
-    map.addSource('lp', { type: 'vector', tiles: tiles('label_places'), maxzoom: 12 });
-    map.addLayer({ id: 'lp', type: 'symbol', source: 'lp', 'source-layer': 'label_places', filter: ['!=', ['get', 'map_scale'], 'action'],
-      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 10.5, 'text-max-width': 8 },
-      paint: { 'text-color': '#444', 'text-halo-color': 'rgba(255,255,255,.85)', 'text-halo-width': 1.2 } });
-    let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
-    const walk = c => typeof c[0] === 'number' ? (x0 = Math.min(x0, c[0]), x1 = Math.max(x1, c[0]), y0 = Math.min(y0, c[1]), y1 = Math.max(y1, c[1])) : c.forEach(walk);
-    walk(res.geometry.coordinates);
-    map.fitBounds([[x0, y0], [x1, y1]], { padding: 40, maxZoom: 9, duration: 0 });
-  });
-  return new Promise(ok => map.once('idle', ok));
-}
-
-(async () => {
-  try {
-    const [res, h] = await Promise.all([load(), fetch(O + '/api/health').then(r => r.json())]);
-    document.title = 'Area report: ' + res.area.name + ' · North Atlantic Right Whale Exposure Explorer';
-    $('r-title').textContent = res.area.name;
-    $('r-meta').textContent = `${AreaRender.sig(res.area.area_km2)} km² · ${AreaRender.sig(res.area.ocean_km2)} km² of ocean on the 5 km analysis grid · data vintage ${res.area.vintage}`;
-    $('r-date').textContent = new Date().toISOString().slice(0, 10);
-    $('r-link').textContent = 'Link: ' + location.href;
-    AreaRender.renderArea($('results'), res);
-    await drawMap(res, h.vintage);
-    $('b-print').disabled = false;
-  } catch (e) { $('r-title').textContent = 'Report could not be made'; $('msg').textContent = e.message; }
-})();
-$('b-print').onclick = () => window.print();
-$('b-zip').onclick = async e => {
-  e.preventDefault();
-  const r = P.get('area') ? await fetch(O + '/api/area/bundle?id=' + encodeURIComponent(P.get('area')))
-                          : await fetch(O + '/api/area/bundle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body() });
-  if (!r.ok) return ($('msg').textContent = 'Download failed (' + r.status + ')');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob());
-  a.download = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'right-whale-area.zip'; a.click();
-};
-$('b-back').href = '/?' + (P.get('area') ? 'area=' + encodeURIComponent(P.get('area')) : P.get('g') ? 'g=' + P.get('g') : '');
-</script>
+<script src="/static/report.js"></script>
 </body>
 </html>

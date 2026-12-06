@@ -3,7 +3,7 @@
 as the right whale sightings, so their locations carry the same survey-effort bias; using them as background makes the
 model compare where right whales were seen with where surveys found OTHER whales, instead of with random ocean.
 Writes Data/raw/obis/obis_targetgroup_baleen_<OBIS_TG_PULL>.csv (existing file kept unless FORCE)."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import urllib.parse
 FORCE = globals().get('FORCE', False)

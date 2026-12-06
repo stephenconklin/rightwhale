@@ -5,7 +5,9 @@ Writes RightWhaleMap/styles/:
                    variables, map themes, layout list
   qml/<nn>_<safe name>.qml  - full style of every layer (symbology, labels, diagrams, fields aliases)
   layouts/<name>.qpt        - every print layout as a template
-The figure layouts are also rebuilt by Scripts/fig*_*.py; the .qpt files keep the hand adjustments made after those scripts ran."""
+The figure layouts are also rebuilt by Scripts/fig*_*.py; the .qpt files keep the hand adjustments made after those scripts ran.
+Verification mode (RW_VERIFY=1): writes to Data/_verify/styles/ instead; s13 then rebuilds from that copy and compares it with
+the tracked RightWhaleMap/styles/ (PIPE-22)."""
 import os, re, json
 from qgis.core import QgsProject, QgsLayerTreeGroup, QgsLayerTreeLayer, QgsMapLayer, QgsReadWriteContext, QgsMapLayerStyle, QgsExpressionContextUtils
 from qgis.PyQt.QtXml import QDomDocument
@@ -13,7 +15,7 @@ from qgis.PyQt.QtXml import QDomDocument
 P = QgsProject.instance()
 PROJ_DIR = os.path.dirname(P.fileName())                     # .../RightWhale/RightWhaleMap
 ROOT_DIR = os.path.dirname(PROJ_DIR)                         # .../RightWhale
-OUT = PROJ_DIR + '/styles'
+OUT = (ROOT_DIR + '/Data/_verify/styles') if os.environ.get('RW_VERIFY') == '1' else (PROJ_DIR + '/styles')
 os.makedirs(OUT + '/qml', exist_ok=True); os.makedirs(OUT + '/layouts', exist_ok=True)
 safe = lambda s: re.sub(r'[^A-Za-z0-9_-]+', '_', s).strip('_')[:60]
 
@@ -54,7 +56,8 @@ themes = {}
 tc = P.mapThemeCollection()
 for t in tc.mapThemes():
     rec = tc.mapThemeState(t)
-    themes[t] = [dict(id=r.layer().id(), style=r.currentStyle, uses_style=r.usingCurrentStyle) for r in rec.layerRecords() if r.layer()]
+    themes[t] = sorted((dict(id=r.layer().id(), style=r.currentStyle, uses_style=r.usingCurrentStyle) for r in rec.layerRecords() if r.layer()),
+                       key=lambda d: d['id'])   # QGIS returns theme records in no fixed order (PIPE-31)
 
 layouts = []
 from qgis.core import QgsPathResolver

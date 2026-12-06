@@ -1,20 +1,57 @@
 # One entry point for the dashboard (port 8080 on the Mac; share it with `ngrok http 8080`).
-#   /tiles/*  -> Martin (vector tiles from PostGIS; prefix removed)
-#   /cog/*    -> TiTiler (raster tiles from the COGs)
+#   /tiles/*  -> Martin (vector tiles from PostGIS; prefix removed; /tiles/catalog blocked)
+#   /cog/*    -> TiTiler, raster tiles only, and only for COGs under /cogs/ (SEC-01)
 #   else      -> API + web page
+# Security (code review 2026-12-06): request bodies capped at 256 KB (SEC-03); CSP and other headers (SEC-10);
+# TiTiler errors replaced by a plain message so internal paths are not shown (SEC-11).
+{
+	servers {
+		# ngrok and the Docker gateway are on private addresses: keep their X-Forwarded-For so the API can rate-limit
+		# per client (SEC-04); the API takes the right-most public address
+		trusted_proxies static private_ranges
+	}
+}
 :8080 {
 	encode gzip
-	handle_path /tiles/* {
-		reverse_proxy martin:3000
+	request_body {
+		max_size 256KB
 	}
-	handle /cog/* {
-		reverse_proxy titiler:8000
-	}
-	handle {
-		reverse_proxy api:8080
+
+	# literal order inside route: first match wins
+	route {
+		@martin_catalog path /tiles/catalog /tiles/catalog/*
+		respond @martin_catalog 404
+
+		handle_path /tiles/* {
+			reverse_proxy martin:3000
+		}
+
+		# TiTiler: only the tile endpoint the dashboard uses, only url=/cogs/..., no "..", and exactly one url parameter
+		# (Caddy reads the first url=, TiTiler the last, so a second one, however encoded, is refused)
+		@cog_ok {
+			path /cog/tiles/WebMercatorQuad/*
+			expression `{query.url}.startsWith("/cogs/") && !{query.url}.contains("..") && !{http.request.uri.query}.matches("(?i)(^|&)(u|%75)(r|%72)(l|%6c)=.*&(u|%75)(r|%72)(l|%6c)=")`
+		}
+		handle @cog_ok {
+			reverse_proxy titiler:8000 {
+				@err status 4xx 5xx
+				handle_response @err {
+					respond "tile not available" {rp.status_code}
+				}
+			}
+		}
+		handle /cog/* {
+			respond "not allowed" 403
+		}
+
+		handle {
+			reverse_proxy api:8080
+		}
 	}
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	}
 }

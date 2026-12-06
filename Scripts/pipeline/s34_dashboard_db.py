@@ -1,21 +1,38 @@
-"""Step 34. Apply sql/03_dashboard.sql (web-mercator grid geometry, Martin tile function, compliance view, cumulative
-scenario function) and check it: the scenario with the pipeline's weights (1, 1, 0.3) must reproduce
-results.cumulative__cumulative_index_monthly, and the tile function must return a tile for the action area."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+"""Step 34. Apply sql/03_dashboard.sql: web-mercator grid geometry, Martin tile function (grid.cell_tiles) and
+grid.current_vintage(), compliance view, cumulative scenario function, web views and label tables, undersea shapes,
+shipping approach corridors, the ready-made analysis areas and management pieces, and the tile-source views (schema tiles);
+then the read-only role's grants and default privileges. Checks: the scenario with the pipeline's weights (1, 1, 0.3) must reproduce
+results.cumulative__cumulative_index_monthly, and the tile function must return a tile for the action area.
+Verification mode (RW_VERIFY=1): read-only session; the SQL is NOT re-applied and roles are not touched, only the checks run."""
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import psycopg2, csv, math
 os.environ.setdefault('PGSERVICEFILE', PROJ + '/infra/pg_service.conf')
-con = psycopg2.connect(service='rightwhale'); con.autocommit = True; cur = con.cursor()
-cur.execute(open(PROJ + '/sql/03_dashboard.sql').read())
+con = psycopg2.connect(service='rightwhale'); con.set_session(readonly=VERIFY, autocommit=True); cur = con.cursor()
+if not VERIFY:
+    cur.execute(open(PROJ + '/sql/03_dashboard.sql').read())
 # read-only role for the API and Martin (password from infra/.env; grants re-applied because loads recreate tables)
 envcfg = dict(l.strip().split('=', 1) for l in open(PROJ + '/infra/.env') if '=' in l)
-if 'READER_PASSWORD' in envcfg:
+if 'READER_PASSWORD' in envcfg and not VERIFY:
     cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (envcfg['READER_USER'],))
     cur.execute(f"{'ALTER' if cur.fetchone() else 'CREATE'} ROLE {envcfg['READER_USER']} WITH LOGIN PASSWORD %s", (envcfg['READER_PASSWORD'],))
-    for sch in ('catalog', 'reference', 'regulatory', 'science', 'obs', 'grid', 'results', 'web', 'public'):
-        cur.execute(f"GRANT USAGE ON SCHEMA {sch} TO {envcfg['READER_USER']}; GRANT SELECT ON ALL TABLES IN SCHEMA {sch} TO {envcfg['READER_USER']}; "
-                    f"GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA {sch} TO {envcfg['READER_USER']}")
-    cur.execute(f"ALTER ROLE {envcfg['READER_USER']} SET default_transaction_read_only = on")
+    R = envcfg['READER_USER']
+    # least privilege (code review SEC-07): only what the API and Martin read. Martin reads the views in schema tiles;
+    # web.sightings / web.inat_sightings read obs.* with their owner's rights, so the reader needs no obs or reference access.
+    for sch in ('obs', 'reference', 'catalog'):
+        cur.execute(f"REVOKE ALL ON ALL TABLES IN SCHEMA {sch} FROM {R}; REVOKE USAGE ON SCHEMA {sch} FROM {R}")
+    for sch in ('obs', 'reference', 'catalog', 'public'):   # and no default SELECT on tables created there later (left from earlier setup)
+        cur.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA {sch} REVOKE SELECT ON TABLES FROM {R}")
+    cur.execute(f"REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM {R}")   # granted explicitly before; PostGIS stays usable through PUBLIC
+    for sch in ('grid', 'results', 'web', 'regulatory', 'science', 'tiles'):
+        cur.execute(f"GRANT USAGE ON SCHEMA {sch} TO {R}; GRANT SELECT ON ALL TABLES IN SCHEMA {sch} TO {R}; "
+                    f"GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA {sch} TO {R}")
+    cur.execute(f"GRANT USAGE ON SCHEMA catalog TO {R}; GRANT SELECT ON catalog.runs TO {R}")   # /api/runs only
+    # tables that loads re-create later are readable at once, without waiting for this step (SQL-03)
+    for sch in ('grid', 'results', 'web', 'regulatory', 'science', 'tiles'):
+        cur.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA {sch} GRANT SELECT ON TABLES TO {R}")
+    cur.execute(f"REVOKE TEMPORARY ON DATABASE {envcfg.get('POSTGRES_DB', 'rightwhale')} FROM PUBLIC")
+    cur.execute(f"ALTER ROLE {R} SET default_transaction_read_only = on")
 res = []
 cur.execute('SELECT month, index_total FROM results.cumulative_scenario(1, 1, 0.3)'); sc = dict(cur.fetchall())
 cur.execute("SELECT column_name FROM information_schema.columns WHERE table_schema='results' AND table_name='cumulative__cumulative_index_monthly'")
@@ -37,8 +54,29 @@ res.append(['PASS' if nu == 0 else 'FAIL', 'port corridors: east-coast routing p
 cur.execute("SELECT count(*), count(c.slug), string_agg(d.slug, ', ') FILTER (WHERE c.slug IS NULL) FROM web.port_corridor_def d LEFT JOIN web.port_corridors c USING (slug)")
 nd, nc, miss = cur.fetchone()
 res.append(['PASS' if nd == nc else 'FAIL', 'port corridors built', f'{nc} of {nd}; missing: {miss or "none"}'])
+# corridor envelopes valid (SQL-02); pieces in two corridors are allowed (shared approaches, e.g. Ambrose) and listed
+cur.execute("SELECT count(*) FILTER (WHERE NOT ST_IsValid(env)) FROM web.port_corridor_def"); ninv = cur.fetchone()[0]
+res.append(['PASS' if ninv == 0 else 'FAIL', 'port corridor envelopes valid', f'{ninv} invalid'])
+cur.execute("""SELECT count(*), string_agg(DISTINCT s, '; ') FROM (SELECT f, string_agg(slug, '+' ORDER BY slug) AS s FROM web.port_lanes, unnest(fids) f
+               GROUP BY f HAVING count(*) > 1) x"""); n2, pairs2 = cur.fetchone()
+res.append(['PASS', 'port corridors: routing pieces in two corridors (shared approaches, by design)', f'{n2} pieces: {pairs2 or "none"}'])
 cur.execute("SELECT max(abs(ST_Area(ST_Transform(geom, 910001)) / 25e6 - n_cells) / n_cells) FROM web.port_corridors"); dv = cur.fetchone()[0]
 res.append(['PASS' if dv < 0.001 else 'FAIL', 'port corridors: area = whole cells x 25 km2', f'max relative difference {dv:.6f}'])
+# least privilege (SEC-07): the reader can read what the API needs and nothing in obs/reference; no TEMP on the database
+if 'READER_USER' in envcfg:
+    R = envcfg['READER_USER']
+    cur.execute("""SELECT has_table_privilege(%s, 'grid.cell_value', 'SELECT') AND has_table_privilege(%s, 'catalog.runs', 'SELECT')
+                          AND has_table_privilege(%s, 'tiles.label_zones', 'SELECT') AND NOT has_schema_privilege(%s, 'obs', 'USAGE')
+                          AND NOT has_schema_privilege(%s, 'reference', 'USAGE') AND NOT has_table_privilege(%s, 'catalog.files', 'SELECT')
+                          AND NOT has_database_privilege(%s, current_database(), 'TEMP')""", (R,) * 7)
+    ok = cur.fetchone()[0]
+    cur.execute("""SELECT string_agg(n.nspname, ', ') FROM pg_default_acl d JOIN pg_namespace n ON n.oid = d.defaclnamespace
+                   WHERE n.nspname IN ('obs', 'reference', 'catalog', 'public') AND array_to_string(d.defaclacl, ',') LIKE %s""", (R + '=%',))
+    extra = cur.fetchone()[0]
+    res.append(['PASS' if ok and not extra else 'FAIL', 'reader role privileges (least privilege)',
+                'API/Martin reads only; no obs/reference/catalog.files; no TEMP; default grants only where the API reads' + (f' (also in: {extra})' if extra else '')])
+    cur.execute("SELECT count(*) FROM information_schema.views WHERE table_schema = 'tiles'"); nt = cur.fetchone()[0]
+    res.append(['PASS' if nt == 23 else 'FAIL', 'tile source views (schema tiles)', f'{nt} of 23'])
 for st, o, d in res: print(f'{st:5s} {o}: {d}')
 with open(PROJ + '/Data/_verify/verification_results.csv', 'a', newline='') as fh:
     csv.writer(fh).writerows([[time.strftime('%Y-%m-%d %H:%M'), 's34', o, st, d] for st, o, d in res])

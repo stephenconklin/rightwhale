@@ -51,15 +51,20 @@ FROM grid.cell_value v JOIN grid.layer l USING (layer_id) JOIN grid.mv_action_ar
 WHERE l.variable IN ('risk__risk_index', 'risk_monthly_traffic__risk_mt') AND l.period ~ '^[0-9]+$'
 GROUP BY 1, 2;
 
--- OBIS sightings per Canadian 2026 zone class, 2015 onwards (cf. results.speedzones__gsl_sightings_by_zone_2015_2026, 'all' row)
-CREATE OR REPLACE VIEW results.v_gsl_sightings_by_zone_class AS
-SELECT z.zone_class, count(DISTINCT s.id) AS sightings
-FROM obs.sightings_obis s
-JOIN regulatory.speed_zones_ca_tc_2026 z ON ST_Contains(z.geom, s.geom)
-WHERE s.date_year >= 2015
-GROUP BY 1;
+-- OBIS sightings per Canadian zone class, 2015 onwards, as s16 counts them (cf. results.speedzones__gsl_sightings_by_zone_2015_2026,
+-- 'all' row; compared by s32): s16's Gulf box, one class per sighting by s16's precedence (a sighting inside two classes
+-- counts once). {CA_ORDER_YEAR} is filled in by s32 from rw_config, so a new order year never breaks this file (SQL-01).
+DROP VIEW IF EXISTS results.v_gsl_sightings_by_zone_class;
+CREATE VIEW results.v_gsl_sightings_by_zone_class AS
+WITH one AS (
+  SELECT DISTINCT ON (s.id) s.id, z.zone_class
+  FROM obs.sightings_obis s
+  JOIN regulatory.speed_zones_ca_tc_{CA_ORDER_YEAR} z ON ST_Contains(z.geom, s.geom)
+  WHERE s.date_year >= 2015 AND ST_X(s.geom) > -66.5 AND ST_X(s.geom) < -58.5 AND ST_Y(s.geom) > 46 AND ST_Y(s.geom) < 51
+  ORDER BY s.id, array_position(ARRAY['restricted', 'dynamic', 'seasonal', 'static'], z.zone_class))
+SELECT zone_class, count(*) AS sightings FROM one GROUP BY 1;
 
--- dashboard helper: one GeoJSON-ready row per cell for a layer (used by the API)
+-- helper: one GeoJSON-ready row per cell for a layer (not used by the API, which aggregates in area_analysis.py; kept for ad-hoc use)
 CREATE OR REPLACE FUNCTION grid.layer_cells(p_variable text, p_period text, p_vintage text)
 RETURNS TABLE (cell_id int, value real, geom geometry) LANGUAGE sql STABLE AS $$
   SELECT v.cell_id, v.value, c.geom FROM grid.cell_value v JOIN grid.layer l USING (layer_id) JOIN grid.cell c USING (cell_id)

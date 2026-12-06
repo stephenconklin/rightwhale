@@ -15,7 +15,7 @@ All downloads 2026-12-04 unless noted. Raw files are kept exactly as received in
 | D09 | Fixed-gear fishing landings (Pot-Lobster, Pot-Other, Gillnet-Sink) | NOAA NMFS Fishing Footprints via Northeast Ocean Data MapServer (OceanUses/NOAA_NMFS_Fishing_Footprints, layers 78, 83, 89) | 2020-2024 annual average, 500 m | sampled by identify: action area (s05, 2026-12-04) and region-wide (s05a, 2026-12-05: 53,580 points, all three layers per request, cells without gear found from a rendered map image; cache in Data/raw/fishing_footprints/) | EPSG:3857 | Public, confidentiality-filtered; cite DePiper 2014, Benjamin et al. 2018 | Data/processed/cumulative/ |
 | D12 | Undersea feature names | GEBCO/IHO gazetteer, Undersea_Features FeatureServer | pulled 2026-12-04 | GeoJSON | EPSG:4326 | | Data/raw/gebco/ |
 | D13 | Canadian NARW critical habitat (Grand Manan Basin, Roseway Basin) | Fisheries and Oceans Canada, SARA Critical Habitat 2024 (egisp.dfo-mpo.gc.ca open_data_donnees_ouvertes/dfo_sara_critical_habitat MapServer/0) | 2024 compilation; Order SOR/2017-262 | GeoJSON | EPSG:4326 | Open Government Licence - Canada | Data/raw/critical_habitat/dfo_narw_critical_habitat_2024.geojson |
-| D14 | Canadian AIS vessel density (all vessels, monthly, vessels/day) | DFO Maritimes + Transport Canada, NW Atlantic Vessel Density 2025 MapServer | 2025 | sampled by identify | EPSG:3857 | Open Government Licence - Canada | in Data/processed/critical_habitat_monthly_whales_traffic.csv |
+| D14 | **Superseded by D27 (2026-12-05).** Canadian AIS vessel density (all vessels, monthly, vessels/day) | DFO Maritimes + Transport Canada, NW Atlantic Vessel Density 2025 MapServer | 2025 | sampled by identify | EPSG:3857 | Open Government Licence - Canada | in Data/processed/critical_habitat_monthly_whales_traffic.csv |
 | D15 | Reference: land, states/provinces, international boundary | Natural Earth 10m | v5 | shp | EPSG:4326 | Public domain | Data/raw/reference |
 | D15f | EEZ polygons, U.S. (contiguous) and Canada, for the fixed-gear coverage domain | Marine Regions, WFS layer MarineRegions:eez (geo.vliz.be), mrgid 8456 and 8493, clipped to 84–40 W, 20–62 N | pulled 2026-12-05 | GeoJSON | EPSG:4326 | CC-BY 4.0 (Flanders Marine Institute) | Data/raw/reference/eez_us_canada_marineregions_2026-12-05.geojson |
 | D15e | State/province polygons (for map labels) | Natural Earth 10m admin_1_states_provinces (naciscdn.org) | pulled 2026-12-05 | Shapefile | EPSG:4326 | Public domain | Data/raw/reference/ne_10m_admin_1_states_provinces/ |
@@ -35,7 +35,7 @@ All downloads 2026-12-04 unless noted. Raw files are kept exactly as received in
 | D29 | Active DMAs / Right Whale Slow Zones (current only) | NOAA NEFSC_Dynamic_Management_Areas/FeatureServer/0 | dated snapshots | GeoJSON | EPSG:4326 | Public | Data/raw/noaa_services/dma_slow_zones_snapshot_<date>.geojson |
 | D30 | Speed-zone vessel traffic metrics per active SMA and month, by size class and speed class, Nov 2008 - Oct 2026 | NOAA OPR, North_Atlantic_Right_Whale_Active_Speed_Zone_Vessel_Traffic_Metrics_Hosted_View | pulled 2026-12-05 | tables | - | Public | Data/raw/noaa_services/speedzone_metrics/; Data/processed/speedzones/noaa_speedzone_*.csv |
 | D31 | NEFSC aerial survey design (planned lines, stratum) | NOAA North_Atlantic_Right_Whale_Aerial_Survey/FeatureServer/0-1 | pulled 2026-12-05 | GeoJSON | EPSG:4326 | Public | Data/raw/noaa_services/ |
-| D32 | Target-group background (re-pulled 2026-12-05 as `…_2026-12-05b` with coordinateUncertaintyInMeters; same 64,465 records): OBIS humpback, fin, minke, sei whale occurrences, 2003+, -82..-50 E, 24..52 N | OBIS API v3 (s40a_obis_targetgroup.py) | pulled 2026-12-05; 64,465 records | CSV | EPSG:4326 | CC-BY / CC0 per dataset (OBIS) | Data/raw/obis/obis_targetgroup_baleen_2026-12-05.csv |
+| D32 | Target-group background (re-pulled 2026-12-05 as `…_2026-12-05b` with coordinateUncertaintyInMeters; same 64,465 records): OBIS humpback, fin, minke, sei whale occurrences, 2003+, -82..-50 E, 24..52 N | OBIS API v3 (s40a_obis_targetgroup.py) | pulled 2026-12-05; 64,465 records | CSV | EPSG:4326 | CC-BY / CC0 per dataset (OBIS) | Data/raw/obis/obis_targetgroup_baleen_2026-12-05b.csv (current, `OBIS_TG_PULL`); the first pull `…_2026-12-05.csv` is kept |
 | D33 | iNaturalist research-grade right whale observations (taxon 41570) | iNaturalist API v1 (s40b_inat_sightings.py) | pulled 2026-12-05; 405 records (382 with obscured public locations, ~28 km; 334 CC-licensed; 322 also in D05 via GBIF/OBIS) | CSV | EPSG:4326 | Per observation: CC0, CC-BY, CC-BY-NC (most), some all rights reserved (not shown) | Data/raw/inaturalist/inat_eubalaena_glacialis_research_2026-12-05.csv |
 | D10 | Historical chart showing pre-2007 Boston TSS | NOAA Office of Coast Survey Historical Map & Chart Collection (historicalcharts.noaa.gov) | Chart 13267 Massachusetts Bay, 1:80,000, edition Dec 2004 | JPEG scan 17317 x 13859 | Mercator, NAD83 (graticule) | Public domain | Data/raw/historical_chart/13267-12-2004.jpg |
 | D11 | Coastline / land for clipping and display | Natural Earth 10m land (D15) and U.S. Census 1:500k (D16); NOAA CUSP and the composite shoreline could not be downloaded as files (CUSP stops at 70W) | resolved 2026-12-04 | see D15, D16 | | | |
@@ -53,7 +53,7 @@ All downloads 2026-12-04 unless noted. Raw files are kept exactly as received in
 | P08 | Stressor rasters (vessel, fixed gear, wind) 0-1 | D04, D09, D07 | Data/processed/cumulative/ |
 | P09 | Cumulative index monthly/annual + sensitivity | D01 + P08 | Data/processed/cumulative/ |
 | P10 | Depth, slope, distance to 200 m isobath (5 km); hillshade and elevation (500 m) | D08 | Data/processed/covariates/ |
-| P11 | Monthly vessel speed and lethality weights on 5 km grid (segments, sum P(lethal), >=65 ft counts, >10 kn counts) | D23 | Data/processed/ais_speed/ais_speed_2025_MM.tif |
+| P11 | Monthly vessel speed and lethality weights on 5 km grid (segments, sum P(lethal), >=65 ft counts, >10.5 kn counts: the 10-kn rule plus a 0.5-kn margin for segment-average speeds) | D23 | Data/processed/ais_speed/ais_speed_2025_MM.tif |
 | P12 | U.S. and Canadian speed-zone polygons | D21, D22 | rightwhale.gpkg: speed_zones_us_sma, speed_zones_ca_tc_2026 |
 | P13 | Risk inside vs outside active SMAs; risk outside SMAs (annual) | P04 + P12 | Data/processed/speedzones/ |
 | P14 | Speed-weighted relative strike risk | P04 + P11 | Data/processed/risk_speed/ |
@@ -63,17 +63,24 @@ All downloads 2026-12-04 unless noted. Raw files are kept exactly as received in
 | P18 | ISO 19115-2 metadata record (speed-weighted risk) | P14 | Documents/metadata/narw_speedweighted_strike_risk_iso19115-2.xml; schemas mirrored in Data/raw/iso_schemas/ |
 | P19 | Data currency check | all sources | Documents/data_update_check_<date>.csv |
 | P20 | DFO AIS 2025 sample points (5,265) and identify samples (monthly vessels/day) | D13, D01 grid, DFO AIS 2025 MapServer layers 7-18 | Data/raw/dfo_ais/dfo_ais_2025_points.csv, dfo_ais_2025_identify_samples.csv (s07a, s07b) |
-| P21 | Hand-placed map labels (40 points: name, class, scale, priority) | first-pass label layer | Data/raw/reference/place_labels_handplaced.csv -> rightwhale.gpkg:ref_places_labels (s08) |
+| P21 | Hand-placed map labels (42 points incl. 2 country labels: name, class, scale, priority) | first-pass label layer | Data/raw/reference/place_labels_handplaced.csv -> rightwhale.gpkg:ref_places_labels (s08) |
 | P22 | Chart 13267 GCPs at sub-pixel precision | D10 | Data/processed/chart_13267_2004_gcps_subpixel.csv (s04) |
 | P23 | NEFSC vs GLORYS era-change cross-check | D19, D20 | Data/processed/temperature/nefsc_vs_glorys_era_change.csv (s10) |
 | P24 | Project rebuild kit: QML per layer, layout templates, manifest | RightWhaleMap.qgz | RightWhaleMap/styles/ (s12; rebuilt by s13) |
+| P25 | Fixed-gear landings region-wide (Maine–North Carolina) and gear coverage domain | D09 (identify sampling, cached) | Data/processed/cumulative/fishing_*_landings_lbs_2020_2024.tif, fishing_gear_coverage_domain.tif, fishing_regionwide_summary.csv (s05a) |
+| P26 | Range-wide stressors (fixed references) and range-wide cumulative index | P03, P25, D07 | Data/processed/cumulative/stressor_*_rangewide_0to1.tif, cumulative_index_rangewide_*.tif, stressor_rangewide_references.csv (s05c) |
+| P27 | Canadian vessel density on the 5 km grid, monthly | D27 | Data/processed/dfo_ais/dfo_ais_2025_vpd_month*.tif, _annual.tif, summary CSV (s07c) |
+| P28 | Relative risk with monthly traffic | P04 + D23 | Data/processed/risk_monthly_traffic/ (s18b) |
+| P29 | Water-year temperature means on the 5 km grid, WY2004–2026 | D19 | Data/processed/temperature/{bottomT,sst}_wy_mean_5km_cetmap_wy<YYYY>.tif (s20) |
+| P30 | SDM v1 suitability maps, metrics, response curves, sensitivity | D05, D32, D33, P10, D19 | Data/processed/sdm/ (s40) |
+| P31 | Cloud-optimized GeoTIFFs of every processed raster (dashboard tiles) | all rasters | Data/cogs/<vintage>/ (s31) |
 
 Raw data can be checked or re-downloaded with `Scripts/pipeline/s01_download_sources.py`. The default check mode writes Data/_verify/download_check.csv; `MODE='download'` fetches missing files. Manual sources (GEBCO baskets, chart 13267 scan, CSAS PDF, GLORYS with a Copernicus login) are listed in the script with instructions.
 
 Data we could not obtain or had to rebuild by hand (pre-2007 Boston TSS, Canadian traffic, zones and habitat, survey effort and others) are listed with next steps in DATA_GAPS.md.
 
 ## Keeping the data current
-Run `Scripts/check_data_updates.py` in QGIS. It checks Duke (model version), MarineCadastre (next annual transit-count file and latest monthly tracks), Copernicus (latest GLORYS month), OBIS (record count), the NOAA SMA service (last edit) and GEBCO (grid year), lists the report-only sources to check by hand (population estimate each Oct-Nov; Transport Canada interim order each April; DFO science advice), and writes `Documents/data_update_check_<date>.csv`. Each row names the scripts to re-run.
+Run pipeline step s01b (`Scripts/pipeline/rw.sh --steps s01b`; formerly `Scripts/check_data_updates.py`). It checks Duke (model version), MarineCadastre (next annual transit-count file and latest monthly tracks), Copernicus (latest GLORYS month), OBIS (record count), the NOAA SMA service (last edit) and GEBCO (grid year), lists the report-only sources to check by hand (population estimate each Oct-Nov; Transport Canada interim order each April; DFO science advice), and writes `Documents/data_update_check_<date>.csv`. Each row names the scripts to re-run.
 
 | Source | Usual release | Next expected |
 |---|---|---|

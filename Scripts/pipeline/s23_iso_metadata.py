@@ -1,14 +1,20 @@
 """Step 23. ISO 19115-2 record for the speed-weighted risk product (needs lxml).
 (moved from Scripts/make_iso_metadata.py on 2026-12-05; reads data versions from rw_config.py and honours RW_VERIFY)
 Write an ISO 19115-2 (gmi/gmd, NOAA InPort-style) metadata record for the speed-weighted relative strike-risk product.
-Run: python3 make_iso_metadata.py   (needs lxml). Numbers are read from the project CSVs so the record stays in step with the data.
-Set RW_PROJ to the project folder if it is not ~/mnt/RightWhale (e.g. on the Mac: the ConklinGeospatial/Projects/RightWhale path)."""
-import csv, datetime, os
+Run as pipeline step s23 (run_all), or: python3 s23_iso_metadata.py (needs lxml and GDAL). Data versions come from rw_config.py,
+the grid size and corners from the risk raster, and every number in the abstract and the data-quality reports from the
+project CSVs, so the record stays in step with the data (code review PIPE-23). RW_PROJ overrides the project folder
+(default: the Mac path below)."""
+import csv, datetime, os, math
 from lxml import etree as ET
+from osgeo import gdal, osr
 
 PROJ = os.environ.get('RW_PROJ', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale')
 OUT = PROJ + ('/Data/_verify/metadata/' if os.environ.get('RW_VERIFY') == '1' else '/Documents/metadata/') + 'narw_speedweighted_strike_risk_iso19115-2.xml'
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
+exec(open(PROJ + '/Scripts/pipeline/rw_config.py').read())     # DUKE_VERSION, AIS_YEAR, ...
+_r = gdal.Open(PROJ + '/Data/processed/risk_speed/risk_speedweighted_annual_sum.tif')
+GT_, NCOL, NROW, WKT_GRID = _r.GetGeoTransform(), _r.RasterXSize, _r.RasterYSize, _r.GetProjection(); _r = None
 NS = {'gmi': 'http://www.isotc211.org/2005/gmi', 'gmd': 'http://www.isotc211.org/2005/gmd',
       'gco': 'http://www.isotc211.org/2005/gco', 'gml': 'http://www.opengis.net/gml/3.2',
       'gmx': 'http://www.isotc211.org/2005/gmx', 'xlink': 'http://www.w3.org/1999/xlink',
@@ -67,6 +73,19 @@ def rd(p):
 
 
 sp = rd('/Data/processed/risk_speed/risk_speedweighted_monthly.csv')
+unc = [r for r in rd('/Data/processed/uncertainty/monthly_abundance_and_risk_uncertainty_2010_2019.csv') if r['region'] == 'model domain']
+aa = {int(r['month']): float(r['expected_animals_mean']) for r in rd('/Data/processed/action_area_monthly_abundance_2010_2019.csv')}
+n_speed = sum(os.path.exists(PROJ + f'/Data/processed/ais_speed/ais_speed_{AIS_YEAR}_{m:02d}.tif') for m in range(1, 13))
+STAMP = datetime.date.fromtimestamp(os.path.getmtime(PROJ + '/Data/processed/risk_speed/risk_speedweighted_monthly.csv')).isoformat()
+# bounding box of the grid in lon/lat (edges densified)
+_s = osr.SpatialReference(); _s.ImportFromWkt(WKT_GRID); _w = osr.SpatialReference(); _w.ImportFromEPSG(4326)
+for _x in (_s, _w): _x.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+_ct = osr.CoordinateTransformation(_s, _w)
+_edge = [(GT_[0] + GT_[1] * NCOL * i / 50, GT_[3] + GT_[5] * NROW * j) for i in range(51) for j in (0, 1)] + \
+        [(GT_[0] + GT_[1] * NCOL * i, GT_[3] + GT_[5] * NROW * j / 50) for i in (0, 1) for j in range(51)]
+_ll = [_ct.TransformPoint(x, y)[:2] for x, y in _edge]
+BBOX = (min(p[0] for p in _ll), max(p[0] for p in _ll), min(p[1] for p in _ll), max(p[1] for p in _ll))
+PL = lambda v: 1 / (1 + math.exp(-(-4.89 + 0.41 * v)))
 tot = sum(float(r['risk_speedweighted_total']) for r in sp)
 ins = sum(float(r['risk_speedweighted_total']) * float(r['pct_speedweighted_risk_in_active_sma']) / 100 for r in sp)
 peak = max(sp, key=lambda r: float(r['risk_speedweighted_total']))
@@ -75,7 +94,7 @@ TODAY = datetime.date.today().isoformat()
 
 root = ET.Element(q('gmi:MI_Metadata'), nsmap=NS)
 root.set(q('xsi:schemaLocation'), 'http://www.isotc211.org/2005/gmi https://data.noaa.gov/resources/iso19139/schema.xsd')
-cs(root, 'gmd:fileIdentifier', 'conklingeospatial.rightwhale.narw_speedweighted_strike_risk_2025')
+cs(root, 'gmd:fileIdentifier', f'conklingeospatial.rightwhale.narw_speedweighted_strike_risk_{AIS_YEAR}')
 code(root, 'gmd:language', 'LanguageCode', 'eng')
 code(root, 'gmd:characterSet', 'MD_CharacterSetCode', 'utf8')
 code(root, 'gmd:hierarchyLevel', 'MD_ScopeCode', 'dataset')
@@ -84,18 +103,18 @@ E(E(root, 'gmd:dateStamp'), 'gco:Date', TODAY)
 cs(root, 'gmd:metadataStandardName', 'ISO 19115-2 Geographic Information - Metadata - Part 2: Extensions for Imagery and Gridded Data')
 cs(root, 'gmd:metadataStandardVersion', 'ISO 19115-2:2009(E)')
 
-# --- spatial representation: Duke 5 km grid, 408 columns x 518 rows ---
+# --- spatial representation: the Duke 5 km grid (size and corners from the raster) ---
 gr = E(E(root, 'gmd:spatialRepresentationInfo'), 'gmd:MD_Georectified')
 E(E(gr, 'gmd:numberOfDimensions'), 'gco:Integer', 2)
-for name, size in (('column', 408), ('row', 518)):
+for name, size in (('column', NCOL), ('row', NROW)):
     dm = E(E(gr, 'gmd:axisDimensionProperties'), 'gmd:MD_Dimension')
     code(dm, 'gmd:dimensionName', 'MD_DimensionNameTypeCode', name)
     E(E(dm, 'gmd:dimensionSize'), 'gco:Integer', size)
-    E(E(dm, 'gmd:resolution'), 'gco:Measure', 5000, {'uom': 'm'})
+    E(E(dm, 'gmd:resolution'), 'gco:Measure', abs(GT_[1]), {'uom': 'm'})
 code(gr, 'gmd:cellGeometry', 'MD_CellGeometryCode', 'area')
 E(E(gr, 'gmd:transformationParameterAvailability'), 'gco:Boolean', 'true')
 E(E(gr, 'gmd:checkPointAvailability'), 'gco:Boolean', 'false')
-for gid, (x, y) in (('ul', (-337000, 1519000)), ('lr', (-337000 + 408 * 5000, 1519000 - 518 * 5000))):
+for gid, (x, y) in (('ul', (GT_[0], GT_[3])), ('lr', (GT_[0] + NCOL * GT_[1], GT_[3] + NROW * GT_[5]))):
     pt = E(E(gr, 'gmd:cornerPoints'), 'gml:Point', None, {'gml:id': 'corner_' + gid})
     E(pt, 'gml:pos', f'{x} {y}')
 E(E(gr, 'gmd:pointInPixel'), 'gmd:MD_PixelOrientationCode', 'upperLeft')  # enumeration, not a codelist
@@ -115,18 +134,18 @@ cs(rid, 'gmd:codeSpace', 'OGC WKT2:2019')
 di = E(E(root, 'gmd:identificationInfo'), 'gmd:MD_DataIdentification')
 c = E(E(di, 'gmd:citation'), 'gmd:CI_Citation')
 cs(c, 'gmd:title', 'North Atlantic right whale relative vessel-strike risk index, speed-weighted, U.S. Atlantic, '
-                   '5 km monthly (2010-2019 whale density x 2025 vessel traffic)')
-cs(c, 'gmd:alternateTitle', 'NARW speed-weighted strike risk (RightWhale practice project, product P14)')
+                   f'5 km monthly (2010-2019 whale density x {AIS_YEAR} vessel traffic)')
+cs(c, 'gmd:alternateTitle', 'NARW speed-weighted strike risk (North Atlantic Right Whale Exposure Explorer, product P14)')
 date(c, TODAY, 'creation')
 party(c, 'gmd:citedResponsibleParty', 'Stephen Conklin', 'Conklin Geospatial', 'originator', url='https://conklingeospatial.com')
 cs(c, 'gmd:otherCitationDetails', 'Practice analysis prepared for a job presentation (GIS support, NOAA Fisheries Office of '
                                   'Protected Resources). Not an official NOAA or DFO product.')
 abstract = (
     'Monthly and annual relative index of the risk that a vessel strike on a North Atlantic right whale (Eubalaena glacialis) '
-    'is lethal, on the 5 km grid of the Duke University Marine Geospatial Ecology Lab right whale density model (v12.2). '
+    f'is lethal, on the 5 km grid of the Duke University Marine Geospatial Ecology Lab right whale density model (v{DUKE_VERSION}). '
     'For each cell and month: expected whales (density x 25 km2 / 100, 2010-2019 era) x mean annual vessel transits '
-    '(MarineCadastre AIS Vessel Transit Counts 2025, all vessels, averaged from 100 m to 5 km) x mean probability that a strike '
-    'would be lethal at the speeds observed in that cell and month (MarineCadastre AIS vessel tracks 2025; Vanderlaan and '
+    f'(MarineCadastre AIS Vessel Transit Counts {AIS_YEAR}, all vessels, averaged from 100 m to 5 km) x mean probability that a strike '
+    f'would be lethal at the speeds observed in that cell and month (MarineCadastre AIS vessel tracks {AIS_YEAR}; Vanderlaan and '
     'Taggart 2007, logit P = -4.89 + 0.41 x speed in knots). '
     f'Annual total {tot:,.0f} index units; peak month {MONS[int(peak["month"]) - 1]}. '
     f'{100 * ins / tot:.0f}% of the annual speed-weighted risk falls inside a U.S. Seasonal Management Area while it is active '
@@ -138,7 +157,7 @@ code(di, 'gmd:status', 'MD_ProgressCode', 'completed')
 party(di, 'gmd:pointOfContact', 'Stephen Conklin', 'Conklin Geospatial', 'pointOfContact', url='https://conklingeospatial.com')
 mi = E(E(di, 'gmd:resourceMaintenance'), 'gmd:MD_MaintenanceInformation')
 code(mi, 'gmd:maintenanceAndUpdateFrequency', 'MD_MaintenanceFrequencyCode', 'asNeeded')
-cs(mi, 'gmd:maintenanceNote', 'Check sources with Scripts/check_data_updates.py; rebuild when a new AIS year (about April), '
+cs(mi, 'gmd:maintenanceNote', 'Check sources with pipeline step s01b_check_data_updates; rebuild when a new AIS year (about April), '
                               'a new Duke model version or new speed-zone rules are released.')
 for kws, ktype in ((['North Atlantic right whale', 'Eubalaena glacialis', 'vessel strike', 'ship strike', 'vessel speed',
                      'Seasonal Management Area', 'AIS', 'relative risk', 'Endangered Species Act', 'protected resources'], 'theme'),
@@ -150,7 +169,7 @@ for kws, ktype in ((['North Atlantic right whale', 'Eubalaena glacialis', 'vesse
     code(k, 'gmd:type', 'MD_KeywordTypeCode', ktype)
 lc = E(E(di, 'gmd:resourceConstraints'), 'gmd:MD_LegalConstraints')
 cs(lc, 'gmd:useLimitation', 'Relative index for screening and display only. Not for navigation, enforcement or take '
-                            'estimation. Whale density (2010-2019) and traffic (2025) are from different years; harbor and '
+                            f'estimation. Whale density (2010-2019) and traffic ({AIS_YEAR}) are from different years; harbor and '
                             'canal cells score high partly because 5 km cells mix harbor traffic with coastal density. '
                             'The Gulf of St. Lawrence is outside the density model.')
 code(lc, 'gmd:useConstraints', 'MD_RestrictionCode', 'otherRestrictions')
@@ -164,10 +183,10 @@ for t in ('biota', 'oceans', 'transportation'):
 ex = E(E(di, 'gmd:extent'), 'gmd:EX_Extent')
 cs(ex, 'gmd:description', 'Duke MGEL U.S. Atlantic model domain (Florida to the Gulf of Maine and the western Scotian Shelf)')
 bb = E(E(ex, 'gmd:geographicElement'), 'gmd:EX_GeographicBoundingBox')
-for t, v in (('westBoundLongitude', -82.37), ('eastBoundLongitude', -56.22), ('southBoundLatitude', 23.11), ('northBoundLatitude', 47.73)):
+for t, v in (('westBoundLongitude', round(BBOX[0], 2)), ('eastBoundLongitude', round(BBOX[1], 2)), ('southBoundLatitude', round(BBOX[2], 2)), ('northBoundLatitude', round(BBOX[3], 2))):
     E(E(bb, 'gmd:' + t), 'gco:Decimal', v)
 for gid, desc, b, e in (('density_era', 'Whale density: Duke 2010-2019 era (Oct 2010 - Sep 2020), monthly climatology', '2010-10-01', '2020-09-30'),
-                        ('traffic_year', 'Vessel traffic and speed: calendar year 2025', '2025-01-01', '2025-12-31')):
+                        ('traffic_year', f'Vessel traffic and speed: calendar year {AIS_YEAR}', f'{AIS_YEAR}-01-01', f'{AIS_YEAR}-12-31')):
     tp = E(E(E(E(ex, 'gmd:temporalElement'), 'gmd:EX_TemporalExtent'), 'gmd:extent'), 'gml:TimePeriod', None, {'gml:id': gid})
     E(tp, 'gml:description', desc)
     E(tp, 'gml:beginPosition', b)
@@ -188,7 +207,7 @@ cs(fm, 'gmd:name', 'GeoTIFF (Float32, DEFLATE); CSV')
 cs(fm, 'gmd:version', 'GDAL 3.13')
 to = E(E(dist, 'gmd:transferOptions'), 'gmd:MD_DigitalTransferOptions')
 for f, d in (('Data/processed/risk_speed/risk_speedweighted_month01.tif ... risk_speedweighted_month12.tif', 'Monthly speed-weighted risk (12 files)'),
-             ('Data/processed/risk_speed/risk_speedweighted_annual_sum.tif', 'Annual sum (cells modeled only in Aug-Sep are NoData here; the monthly files are complete)'),
+             ('Data/processed/risk_speed/risk_speedweighted_annual_sum.tif', 'Annual sum (only cells modeled in all 12 months; each monthly file has every cell modeled that month)'),
              ('Data/processed/risk_speed/risk_speedweighted_outside_active_sma_annual.tif', 'Annual risk not covered by an active U.S. SMA'),
              ('Data/processed/risk_speed/risk_speedweighted_monthly.csv', 'Monthly totals, share inside active SMAs, share of fast large vessels')):
     ol = E(E(to, 'gmd:onLine'), 'gmd:CI_OnlineResource')
@@ -198,34 +217,40 @@ for f, d in (('Data/processed/risk_speed/risk_speedweighted_month01.tif ... risk
 # --- data quality and lineage ---
 dq = E(E(root, 'gmd:dataQualityInfo'), 'gmd:DQ_DataQuality')
 code(E(E(dq, 'gmd:scope'), 'gmd:DQ_Scope'), 'gmd:level', 'MD_ScopeCode', 'dataset')
+_fast_in = [float(r['pct_ge65ft_segments_over_10kn_inside_active_sma']) for r in sp if float(r['pct_risk_in_active_sma']) > 0]
+_pl = [float(r['mean_plethal_domain']) for r in sp]
+_ci = [float(r['cv_pct_if_cells_independent']) for r in unc]; _cc = [float(r['cv_pct_if_cells_fully_correlated']) for r in unc]
+_tot = {int(r['month']): float(r['risk_index_total']) for r in sp}
 for name, result in (
-        ('Reproduction of earlier results', 'Unweighted monthly model totals reproduce the first-pass risk index (Jan 3,606.8; Apr 4,929.6). Action-area April whales 287.3 (earlier 287).'),
-        ('Lethality curve', 'Vanderlaan and Taggart (2007) anchor points P = 0.21 at 8.6 kn, 0.50 at 11.8 kn and 0.79 at 15 kn are reproduced by logit -4.89 + 0.41 v.'),
-        ('AIS speed plausibility', 'April 2025: mean speed of vessels >= 65 ft inside active SMAs 5.4-7.5 kn, 3-15% over 10.5 kn; domain mean P(lethal) 0.28-0.33 by month.'),
-        ('Density uncertainty', 'Duke per-cell SE and 5th/95th percentiles give a regional CV between about 2% (cells independent) and 42-105% (cells fully correlated) by month; the true value lies between. Traffic and speed uncertainty are not quantified.'),
-        ('Completeness', 'All 12 months of 2025 AIS tracks processed (November re-run after one download timeout). The Gulf of St. Lawrence is outside the density model.')):
+        ('Monthly totals', f'Unweighted monthly model risk totals (risk_index): Jan {_tot[1]:,.1f}; Apr {_tot[4]:,.1f}. Action-area expected whales in April {aa[4]:.1f}.'),
+        ('Lethality curve', f'Logit -4.89 + 0.41 v gives P = {PL(8.6):.2f} at 8.6 kn, {PL(11.8):.2f} at 11.8 kn and {PL(15):.2f} at 15 kn (Vanderlaan and Taggart 2007 anchor points 0.21, 0.50, 0.79).'),
+        ('AIS speed plausibility', f'Vessels >= 65 ft over 10.5 kn (10-kn rule + 0.5 kn margin for segment-average speeds) inside active SMAs: '
+                                   f'{min(_fast_in):.0f}-{max(_fast_in):.0f}% by month; domain mean P(lethal) {min(_pl):.2f}-{max(_pl):.2f} by month.'),
+        ('Density uncertainty', f'Duke per-cell SE and 5th/95th percentiles give a model-domain CV between about {min(_ci):.0f}-{max(_ci):.0f}% (cells independent) '
+                                f'and {min(_cc):.0f}-{max(_cc):.0f}% (cells fully correlated) by month; the true value lies between. Traffic and speed uncertainty are not quantified.'),
+        ('Completeness', f'{n_speed} of 12 months of {AIS_YEAR} AIS track speeds present; {len(sp)} monthly rows in the speed-weighted risk table. The Gulf of St. Lawrence is outside the density model.')):
     rep = E(E(dq, 'gmd:report'), 'gmd:DQ_QuantitativeAttributeAccuracy')
     cs(rep, 'gmd:nameOfMeasure', name)
     cr = E(E(rep, 'gmd:result'), 'gmd:DQ_ConformanceResult')
     citation(cr, 'gmd:specification', 'Project QA log (Documents/QA_LOG.md)', TODAY, 'revision')
     cs(cr, 'gmd:explanation', result)
-    E(E(cr, 'gmd:pass'), 'gco:Boolean', 'true')
+    E(E(cr, 'gmd:pass'), 'gco:Boolean', 'true' if not (name == 'Completeness' and (n_speed < 12 or len(sp) < 12)) else 'false')
 li = E(E(dq, 'gmd:lineage'), 'gmd:LI_Lineage')
 cs(li, 'gmd:statement', 'Built in QGIS 4.4 (PyQGIS, GDAL 3.13, NumPy) on the native Duke 5 km grid, so whale density is never '
-                        'resampled. Full processing log: Documents/METHODS.md; scripts in Scripts/.')
+                        'resampled. Full processing log: Documents/METHODS.md; pipeline in Scripts/pipeline/.')
 for desc in (
-        'AIS Vessel Transit Counts 2025 (100 m, EPSG:3857) averaged to the 5 km grid (mean, not sum, because Web Mercator cells are about 73 m on the ground at 42 N).',
+        f'AIS Vessel Transit Counts {AIS_YEAR} (100 m, EPSG:3857) averaged to the 5 km grid (mean, not sum, because Web Mercator cells are about 73 m on the ground at 42 N).',
         'Monthly relative risk = Duke 2010-2019 monthly density / 100 x 25 x mean transits.',
-        'AIS vessel-track segments 2025 (monthly GeoParquet): speed = segment length (Albers) / duration; segments under 1 kn or over 35 kn dropped; densified to 500 m and counted once per 5 km cell; P(lethal) summed per cell (Scripts/ais_speed_monthly.py).',
-        'Speed-weighted risk = monthly risk x mean P(lethal) per cell, using the monthly domain mean where a cell has no track segments (Scripts/risk_speed_weighted.py).',
-        'U.S. SMAs rasterized at 500 m to cell fractions and weighted by the fraction of each month they are active (Scripts/speed_zone_coverage.py).'):
+        f'AIS vessel-track segments {AIS_YEAR} (monthly GeoParquet): speed = segment length (Albers) / duration; segments under 1 kn or over 35 kn dropped; densified to 500 m and counted once per 5 km cell; P(lethal) summed per cell (pipeline step s17_ais_speed_monthly).',
+        'Speed-weighted risk = monthly risk x mean P(lethal) per cell, using the monthly domain mean where a cell has no track segments (pipeline step s18_risk_speed_weighted).',
+        'U.S. SMAs rasterized at 500 m to cell fractions and weighted by the fraction of each month they are active (pipeline step s15_speed_zone_coverage).'):
     ps = E(E(li, 'gmd:processStep'), 'gmd:LI_ProcessStep')
     cs(ps, 'gmd:description', desc)
-    E(E(ps, 'gmd:dateTime'), 'gco:DateTime', '2026-12-04T00:00:00')
-for desc, title, d, org, url in (
-        ('Whale density', 'Duke MGEL North Atlantic right whale density model v12.2 (Roberts et al. 2024, Mar Ecol Prog Ser 732:167-192, doi:10.3354/meps14547)', '2024-03-20', 'Duke University Marine Geospatial Ecology Lab', 'https://seamap.env.duke.edu/models/Duke/EC'),
-        ('Vessel transits', 'AIS Vessel Transit Counts 2025 (InPort 79556)', '2026-04-01', 'NOAA Office for Coastal Management / MarineCadastre.gov', 'https://marinecadastre.gov/data'),
-        ('Vessel speed', 'AIS Vessel Tracks 2025, monthly GeoParquet (InPort 79504)', '2026-11-24', 'NOAA Office for Coastal Management / MarineCadastre.gov', 'https://ocmgeodatastor1.blob.core.windows.net/marinecadastre/aistrack/index-aistrack.html'),
+    E(E(ps, 'gmd:dateTime'), 'gco:DateTime', STAMP + 'T00:00:00')
+for desc, title, d, org, url in (   # source publication dates: update with the source (not in rw_config)
+        ('Whale density', f'Duke MGEL North Atlantic right whale density model v{DUKE_VERSION} (Roberts et al. 2024, Mar Ecol Prog Ser 732:167-192, doi:10.3354/meps14547)', '2024-03-20', 'Duke University Marine Geospatial Ecology Lab', 'https://seamap.env.duke.edu/models/Duke/EC'),
+        ('Vessel transits', f'AIS Vessel Transit Counts {AIS_YEAR} (InPort 79556)', '2026-04-01', 'NOAA Office for Coastal Management / MarineCadastre.gov', 'https://marinecadastre.gov/data'),
+        ('Vessel speed', f'AIS Vessel Tracks {AIS_YEAR}, monthly GeoParquet (InPort 79504)', '2026-11-24', 'NOAA Office for Coastal Management / MarineCadastre.gov', 'https://ocmgeodatastor1.blob.core.windows.net/marinecadastre/aistrack/index-aistrack.html'),
         ('Speed-restriction zones', 'North Atlantic Right Whale Seasonal Management Areas (InPort 70994; 50 CFR 224.105)', '2026-10-27', 'NOAA Fisheries Office of Protected Resources', 'https://www.fisheries.noaa.gov/inport/item/70994'),
         ('Lethality curve', 'Vanderlaan ASM, Taggart CT (2007) Vessel collisions with whales: the probability of lethal injury based on vessel speed. Mar Mamm Sci 23(1):144-156', '2007-01-01', 'Vanderlaan and Taggart', None)):
     src = E(E(li, 'gmd:source'), 'gmd:LI_Source')

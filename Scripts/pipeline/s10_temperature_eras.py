@@ -11,7 +11,7 @@ within 0.05 C. The NOAA NEFSC du Pontavice product is compared on the same nativ
 Outputs: temperature/{var}_{season}_{2003_2010|2010_2020}_mean_{5km_cetmap|range_laea_8km}.tif, {var}_{season}_change_*.tif,
 {var}_annual_change_pvalue_welch_range_laea_8km.tif, regional_temperature_change.csv, regional_change_significance.csv,
 nefsc_vs_glorys_era_change.csv"""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 from scipy import stats
 

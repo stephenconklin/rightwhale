@@ -50,7 +50,7 @@
 | 2026-12-04 | Data currency | Scripts/check_data_updates.py: Duke 12.2, AIS transit 2025, GLORYS to 2026-09, OBIS 24,148, SMA service last edit 2026-10-27, GEBCO 2026 | all current; OBIS 2025-26 records are sparse (publication lag) | ok | Claude |
 | 2026-12-04 | GLORYS vs in-situ (eMOLT) | 27,951 eMOLT bottom tows (segment 3, QC'd), 2018-10..2026-09, matched to GLORYS bottomT same month, nearest cell. All tows: bias (model-obs) -0.14 C, RMSE 2.09 C, r 0.85; deep Gulf of Maine (>100 m, n=2,075): bias +0.58 C, RMSE 1.22 C, r 0.75, anomaly r 0.59 | Cooling confirmed: deep GoM observed anomaly vs 2011-20 GLORYS climatology -0.36 (WY2023), -0.59 (2024), -1.23 (2025), -1.96 C (2026); GLORYS -0.16 to -1.45 C, i.e. the reanalysis understates the drop. Closes the open 2023-26 cooling item. Note: tow locations shift between years (many more tows in 2025-26); anomalies are local, which limits but does not remove that effect. A first query used segment 2 (gear hauled up); kept as Data/raw/emolt/_wrong_segment2_profiling_up.csv for the record, not used | ok | Claude |
 | 2026-12-04 | ISO 19115-2 record | Validated with lxml against the NOAA ISO 19139/19115-2 schema (data.noaa.gov/resources/iso19139/schema.xsd, 72 files mirrored to Data/raw/iso_schemas) | first pass failed: linkage needs gmd:URL; MD_PixelOrientationCode is an enumeration; fixed, now valid | fixed | Claude |
-| 2026-12-04 | Annual speed-weighted raster | Annual-sum raster total 4,671.5 vs sum of monthly totals 4,713.9 (0.9% less): annual file keeps the NoData mask of the original annual risk raster, which excludes cells modeled only in Aug-Sep (Canadian basins) | monthly files and CSV are complete; noted in the metadata | noted | Claude |
+| 2026-12-04 | Annual speed-weighted raster | Annual-sum raster total 4,671.5 vs sum of monthly totals 4,713.9 (0.9% less): annual file keeps the NoData mask of the original annual risk raster, which excludes cells modeled only in Aug-Sep (Canadian basins) | monthly files and CSV are complete; noted in the metadata. **Correction 2026-12-06 (code review PIPE-04/DOC-01):** the monthly files were not complete: s18 masked them with the annual (all-12-months) mask, so the Canadian basins were missing in the months only they are modelled; each month is now masked by its own model cells (T10b checks it) | noted, then fixed 2026-12-06 | Claude |
 | 2026-12-04 | Scripted pipeline s02-s11 | Clean verification run of every scripted step against the first-pass outputs (rasters cell by cell, CSVs, GeoPackage geometry) | 159 outputs: 134 PASS, 14 CLOSE, 9 DIFF, 2 new; all differences explained in VERIFICATION.md | none needed | Claude |
 | 2026-12-04 | METHODS log | Scripted contour step reproduces the layer exactly (2,710 features) with no length filter | log said pieces < 15 km were dropped | METHODS corrected | Claude |
 | 2026-12-04 | Regional temperature tables | First-pass region boxes were never recorded; script boxes give SNE bottom change 0.97 C (was 1.06), SST 0.65 C (was 0.82); Labrador/NF bottom cells p<0.05 23% (was 34%); GoM 97%, Roseway 100%, sGSL 25% unchanged | boxes now fixed in s10; first-pass table kept in Data/processed until promotion | documented | Claude |
@@ -94,3 +94,110 @@
 | 2026-12-06 | Example area removed from the dashboard (Steve) | picker, overlay, label, Scenario default, 2 layers, 2 unused endpoints; tests and s35 used it | tests use science.action_area directly as the pipeline reference; s35 checks Cape Cod Bay SMA; Scenario defaults to All modelled waters, whose annual index (1,957.1) equals s05c's range-wide total; engine 33/33, API 12/12 | done | Steve / Claude |
 | 2026-12-06 | Temperature regions (Steve) | Claude-drawn lon/lat boxes could be mistaken for official areas | labelled as example analysis boxes everywhere on the dashboard (overlay, tag, labels, picker, popup, About, area results) | done | Steve / Claude |
 | 2026-12-06 | Temperature boxes vs area analysis | the 'Gulf of Maine deep basins (>150 m)' box used a depth filter for temperature but not for the area results | boxes removed from the dashboard; the new yearly series reports a separate deeper-than-150 m line for any area; T13 compares it with the s20 regional series | fixed | Claude |
+| 2026-12-06 | Review PIPE-02 | verify runs wrote real COGs, catalog rows, views, dashboard tables, reader role and RightWhaleMap_postgis.qgz | VERIFY guards and read-only DB sessions in s30-s35; s31 read-only COG check; s33 output to Data/_verify; tuple-change counter identical before/after a verify run | fixed | Claude |
+| 2026-12-06 | Review PIPE-22 | s12 rewrote tracked RightWhaleMap/styles in verify runs | verify output to Data/_verify/styles; s13 rebuilds from it and compares file by file with the tracked styles (new check; DIFF today because the project was re-saved at 11:01) | fixed | Claude |
+| 2026-12-06 | Review DOC-19 | s30 docstring: verify 'writes nothing' was false; obs list omitted iNaturalist | now true (read-only); docstring lists obs.sightings_inat and where checks are recorded | fixed | Claude |
+| 2026-12-06 | Review DOC-20 | DATABASE 32 implied verify leaves the DB alone while s31-s34 wrote | code now matches the doc (PIPE-02); no doc change needed | fixed | Claude |
+| 2026-12-06 | Review SEC-01 | TiTiler opened any url= (SSRF, local files) | Caddy matcher (tile endpoint, url=/cogs/..., single url param, no ..), internal network without egress; probes 403 | fixed | Claude |
+| 2026-12-06 | Review API-03 | = SEC-01 | see SEC-01 | fixed | Claude |
+| 2026-12-06 | Review SEC-02 | geometry checked only after PostGIS processed it (ST_Segmentize memory blow-up) | clean_geometry() in Python before any SQL: type, rings, finite, lon -100..-30 lat 0..75, <= 500 vertices, span <= 45 x 30 deg; probe with lon 1e6 -> 400 | fixed | Claude |
+| 2026-12-06 | Review SEC-03 | no body size limit | Caddy request_body max_size 256KB; probe -> 413 | fixed | Claude |
+| 2026-12-06 | Review SEC-04 | no rate/concurrency limits, per-statement timeout only, connection per request | psycopg_pool, 2 concurrent analyses/worker (503), 10/min/client (429), 90 s deadline + 40 s statement timeout (408), Martin pool_size 8 | fixed | Claude |
+| 2026-12-06 | Review API-02 | = SEC-03/SEC-04 | see SEC-03, SEC-04 | fixed | Claude |
+| 2026-12-06 | Review SEC-05 | Martin auto-published every table in 4 schemas; cell_tiles had no zoom floor | Martin publishes only schema tiles (23 views, checked by s34) + grid functions; cell_tiles NULL below z5; /tiles/catalog blocked | fixed | Claude |
+| 2026-12-06 | Review SEC-06 | no access control in front of ngrok | skipped by Steve's decision (no protection); the other SEC fixes limit what an anonymous visitor can do | won't fix | Claude |
+| 2026-12-06 | Review SEC-07 | read-only only by grants; reader could read obs, catalog, reference, had TEMP | API-01 fixed; reader limited to grid/results/web/regulatory/science/tiles + catalog.runs; obs/reference revoked; REVOKE TEMP; s34 checks it | fixed | Claude |
+| 2026-12-06 | Review API-01 | SET default_transaction_read_only ran inside an open transaction | connections opened with options default_transaction_read_only=on and read_only=True; probe: write refused (ReadOnlySqlTransaction) | fixed | Claude |
+| 2026-12-06 | Review SEC-08 | one network for all containers | networks data / front / tiler (internal); TiTiler cannot resolve db, martin or the internet (probe) | fixed | Claude |
+| 2026-12-06 | Review SEC-09 | runs list, cell popup and iNaturalist link inserted DB text as HTML/URL | textContent / DOM nodes; links only to https://www.inaturalist.org/ | fixed | Claude |
+| 2026-12-06 | Review SEC-10 | no SRI, no CSP | SRI sha384 on maplibre js/css and chart.umd.js; inline scripts moved to files; CSP without unsafe-inline scripts | fixed | Claude |
+| 2026-12-06 | Review SEC-11 | docs, runs details, Martin catalog, TiTiler errors exposed | docs/openapi/redoc off unless API_DOCS=1; runs trimmed; /tiles/catalog 404; TiTiler error bodies replaced | fixed | Claude |
+| 2026-12-06 | Review SEC-12 | ?tab= inserted into a CSS selector | matched against data-tab values instead | fixed | Claude |
+| 2026-12-06 | Review SEC-13 | unused Martin config publishing obs | infra/_martin_unused.yaml removed (git rm) | fixed | Claude |
+| 2026-12-06 | Review SEC-14 | images not pinned | db, martin 2.0.0, titiler 2.5.1, caddy 2.11.9 pinned by digest (the running images); python:3.12.16-slim | fixed | Claude |
+| 2026-12-06 | Review API-12 | = SEC-14 | see SEC-14 | fixed | Claude |
+| 2026-12-06 | Review API-05 | area iNaturalist counts read obs.sightings_inat without the map's filters | engine reads web.inat_sightings (done with SEC-07, which removes the reader's obs access); catalog recomputed | fixed | Claude |
+| 2026-12-06 | Review API-07 | bad input returned 500 | clean_geometry() 400s; DataError/InternalError -> 400; probes: non-dict, 'x', 2-point ring, lat 95, string coordinate -> 400 | fixed | Claude |
+| 2026-12-06 | Review API-04 | /api/areas LEFT JOIN vs _stored() inner join: uncomputed areas listed then 404 | both use the catalog join; A1 98 areas, all load | fixed | Claude |
+| 2026-12-06 | Review API-06 | overlap() summed overlapping features within a group (pct_of_area could exceed 100%) | ST_Union of the clipped pieces per group; pct capped at 100 (max before cap 100.2%: geometry noise on self-overlaps) | fixed | Claude |
+| 2026-12-06 | Review API-08 | current vintage = max(vintage) as text; a partly loaded vintage became current | grid.current_vintage(): vintage of the latest load with status ok (fallback max); used by API, engine, cell_tiles, cumulative_scenario | fixed | Claude |
+| 2026-12-06 | Review API-09 | centre mode ignored for SMA and inside clips | centre passed to cells() for those clips | fixed | Claude |
+| 2026-12-06 | Review API-10 | unknown OBIS source_group raised KeyError (500) | .get(..., 'survey_other') | fixed | Claude |
+| 2026-12-06 | Review API-11 | annual risk summed from rounded monthly values | summed from unrounded values (also the peak months) | fixed | Claude |
+| 2026-12-06 | Review PIPE-01 | errors did not stop the run; exit code always 0; s05a incomplete returned normally | run_all stops after a raising step (--keep-going to continue), exits 1 on ERROR or a recorded FAIL; s05a raises when incomplete; verify run exited 1 on the old-SQL FAIL as intended | fixed | Claude |
+| 2026-12-06 | Review PIPE-03 | load dropped dependent views and grants, mixed vintages | tables with unchanged columns are refilled in place in one transaction (views, grants stay); current vintage = latest ok load (API-08); default privileges (SQL-03); real s30 428 PASS | fixed | Claude |
+| 2026-12-06 | Review PIPE-04 | monthly speed-weighted risk masked by the all-12-months mask (Canadian basins dropped in summer) | each month masked by that month's risk_index cells; months 03-09 regained 1,052-4,472 cells; T10b checks every month | fixed | Claude |
+| 2026-12-06 | Review PIPE-05 | curl saved HTTP error pages; interrupted downloads looked complete | curl -f; downloads go to .part and are renamed when complete (rw_common, s17) | fixed | Claude |
+| 2026-12-06 | Review PIPE-06 | s33 schema_for lacked wind_leases/shipping_regs | one schema_for in rw_common for s30 and s33; s33 24 PASS | fixed | Claude |
+| 2026-12-06 | Review PIPE-07 | depth test in the engine could never add a cell (DB holds model cells only) | decided: model domain only; depth test removed; docstring states the rule (correction: the 5 km grid does not reach the Gulf of St. Lawrence at all) | fixed | Claude |
+| 2026-12-06 | Review PIPE-08 | s20 p-value grids resampled bilinear | nearest-neighbour for p-values (5 km and 8 km); 4 p-value rasters changed | fixed | Claude |
+| 2026-12-06 | Review PIPE-09 | 10.5 kn vs 'above 10 knots' labels; shared temp file; RW_VERIFY ignored | decided: keep 10.5 kn (segment-average speeds), labels and sentences say 10.5 kn; per-run/month temp file; RW_VERIFY honoured (s17 not re-run: standalone download) | fixed | Claude |
+| 2026-12-06 | Review PIPE-10 | s35 upserts row by row; failed areas kept stale rows | all areas computed first, then the catalog replaced in one transaction; failed areas have no row (hidden by API-04) | fixed | Claude |
+| 2026-12-06 | Review PIPE-11 | s32 PASS with 0 values compared | 0 values compared is FAIL | fixed | Claude |
+| 2026-12-06 | Review PIPE-12 | 60-character names could collide; stale layers stayed current | collision raises; layers of the vintage without a raster are deleted (verify: reported) | fixed | Claude |
+| 2026-12-06 | Review PIPE-13 | NaN vs number passed CSV comparison; new GeoPackage layer reported FAIL | NaN mismatch counted; new layer NEW | fixed | Claude |
+| 2026-12-06 | Review PIPE-14 | hard-coded Mac paths and QGIS path | PIPE from run_all/RW_PIPE, PROJ from RW_PROJ or the pipeline folder, QGIS_APP in rw.sh and py.sh (defaults unchanged) | fixed | Claude |
+| 2026-12-06 | Review PIPE-15 | s01b compared against literals | reads rw_config (DUKE_VERSION, AIS_YEAR, new SMA_PULL and GEBCO_YEAR); how-to column names s-steps | fixed | Claude |
+| 2026-12-06 | Review PIPE-16 | where clause not URL-encoded; paging stopped early | urlencode; paging follows exceededTransferLimit by records returned; error JSON raises | fixed | Claude |
+| 2026-12-06 | Review PIPE-17 | NetCDF time assumed hours since 1950 | rw_common.nc_year_month reads time#units (s20, s21) | fixed | Claude |
+| 2026-12-06 | Review PIPE-18 | s16 depended on a QGIS layer name/filter; crashed on no month | reads the OBIS file (F('obis')); skips records without a month; output identical (verify PASS) | fixed | Claude |
+| 2026-12-06 | Review PIPE-19 | s05 service error became 0 lbs | error response raises and is retried | fixed | Claude |
+| 2026-12-06 | Review PIPE-20 | s07b saved partial identify answers as blanks | partial answers retried; never written (not re-run: G2 closed, s07c used) | fixed | Claude |
+| 2026-12-06 | Review PIPE-21 | s40 sensitivity fitted each fold twice | one fit per fold | fixed | Claude |
+| 2026-12-06 | Review PIPE-23 | s23 literals (versions, grid, QA numbers, old script names) | from rw_config, the raster and the CSVs; s-step names; Completeness pass=false if months are missing | fixed | Claude |
+| 2026-12-06 | Review PIPE-24 | s09 checks only printed; EEZ not applied; buffer in degrees | checks recorded (PASS: masks 0, centroid offset 3.7 km); clipped to Canada's EEZ; 2 km buffer in metres; isobath-refined areas 275,483 / 142,486 km2 | fixed | Claude |
+| 2026-12-06 | Review PIPE-25 | GCPs used pixel indices as corner coordinates | +0.5 px; chart moved 5.5 m; corridors 1,067.65 -> 1,067.75 km2; TSS 256.8/165.6 unchanged | fixed | Claude |
+| 2026-12-06 | Review PIPE-26 | F/RAW reassigned in s04, s09, s21 (and s20) | renamed FAC, FIG33, GLORYS_DIR | fixed | Claude |
+| 2026-12-06 | Review PIPE-27 | VRT into Data/raw; approximate transformer for the 500 m grid; dead loop | VRT in covariates/; errorThreshold=0 (500 m grid moved up to 111 m on steep slopes; covariates, contours 2,710 -> 2,698 pieces, SDM metrics changed in the 3rd decimal); loop removed | fixed | Claude |
+| 2026-12-06 | Review PIPE-28 | addFeatures result ignored | checked in rw_common.add_features and s08.clipped (raises); s08 17 PASS | fixed | Claude |
+| 2026-12-06 | Review PIPE-29 | s21 literal years; no grid bounds check | years from EMOLT_RANGE/WY_END; out-of-grid tows skipped; output unchanged (PASS) | fixed | Claude |
+| 2026-12-06 | Review SQL-01 | GSL view double-counted overlapping zone classes; hard-coded 2026 table name | one class per sighting by precedence within s16's box; {CA_ORDER_YEAR} filled by s32; compared with s16 (PASS, 0.17%) | fixed | Claude |
+| 2026-12-06 | Review SQL-02 | nantucket-ambrose envelope was an invalid ST_Collect | ST_Union; decided: the Ambrose end stays in both corridors (5 shared pieces listed by s34) | fixed | Claude |
+| 2026-12-06 | Review SQL-03 | no default privileges: re-created tables unreadable until s34 | ALTER DEFAULT PRIVILEGES ... GRANT SELECT TO the reader in grid, results, web, regulatory, science, tiles; earlier defaults in obs/reference/catalog/public revoked | fixed | Claude |
+| 2026-12-06 | Review SQL-04 | row_number() gid blocked the spatial index and was unstable | gid = hashtext(OBIS id) / iNaturalist id; index scan confirmed | fixed | Claude |
+| 2026-12-06 | Review SQL-05 | wrong comments (cell_id formula, periods, layer_cells use) | row * 408 + col; wy periods listed; layer_cells marked unused by the API | fixed | Claude |
+| 2026-12-06 | Review SQL-06 | DFO area ids from row_number by fid | one area per category and version (dissolved), id from those attributes (same ids as before) | fixed | Claude |
+| 2026-12-06 | Review TEST-01 | test scripts always exited 0 | pipestatus checked; exit 1 on any failing part | fixed | Claude |
+| 2026-12-06 | Review TEST-02 | one exception lost all results; HTTP errors/HTML crashed the API tests | per-test sections; results written immediately; tolerant get/post | fixed | Claude |
+| 2026-12-06 | Review TEST-03 | T10 shared PIPE-04's mask | T10b: speed-weighted risk has values in exactly the cells of plain risk, every month (PASS after PIPE-04) | fixed | Claude |
+| 2026-12-06 | Review TEST-04 | weak/brittle checks (coverage printed, v12.2, 23 years, grid literals) | coverage asserted within 1 pp; DUKE_VERSION, water-year count, grid size and origin read at run time | fixed | Claude |
+| 2026-12-06 | Review TEST-05 | engine tests ran as the owner | run as rw_reader with read-only transactions (38/0) | fixed | Claude |
+| 2026-12-06 | Review TEST-06 | gaps: area 404s, overlap > 100%, malformed polygons, iNaturalist counts | A13, A14, A15, T14 added (all PASS) | fixed | Claude |
+| 2026-12-06 | Review TEST-07 | diagnostics looked up the removed example area | both use science.action_area | fixed | Claude |
+| 2026-12-06 | Review DOC-01 | monthly speed-weighted files called complete | now true (PIPE-04); QA_LOG row corrected; s23 metadata text regenerated | fixed | Claude |
+| 2026-12-06 | Review DOC-02 | security claims overstated | DASHBOARD/AREA_ANALYSIS/ROADMAP describe what is enforced now (read-only transactions, least privilege, limits, no access control by decision) | fixed | Claude |
+| 2026-12-06 | Review DOC-03 | 25 overlays | 17 overlays + 2 source images + labels switch, five groups | fixed | Claude |
+| 2026-12-06 | Review DOC-04 | old DB figures | DATABASE: 428 checks, 363 layers, 99 variables, ~2.1 GB, 98 areas with correct kinds; VERIFICATION numbers labelled with their run | fixed | Claude |
+| 2026-12-06 | Review DOC-05 | deliverables table out of date | database, SDM and web viewer marked done with pointers | fixed | Claude |
+| 2026-12-06 | Review DOC-06 | run order incomplete (README, run_all docstring) | full STEPS order, grouped; real mode overwrites Data/processed and reloads the DB; stop/exit behaviour | fixed | Claude |
+| 2026-12-06 | Review DOC-07 | 75 of 88 | 85 of 98 | fixed | Claude |
+| 2026-12-06 | Review DOC-08 | zip listed as 7 files | 8 files incl. temperature_by_water_year.csv | fixed | Claude |
+| 2026-12-06 | Review DOC-09 | test ranges/totals disagreed | T1-T14 (35 checks + 3 notes) and A1-A15 everywhere current; older counts labelled | fixed | Claude |
+| 2026-12-06 | Review DOC-10 | DASHBOARD contradicted itself (removed endpoints/areas) | API, groups and picker rewritten as current; dated sections marked superseded | fixed | Claude |
+| 2026-12-06 | Review DOC-11 | over 10 kn vs > 10.5 kn | decided 10.5 kn; AREA_ANALYSIS, DATA_SOURCES, dashboard labels and sentences say 10.5 kn and why | fixed | Claude |
+| 2026-12-06 | Review DOC-12 | p-values said nearest but s20's were bilinear | PIPE-08 made it true; METHODS notes the change | fixed | Claude |
+| 2026-12-06 | Review DOC-13 | rank 'for the same month' | annual risk per 1,000 km2 of ocean | fixed | Claude |
+| 2026-12-06 | Review DOC-14 | two ocean-cell rules | one rule: Duke model domain (PIPE-07) | fixed | Claude |
+| 2026-12-06 | Review DOC-15 | DATA_GAPS without status; resolved text read as open | status column; G2/G7 resolved text marked | fixed | Claude |
+| 2026-12-06 | Review DOC-16 | old script names, 'no verification mode' | s-step names in README, VERIFICATION, DATA_SOURCES, DATA_GAPS, METHODS | fixed | Claude |
+| 2026-12-06 | Review DOC-17 | s05 FORCE_FISHING overwrote region-wide rasters silently | docstring warns and says to re-run s05a | fixed | Claude |
+| 2026-12-06 | Review DOC-18 | s01b/s17 claimed RW_VERIFY | both honour it now (batches 1 and 4) | fixed | Claude |
+| 2026-12-06 | Review DOC-21 | s23 docstring old name and default path | run as s23; default path stated | fixed | Claude |
+| 2026-12-06 | Review DOC-22 | stale docstrings s17/s18/s01/s07/s34 | s-step names and current behaviour | fixed | Claude |
+| 2026-12-06 | Review DOC-23 | 40 label points | 42 (incl. 2 country labels) | fixed | Claude |
+| 2026-12-06 | Review DOC-24 | D32 path without the b file | current ..._2026-12-05b.csv, first pull kept | fixed | Claude |
+| 2026-12-06 | Review DOC-25 | out-of-date decisions/limits | dated Update notes (PostGIS, monthly traffic, DMA snapshot) | fixed | Claude |
+| 2026-12-06 | Review DOC-26 | QGIS-equivalents table | Docker PostGIS, styles/ folder, NumPy/SciPy SDM, MapLibre+FastAPI | fixed | Claude |
+| 2026-12-06 | Review DOC-27 | old titles | README and ROADMAP retitled | fixed | Claude |
+| 2026-12-06 | Review DOC-28 | folder layout | pipeline s00-s40, tests, infra, sql, full Documents list | fixed | Claude |
+| 2026-12-06 | Review DOC-29 | nine groups / 53 layers | six groups with counts; 53 marked historical | fixed | Claude |
+| 2026-12-06 | Review DOC-30 | label_zones contents | overlays listed with counts (no action area) | fixed | Claude |
+| 2026-12-06 | Review DOC-31 | ~20 min | ~10 min | fixed | Claude |
+| 2026-12-06 | Review DOC-32 | regulatory schema list incomplete | wind, ENC, DMA, proposed zones; science adds survey; tiles schema | fixed | Claude |
+| 2026-12-06 | Review DOC-33 | D14 not superseded; P-list stopped at P24 | D14 superseded by D27; P25-P31 added | fixed | Claude |
+| 2026-12-06 | Review DOC-34 | SDM omitted s40b | both pulls named | fixed | Claude |
+| 2026-12-06 | Review DOC-35 | label_zones 31 | 140, by overlay | fixed | Claude |
+| 2026-12-06 | Review DOC-36 | Nantucket Shoals 35% without an area | ROADMAP gives both boxes and their shares (27% / 34%) and says to define the area | fixed | Claude |
+| 2026-12-06 | Review DOC-37 | numbers moved by the fixes (SDM, contours, chart RMS) | SDM.md, METHODS, README updated with the reason | fixed | Claude |
+| 2026-12-06 | Review PIPE-30 | s05c ran before s06 but reads its depth raster | s05c after s06 in STEPS, README order; real run repeated; s05c verify 17 PASS | fixed | Claude |
+| 2026-12-06 | Review PIPE-31 | styles manifest theme order not fixed, s13 DIFF | theme records sorted by layer id; manifest regenerated; s13 17 PASS in pipeline order | fixed | Claude |

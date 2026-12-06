@@ -1,12 +1,14 @@
 """Step 18. Speed-weighted relative strike risk (needs ais_speed from s17).
 (moved from Scripts/risk_speed_weighted.py on 2026-12-05; reads data versions from rw_config.py and honours RW_VERIFY)
-Speed-weighted relative strike risk (run in QGIS after ais_speed_monthly.py and speed_zone_coverage.py).
+Speed-weighted relative strike risk (run after s17_ais_speed_monthly and s15_speed_zone_coverage).
 risk_speed[m] = risk_index[m] x mean P(lethal | strike) of vessel segments in that cell and month (2025 AIS tracks,
 Vanderlaan & Taggart 2007 logistic). Cells with transit counts but no track segments get that month's domain-wide mean P.
-This weights where whales and traffic overlap by how fast the traffic moves there; it is still a relative index."""
+This weights where whales and traffic overlap by how fast the traffic moves there; it is still a relative index.
+Each monthly file has values in exactly the cells risk_index_monthMM has (cells the Duke model covers that month, Canadian
+basins in summer included); the annual files only in cells modelled all 12 months, as risk_index_annual_sum (PIPE-04)."""
 import os, csv, calendar, numpy as np
 from osgeo import gdal, ogr
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())   # PROJ, RAW, PROC (output), IN (inputs), GPKG (output), GPKG_IN, CETMAP, data versions (rw_config)
 R = IN + '/risk/'; S = IN + '/ais_speed/'; OUTD = PROC + '/risk_speed/'
 os.makedirs(OUTD, exist_ok=True)
@@ -38,7 +40,9 @@ for m in range(1, 13):
     seg, pl = B['seg_all'], B['plethal_all']; pbar = pl.sum() / seg.sum()
     meanp = np.where(seg > 0, pl / np.maximum(seg, 1), pbar)
     rs = r * meanp; ann += rs
-    write(OUTD + f'risk_speedweighted_month{m:02d}.tif', np.where(ocean, rs, -9999))
+    _m = gdal.Open(R + f'risk_index_month{m:02d}.tif'); nm_ = _m.ReadAsArray(); _m = None
+    valid_m = ~((nm_ < -1e30) | (nm_ == -9999) | ~np.isfinite(nm_))          # this month's model cells (PIPE-04)
+    write(OUTD + f'risk_speedweighted_month{m:02d}.tif', np.where(valid_m, rs, -9999))
     act = np.zeros_like(r)
     for a, st, en in zones:
         f = active(st, en, m)

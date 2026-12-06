@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS catalog.layers (       -- every loaded table, with pr
 
 -- ---------------- grid ----------------
 CREATE TABLE IF NOT EXISTS grid.cell (
-  cell_id  int PRIMARY KEY,                       -- row * 518 + col (Duke grid 408 x 518)
+  cell_id  int PRIMARY KEY,                       -- row * 408 + col (Duke grid 408 wide x 518 tall)
   row      int NOT NULL, col int NOT NULL,
   geom_cm  geometry(Polygon, 910001) NOT NULL,    -- 5 km square in CetMap_NA
   geom     geometry(Polygon, 4326) NOT NULL,      -- same cell in WGS84 (for web maps)
@@ -79,7 +79,7 @@ CREATE INDEX IF NOT EXISTS cell_geomcm_gix ON grid.cell USING gist (geom_cm);
 CREATE TABLE IF NOT EXISTS grid.layer (
   layer_id    serial PRIMARY KEY,
   variable    text NOT NULL,
-  period      text NOT NULL,                     -- '01'..'12', 'annual', 'all'
+  period      text NOT NULL,                     -- '01'..'12', 'annual', 'all', or a water year 'wy2004'..'wy2026'
   vintage     text NOT NULL,
   units       text,
   source_path text,

@@ -7,16 +7,17 @@ Outputs (Data/processed/temperature/):
   {var}_wy_mean_5km_cetmap_wy<YYYY>.tif          each water-year mean on the 5 km Duke grid (bilinear), for the area
                                                 analysis's temperature-by-year chart (loaded by s30 with period wy<YYYY>)
   {var}_trend_2004_2026_C_per_decade_*.tif     OLS slope, degC per decade
-  {var}_trend_2004_2026_pvalue_*.tif           two-sided p, effective n corrected for lag-1 autocorrelation (Santer et al. 2000)
+  {var}_trend_2004_2026_pvalue_*.tif           two-sided p, effective n corrected for lag-1 autocorrelation (Santer et al. 2000);
+                                                regridded nearest-neighbour (the other outputs bilinear)
   {var}_recent_change_wy2021_2026_vs_wy2011_2020_*.tif
   regional_temperature_wy_series.csv, regional_temperature_trend.csv; regions saved to rightwhale.gpkg:temperature_regions"""
 import csv, numpy as np
 from osgeo import gdal, ogr, osr
 from scipy import stats
 gdal.UseExceptions()
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())   # PROJ, RAW, PROC (output), IN (inputs), GPKG (output), GPKG_IN, CETMAP, data versions (rw_config)
-RAW = RAW + '/glorys/'; OUT = PROC + '/temperature/'; os.makedirs(OUT, exist_ok=True)
+GLORYS_DIR = RAW + '/glorys/'; OUT = PROC + '/temperature/'; os.makedirs(OUT, exist_ok=True)
 _g = lambda k, v: F(k).format(var=v).split('/')[-1]
 FILES = {'bottomT': (_g('glorys_era', 'bottomT'), _g('glorys_ext', 'bottomT'), 'bottomT'),
          'sst': (_g('glorys_era', 'sst'), _g('glorys_ext', 'sst'), 'thetao')}
@@ -40,14 +41,12 @@ def monthly(path, var):
         nd = band.GetNoDataValue(); sc = band.GetScale() or 1.0; off = band.GetOffset() or 0.0
         if nd is not None: a[a == nd] = np.nan
         a = a * sc + off
-        t = float(band.GetMetadata()['NETCDF_DIM_time'])   # hours since 1950-01-01
-        d = np.datetime64('1950-01-01T00') + np.timedelta64(int(t), 'h')
-        y, m = int(str(d)[:4]), int(str(d)[5:7])
+        y, m = nc_year_month(ds, b)                        # from the file's own time units (PIPE-17)
         yield y, m, a, ds.GetGeoTransform(), ds.GetProjection()
 
 def wy_means(var):
     f1, f2, nc = FILES[var]; acc = None; cnt = None
-    for path in (RAW + f1, RAW + f2):
+    for path in (GLORYS_DIR + f1, GLORYS_DIR + f2):
         for y, m, a, gt, prj in monthly(path, nc):
             wy = y + 1 if m >= 10 else y
             if wy < WY[0] or wy > WY[-1]: continue
@@ -66,10 +65,10 @@ def write(path, arrs, gt, prj, nd=-9999.0):
         b = o.GetRasterBand(i); b.SetNoDataValue(nd); b.WriteArray(np.where(np.isfinite(a), a, nd))
     o = None
 
-def regrid(src, like, dst):
+def regrid(src, like, dst, alg='bilinear'):
     r = gdal.Open(like); gt = r.GetGeoTransform()
     gdal.Warp(dst, src, dstSRS=r.GetProjection(), outputBounds=(gt[0], gt[3] + gt[5] * r.RasterYSize, gt[0] + gt[1] * r.RasterXSize, gt[3]),
-              width=r.RasterXSize, height=r.RasterYSize, resampleAlg='bilinear', srcNodata=-9999, dstNodata=-9999, creationOptions=['COMPRESS=DEFLATE'])
+              width=r.RasterXSize, height=r.RasterYSize, resampleAlg=alg, srcNodata=-9999, dstNodata=-9999, creationOptions=['COMPRESS=DEFLATE'])
 
 def trend(Y):
     n, H, W = Y.shape; x = WY - WY.mean(); ok = np.all(np.isfinite(Y), axis=0)
@@ -109,7 +108,8 @@ def run():
         rec = np.nanmean(Y[WY >= RECENT_WY_START], axis=0) - np.nanmean(Y[(WY >= BASE_WY[0]) & (WY <= BASE_WY[1])], axis=0)
         for tag, arr in ((f'trend_{YTAG}_C_per_decade', s), (f'trend_{YTAG}_pvalue', p), (f'recent_change_{RTAG}', rec)):
             nat = OUT + f'{var}_{tag}_native.tif'; write(nat, arr, gt, prj)
-            regrid(nat, like8, OUT + f'{var}_{tag}_range_laea_8km.tif'); regrid(nat, like5, OUT + f'{var}_{tag}_5km_cetmap.tif')
+            alg = 'near' if 'pvalue' in tag else 'bilinear'   # p-values are never interpolated (as s10; code review PIPE-08)
+            regrid(nat, like8, OUT + f'{var}_{tag}_range_laea_8km.tif', alg); regrid(nat, like5, OUT + f'{var}_{tag}_5km_cetmap.tif', alg)
         masks = region_masks(gt, Y.shape[1:])
         for name, msk in masks.items():
             vals = [float(np.nanmean(Y[i][msk])) for i in range(len(WY))]

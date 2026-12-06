@@ -1,17 +1,18 @@
 """Step 07. U.S. + Canadian right whale critical habitat: merged layer, monthly whales and traffic per unit, sightings by era.
 Inputs: NOAA 2016 critical habitat shapefile (Units 1-2, 81 FR 4837); DFO SARA critical habitat 2024 (Grand Manan, Roseway;
 SOR/2017-262); Duke density 2003-2009 and 2010-2019; U.S. AIS transits (step 03); DFO/Transport Canada AIS vessel density
-2025 sampled at points (steps 07a/07b, Data/raw/dfo_ais/dfo_ais_2025_identify_samples.csv); OBIS records.
+2025: the DFO monthly GeoTIFFs averaged to 5 km (s07c) when present (USE_RASTER; the usual case since 2026-12-05, recorded in
+critical_habitat_dfo_ais_source.txt), else the points sampled by s07a/s07b (Data/raw/dfo_ais/dfo_ais_2025_identify_samples.csv); OBIS records.
 Per unit and month: pct_area_modeled = share of the unit's area (10 x 10 supersampled cell fractions) in cells the Duke model
 predicts that month; expected_whales = sum(density / 100 x 25 x fraction) (blank if not modeled); U.S. AIS = fraction-weighted
-mean transits (U.S. units only); DFO AIS = mean of the sampled points' vessels/day (blank if the layer has no data there);
+mean transits (U.S. units only); DFO AIS = mean vessels/day of the unit's cells (raster) or sampled points (blank if no data there);
 exposure = sum over cells of (expected whales in the cell x mean DFO vessels/day at that cell's points), i.e. the
 spatial overlap within the unit, not unit whales x unit traffic.
 Sightings: OBIS records de-duplicated on lon/lat rounded to 3 decimals + full eventDate string; eras 1990-2009 and 2010-2026; share of all
 de-duplicated records in that era. The Gulf of St. Lawrence box (66.5-60 W, 45.5-50 N) is shown for comparison.
 Outputs: rightwhale.gpkg:narw_critical_habitat_us_ca; critical_habitat_monthly_whales_traffic.csv;
 critical_habitat_obis_sightings_by_era.csv"""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 
 # ---- merged critical habitat ----

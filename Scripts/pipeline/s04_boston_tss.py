@@ -3,7 +3,8 @@
    10-minute graticule intersections (71 00'W to 70 10'W x 42 30'N to 42 10'N). Each graticule line (2 px wide) is found
    from the brightness profile of full-length columns/rows near its expected position, at the sub-pixel centre of the dark
    pair. The first pass (interactive) used whole-pixel positions (Data/raw/historical_chart/13267-12-2004_gcps.csv);
-   the script checks it agrees with them within 1 px and writes its own GCPs to chart_13267_2004_gcps_subpixel.csv. Chart graticule is NAD83 (= WGS84 at this scale); target CRS EPSG:3395 World Mercator; first-order
+   the script checks it agrees with them within 1 px and writes its own GCPs (pixel indices) to chart_13267_2004_gcps_subpixel.csv;
+   the affine uses index + 0.5 (GDAL corner convention). Chart graticule is NAD83 (= WGS84 at this scale); target CRS EPSG:3395 World Mercator; first-order
    affine by least squares, written as the GeoTIFF's geotransform (no resampling).
 2. Pre-2007 separation zone: magenta fill segmented at 1/4 resolution (B-G>40, R-G>15, B>180), closing x3, largest
    connected component; centreline = least-squares line through the band's midpoint in every full-width column.
@@ -16,7 +17,7 @@
    Duke 2003-2009 and 2010-2019 eras.
 Outputs: chart_13267_2004_georef_epsg3395.tif; rightwhale.gpkg:boston_tss_centerlines, boston_tss_corridors;
 boston_tss_exposure_comparison.csv"""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 from scipy import ndimage
 
@@ -55,9 +56,9 @@ assert dev <= 1.0, 'graticule detection differs from the recorded GCPs by more t
 write_csv(PROC + '/chart_13267_2004_gcps_subpixel.csv', ['pixel_x', 'pixel_y', 'lon_nad83', 'lat_nad83'],
           [[round(c, 2), round(r, 2), lon, lat] for c, lon in zip(found_cols, lons) for r, lat in zip(found_rows, lats)])
 gcps = []
-for c, lon in zip(found_cols, lons):
-    for r, lat in zip(found_rows, lats):
-        x, y, _ = to_merc.TransformPoint(lon, lat); gcps.append((c, r, x, y, lon, lat))
+for c, lon in zip(found_cols, lons):     # line centres are pixel indices; a GDAL geotransform counts from pixel corners,
+    for r, lat in zip(found_rows, lats):  # so the centre of pixel i is at i + 0.5 (code review PIPE-25)
+        x, y, _ = to_merc.TransformPoint(lon, lat); gcps.append((c + 0.5, r + 0.5, x, y, lon, lat))
 G = np.array(gcps)
 A = np.column_stack([np.ones(len(G)), G[:, 0], G[:, 1]])
 cx, *_ = np.linalg.lstsq(A, G[:, 2], rcond=None); cy, *_ = np.linalg.lstsq(A, G[:, 3], rcond=None)
@@ -69,8 +70,8 @@ gdal.Translate(out_chart, CHART, format='GTiff', creationOptions=['COMPRESS=JPEG
 o = gdal.Open(out_chart, gdal.GA_Update); o.SetGeoTransform(gt); o.SetProjection(merc.ExportToWkt()); o.BuildOverviews('AVERAGE', [2, 4, 8, 16, 32]); o = None
 
 # ---------- 2. pre-2007 separation zone from the magenta fill ----------
-F = 4
-img = ds.ReadAsArray(buf_xsize=NX // F, buf_ysize=NY // F).astype(np.int16); ds = None
+FAC = 4
+img = ds.ReadAsArray(buf_xsize=NX // FAC, buf_ysize=NY // FAC).astype(np.int16); ds = None
 R, Gc, B = img
 mask = ((B - Gc) > 40) & ((R - Gc) > 15) & (B > 180)
 mask = ndimage.binary_closing(mask, iterations=3)
@@ -82,13 +83,13 @@ full = cols_[thick >= 0.9 * np.median(thick)]                             # colu
 mid = np.array([np.nonzero(big[:, c])[0].mean() for c in full])
 b1, b0 = np.polyfit(full, mid, 1)                                         # least-squares centreline, row = b0 + b1 * col
 resid = mid - (b0 + b1 * full)
-width_m = np.median(thick) * F * abs(gt[5]) * math.cos(math.radians(42.3))
-log(f'separation-zone pixels {big.sum()}; {len(full)} full-width columns; centreline residual {np.sqrt((resid ** 2).mean()):.1f} px (1/{F} res); '
+width_m = np.median(thick) * FAC * abs(gt[5]) * math.cos(math.radians(42.3))
+log(f'separation-zone pixels {big.sum()}; {len(full)} full-width columns; centreline residual {np.sqrt((resid ** 2).mean()):.1f} px (1/{FAC} res); '
     f'band width ~{width_m:.0f} m (1 nmi = 1,852 m)')
 
 
 def pix2geo(c4, r4):
-    px, py = (c4 + 0.5) * F, (r4 + 0.5) * F
+    px, py = (c4 + 0.5) * FAC, (r4 + 0.5) * FAC
     return osr.CoordinateTransformation(merc, geo).TransformPoint(gt[0] + gt[1] * px + gt[2] * py, gt[3] + gt[4] * px + gt[5] * py)[:2]
 
 

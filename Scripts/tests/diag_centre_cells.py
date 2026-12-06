@@ -12,7 +12,7 @@ m = gdal.GetDriverByName('MEM').Create('', W, H, 1, gdal.GDT_Byte); m.SetGeoTran
 gdal.RasterizeLayer(m, [1], lyr, burn_values=[1]); pipe = m.ReadAsArray().astype(bool)
 cid = {(r['row'], r['col']): r['cell_id'] for r in q("SELECT cell_id, row, col FROM grid.cell")}
 P = {cid[(r, c)] for r, c in zip(*np.nonzero(pipe))}
-gj = q("SELECT ST_AsGeoJSON(geom) g FROM web.analysis_areas WHERE area_id='example:action-area'")[0]['g']
+gj = q("SELECT ST_AsGeoJSON(web.polys(geom)) g FROM science.action_area")[0]['g']     # the pipeline's reference area (TEST-07)
 A = {c for c, f in AA.cells(q, gj, centre=True, ocean_only=False) if f > 0}
 risk = {r['cell_id']: r['value'] for r in q("""SELECT v.cell_id, v.value FROM grid.cell_value v JOIN grid.layer l USING (layer_id)
           WHERE l.variable='risk__risk_index' AND l.period='01'""")}

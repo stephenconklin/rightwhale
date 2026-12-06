@@ -10,7 +10,7 @@ they are NOT to be refined, and they are too coarse for the 5 km grid (s40 drops
 
 Writes Data/raw/inaturalist/inat_eubalaena_glacialis_research_<INAT_PULL>.csv (existing file kept unless FORCE).
 API: https://api.inaturalist.org/v1/observations, 1 request per second (iNaturalist's recommended rate)."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import urllib.request, time
 import pandas as pd

@@ -18,7 +18,7 @@ Validation:
     domain, where the Duke model has values - an independent, effort-corrected density model
 Outputs (Data/processed/sdm/): sdm_suitability_{tg,random}_{season}.tif (0-1 relative suitability; 1 = most like the
 presences), sdm_metrics.csv, sdm_coefficients.csv, sdm_response_curves.csv, sdm_points_summary.csv."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import re, csv, numpy as np, pandas as pd
 from scipy import optimize, stats
@@ -202,7 +202,9 @@ def evaluate(p_tr, b_tr, p_te, b_te):
     blk = lambda df: ((df['r'].values // 20) * 1000 + df['c'].values // 20)
     ub = np.unique(np.r_[blk(p_tr), blk(b_tr)]); fold_of = dict(zip(ub, np.random.default_rng(SEED).integers(0, 5, len(ub))))
     fp = np.array([fold_of[k] for k in blk(p_tr)]); fb = np.array([fold_of[k] for k in blk(b_tr)])
-    a = [auc(predict(*fit(Xp_[fp != k], Xb_[fb != k]), Xp_[fp == k]), predict(*fit(Xp_[fp != k], Xb_[fb != k]), Xb_[fb == k])) for k in range(5)]
+    a = []
+    for k in range(5):                     # one fit per fold (PIPE-21)
+        m_ = fit(Xp_[fp != k], Xb_[fb != k]); a.append(auc(predict(*m_, Xp_[fp == k]), predict(*m_, Xb_[fb == k])))
     return round(float(np.nanmean(a)), 3), round(auc(predict(b_, mu_, sd_, X_of(p_te)), predict(b_, mu_, sd_, X_of(b_te))), 3)
 
 

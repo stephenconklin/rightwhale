@@ -7,7 +7,7 @@ share change (%) = cell's share of the season's total (2010-19) - share (2003-09
 map shows redistribution independent of the total.
 Outputs: change/narw_density_change_{season}_2010s_minus_2000s.tif, narw_density_sharechange_{season}_2010s_minus_2000s_pct.tif,
 narw_density_change_summary.csv (full-coverage cells, mean expected animals per month in them, min/max change)"""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 SEASONS = {'annual': range(1, 13), 'winter_DJF': (12, 1, 2), 'spring_MAM': (3, 4, 5), 'summer_JJA': (6, 7, 8), 'fall_SON': (9, 10, 11)}
 OUTD = PROC + '/change/'; os.makedirs(OUTD, exist_ok=True)

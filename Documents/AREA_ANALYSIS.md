@@ -19,7 +19,7 @@ Limits for drawn shapes: at most 500 vertices, area 1 km² – 2,000,000 km². S
 ## 2. How an area is summarised (method)
 - All results use the 5 km Duke grid (CetMap_NA, equal-area).
 - **Partial cells are weighted by the fraction of the cell inside the area** (exact intersection in the equal-area CRS). The current pipeline counts a cell only if its centre is inside; the example area's totals will change slightly (documented as a method change).
-- **Land is excluded:** only ocean cells (GEBCO depth < 0) count toward area and coverage.
+- **Only cells of the Duke model domain count** (`grid.cell.in_model`, about 45,200 cells) toward ocean area and coverage: the database stores grid values only there (decided 2026-12-06, review PIPE-07). Land, and ocean outside the model (offshore, eastern Scotian Shelf), count as no data. The 5 km grid does not reach the Gulf of St. Lawrence at all.
 - **Coverage is reported with every result:** ocean area, share of it inside the Duke model footprint that month, and for traffic, which AIS source applies (U.S. MarineCadastre or Canadian DFO).
 
 ## 3. Results
@@ -42,13 +42,13 @@ Monthly unless noted. "Expected" always means the model's expected value, not a 
 | Speed-weighted risk | as above × mean P(lethal) of observed speeds (Vanderlaan & Taggart 2007) | index | as above; P(lethal) is per segment, not per vessel-hour |
 | Share of risk inside active SMAs | share of the area's risk in cells inside an SMA that is active that month (active days pro-rated) | % | Compliance is not assumed |
 
-Risk values are only comparable with other areas and months on this dashboard, so the results also give each area's **rank among the ready-made areas** for the same month.
+Risk values are only comparable with other areas and months on this dashboard, so the results also give each area's **rank among the ready-made areas** by annual relative risk per 1,000 km² of ocean (section 8).
 
 ### 3.3 Vessel activity
 | Result | Definition | Units | Notes |
 |---|---|---|---|
 | Vessel transits | area-weighted mean of 2025 AIS mean transits per 100 m cell | transits/yr per 100 m cell | U.S. waters (MarineCadastre); Canadian waters use DFO vessels/day, reported separately (different metric) |
-| Large vessels above 10 kn | share of ≥ 65 ft track segments over 10 kn | % | 2025 AIS tracks; the speed rule's 10 kn limit applies to ≥ 65 ft vessels inside active SMAs |
+| Large vessels above 10.5 kn | share of ≥ 65 ft track segments faster than 10.5 kn | % | 2025 AIS tracks; the speed rule's limit is 10 kn for ≥ 65 ft vessels inside active SMAs. A segment's speed is an average over its length, so 0.5 kn is allowed as a margin (decided 2026-12-06; s17's band keeps the name `seg_ge65ft_over10kn`) |
 | Mean P(lethal), ≥ 65 ft | area-weighted mean | 0–1 | |
 
 ### 3.4 Regulatory and management overlap (not monthly)
@@ -92,10 +92,11 @@ The rules for the wording:
   7. methods summary and data sources with versions;
   8. a footer stating that it is a practice analysis, not a regulatory product.
 - **Data bundle (zip):**
-  - `area.geojson`;
+  - 8 files: `area.geojson`;
   - `monthly_results.csv`;
   - `overlap.csv`;
   - `sightings_by_year.csv`;
+  - `temperature_by_water_year.csv`;
   - `summary.txt` (the summary sentences and caveats);
   - `results.json` (everything, as the API returns it);
   - `README.txt`, with the column definitions, units and sources.
@@ -109,10 +110,10 @@ The rules for the wording:
 | Fixed-gear landings, region-wide | `Scripts/pipeline/s05a_fishing_regionwide.py` → `fishing_*_landings_lbs_2020_2024.tif` (now region-wide), `fishing_gear_coverage_domain.tif` | see "Fixed gear" below |
 | Fixed stressor references | `Scripts/pipeline/s05c_stressors_rangewide.py` → `stressor_*_rangewide_0to1.tif`, `stressor_rangewide_references.csv`, `cumulative_index_rangewide_month*.tif` (map layer) | vessel: 99th percentile of log1p(transits) over all 45,219 model cells; gear: 99th percentile of log1p(landings) over the cells with landings of that gear. `s05` and its outputs are unchanged |
 | Duke uncertainty grids | `s30_load_postgis.py` | se, p05, p95 for 2010–2019 loaded as grid layers |
-| API | `infra/api/app.py` | `GET /api/areas`, `GET /api/area_at?lon=&lat=`, `GET /api/area?id=`, `POST /api/area`, `GET/POST /api/area/bundle`, `GET /report`. Read-only role, 40 s statement limit, 200 kB request limit, names sanitised; bad shapes → 400 with a plain message, time-out → 408 |
+| API | `infra/api/app.py` | `GET /api/areas`, `GET /api/area_at?lon=&lat=`, `GET /api/area?id=`, `POST /api/area`, `GET/POST /api/area/bundle`, `GET /report`. Read-only connections (transaction level) as a least-privilege role; drawn shapes validated in Python before any SQL (lon −100…−30, lat 0…75, ≤ 500 vertices, span ≤ 45° × 30°, finite numbers); request bodies capped at 256 KB by Caddy; 2 analyses at a time per worker (503 when busy), 10 per client per minute (429), 40 s per statement and 90 s per request (408); names sanitised; bad shapes → 400 with a plain message (code review 2026-12-06) |
 | Front end | `static/area.js` (picker, pick-on-map, rectangle, polygon, URL state), `static/area_render.js` (results panel, shared with the report), `static/report.html` (printable report) | |
 
-**Cell weights.** The area (repaired, polygons only, densified every 0.02° so long straight edges follow the earth when reprojected) is cut into pieces and intersected with the grid in the equal-area CRS (SRID 910001). Each cell's weight is the exact share of its area inside. Only ocean cells count (depth < 0, or cell inside the Duke model). Clipped results (inside critical habitat, inside an SMA, inside wind leases) use the same method on area ∩ zone.
+**Cell weights.** The area (repaired, polygons only, densified every 0.02° so long straight edges follow the earth when reprojected) is cut into pieces and intersected with the grid in the equal-area CRS (SRID 910001). Each cell's weight is the exact share of its area inside. Only cells of the Duke model domain count (`in_model`). Clipped results (inside critical habitat, inside an SMA, inside wind leases) use the same method on area ∩ zone.
 
 **Speed.** Ready-made areas come from the catalog (about 0.02 s). A drawn area is computed live (about 0.3 s through the API for a 7,000 km² box).
 
@@ -125,7 +126,7 @@ The rules for the wording:
 - **Large vessels above 10 kn inside active SMAs** uses only months when the SMA is active all month. In part-month zones the monthly AIS speeds mix the in-season and out-of-season halves; the first version showed May at 35% for Cape Cod Bay, almost all from the open second half. The whole-area figure (all months) is reported separately.
 - **Share of risk inside active SMAs** pro-rates each zone by its active days in the month (e.g. a zone active 1–15 May counts at 15/31).
 - **Off-grid areas** (e.g. most of the DFO habitat areas in Canada outside the Duke model) are not an error: the results give overlap and sightings and say the grid results are empty.
-- **Rank** compares the area's annual relative risk per 1,000 km² of ocean with the ready-made areas that are on the grid (75 of 88); 1 = highest. It is not a ranking of all possible areas.
+- **Rank** compares the area's annual relative risk per 1,000 km² of ocean with the ready-made areas that are on the grid (85 of 98); 1 = highest. It is not a ranking of all possible areas.
 - **Fixed-gear data** were first sampled only for the 2,197 example-area cells. Since 2026-12-05 they cover the whole U.S. Northeast/Mid-Atlantic (step 05a; next subsection). Results give the share of the area with gear data; where there is none, gear is left out of the cumulative index and the summary says that this does not mean there is no gear.
 - **Gear reference changed** with the region-wide data: the 99th percentile of log1p(landings) over cells with landings of that gear (previously over the 2,197 example-area cells, zeros included). Gear stressor values, and so the cumulative index, changed for every area.
 - **Rounding:** results are stored at 4 significant figures.
@@ -165,7 +166,7 @@ The checks found that the existing pipeline steps don't all count cells the same
 | s18 | counts a cell in an active SMA only if > 50% inside and active | part-month zones drop out: up to 1.6 pp (speed-weighted share), 1.0 pp (vessels > 10 kn) |
 
 ## 9. Checks
-`Scripts/tests/run_area_checks.sh` runs the engine tests, s35, rebuilds the API and runs the API tests. Results: `Data/_verify/area_analysis_tests.csv` and `.log`.
+`Scripts/tests/run_area_checks.sh` runs the engine tests (as the read-only role), s35, rebuilds the API and runs the API tests, and exits non-zero if any part fails. Results: `Data/_verify/area_analysis_tests.csv` (written as each check runs) and `.log`. Latest (2026-12-06, after the code-review fixes): engine 35 PASS + 3 NOTE, API 15/15.
 | Test | Check | Result |
 |---|---|---|
 | T1 | example area vs pipeline (s02, s03, s15, s18b): whales, shares, 95th percentiles, risk, SMA share; gear part of the cumulative index vs a numpy sum over s05's cells | all within rounding (≤ 0.05 whales; ≤ 0.7 pp; gear 0.016%) |
@@ -177,10 +178,12 @@ The checks found that the existing pipeline steps don't all count cells the same
 | T7 | area-fraction vs centre counting, example area | 0.25% (boundary cells only) |
 | T8 | too many vertices; too small; bow-tie shape | clear errors; bow-tie repaired |
 | T9 | summary sentences: present; "probability" never used for the risk index | 0 offending sentences |
-| T10 | whole grid SMA shares vs GDAL exact reference (risk, speed-weighted risk, vessels > 10 kn); vs s15/s18 as notes | ≤ 0.07 pp; notes as in section 8 |
+| T10 | whole grid SMA shares vs GDAL exact reference (risk, speed-weighted risk, vessels > 10.5 kn); vs s15/s18 as notes | ≤ 0.07 pp; notes as in section 8 |
 | T12 | shipping approach corridors: Boston corridor whales vs an independent SQL sum over its cells; whole cells; a single lane drawn as an area gets the narrow-area caveat | 0.007%; 0% partly covered; lane 100% partly covered, caveat shown |
 | T13 | temperature by water year: whole grid vs the 5 km rasters; Gulf of Maine deep box, deep-water series vs the s20 regional series (native grid); deep-water sentence only when ≥ 5% of the area is deeper than 150 m | see `Data/_verify/area_analysis_tests.csv` |
 | T11 | fixed gear: whole-grid landings = raster sums; Roseway Basin (Canada) has no gear data and says so; example area fully covered | sums exact (0.000%); grid coverage 52.6% of ocean area; Roseway 0%; example area 100% |
-| A1–A11 | API: list, precomputed area, area at a point, drawn area, errors (400), name sanitising, zip contents (7 files, 12 monthly rows), drawn-shape zip, report page, drawn ready-made area vs stored | all pass; drawn vs stored 0.07% |
+| T10b | monthly speed-weighted risk has values in exactly the cells of plain risk, every month (review PIPE-04) | 0 cells differ |
+| T14 | Cape Cod Bay SMA: area iNaturalist count = records of the map's iNaturalist layer inside it (review API-05) | equal |
+| A1–A15 | API: list, precomputed area, area at a point, drawn area, errors (400), name sanitising, zip contents (8 files, 12 monthly rows), drawn-shape zip, report page, drawn ready-made area vs stored, all modelled waters; every ready-made area opens (A13), no overlap share above 100% (A14), 7 malformed shapes → 400 (A15) | 15/15 (2026-12-06); drawn vs stored 0.07% |
 
 Browser checks (built-in browser, 2026-12-05): picker, pick-on-map (4 choices at one point), rectangle, polygon (double-click, Enter, first point, Backspace, Esc), Area results tab, Scenario tab using the selected area, report for a ready-made area and for a drawn area (8 charts, no page errors), zip download for a drawn area.

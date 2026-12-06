@@ -7,13 +7,17 @@ Endpoints (all GET, JSON):
   /api/sma_coverage                 monthly share of risk inside active U.S. SMAs (plain and speed-weighted)
   /api/compliance?zone              share of >= 65 ft vessel distance above 10 / 12 kn per season (NOAA metrics, 2008-2026)
   /api/ch_units                     expected whales and traffic per critical-habitat unit and month
-  /api/runs                         load history (catalog.runs)
+  /api/runs                         load history (catalog.runs: id, times, vintage, status)
+Area analysis (POST /api/area, /api/area/bundle) is limited per worker: 2 analyses at a time, 10 per client per minute,
+a whole-request deadline and a per-statement timeout; drawn shapes are validated before any SQL (code review SEC-02/04).
+/api/docs and /api/openapi.json are served only with API_DOCS=1 (SEC-11).
 """
-import os, json, functools, urllib.parse, urllib.request
-from contextlib import contextmanager
+import os, json, functools, urllib.parse, urllib.request, time, math, threading, ipaddress, collections
+from contextlib import contextmanager, asynccontextmanager
 import psycopg
 from psycopg.rows import dict_row
-from fastapi import FastAPI, HTTPException, Query, Body
+from psycopg_pool import ConnectionPool, PoolTimeout
+from fastapi import FastAPI, HTTPException, Query, Body, Request
 from fastapi.responses import FileResponse, Response
 import io, zipfile, re
 import area_analysis as AA
@@ -21,7 +25,27 @@ from fastapi.staticfiles import StaticFiles
 
 DSN = (f"host={os.environ.get('PGHOST', 'db')} port={os.environ.get('PGPORT', '5432')} dbname={os.environ['POSTGRES_DB']} "
        f"user={os.environ['POSTGRES_USER']} password={os.environ['POSTGRES_PASSWORD']}")
-app = FastAPI(title='North Atlantic Right Whale Exposure Explorer API', docs_url='/api/docs', openapi_url='/api/openapi.json')
+DOCS = os.environ.get('API_DOCS') == '1'
+
+
+def _configure(con):
+    con.read_only = True                     # every transaction on these connections is READ ONLY (API-01)
+
+
+# one small pool per worker (3 workers x 8 + Martin's 8 stay well under Postgres's 100 connections; SEC-04)
+POOL = ConnectionPool(DSN, kwargs={'row_factory': dict_row, 'options': '-c default_transaction_read_only=on'},
+                      configure=_configure, min_size=1, max_size=8, timeout=15, open=False)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    POOL.open(wait=False)
+    yield
+    POOL.close()
+
+
+app = FastAPI(title='North Atlantic Right Whale Exposure Explorer API', lifespan=lifespan, redoc_url=None,
+              docs_url='/api/docs' if DOCS else None, openapi_url='/api/openapi.json' if DOCS else None)
 
 
 @app.middleware('http')
@@ -35,9 +59,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 @contextmanager
 def db():
-    with psycopg.connect(DSN, row_factory=dict_row) as con:
-        con.execute('SET default_transaction_read_only = on')
-        yield con
+    try:
+        with POOL.connection() as con:
+            yield con
+    except PoolTimeout:
+        raise HTTPException(503, 'the server is busy; try again in a moment')
 
 
 def q(sql, *args):
@@ -47,14 +73,14 @@ def q(sql, *args):
 
 @app.get('/api/health')
 def health():
-    r = q('SELECT max(vintage) AS vintage, count(*) AS layers FROM grid.layer')[0]
+    r = q('SELECT grid.current_vintage() AS vintage, count(*) AS layers FROM grid.layer WHERE vintage = grid.current_vintage()')[0]
     return {'ok': True, **r}
 
 
 @app.get('/api/layers')
 def layers():
     rows = q('SELECT variable, array_agg(period ORDER BY period) AS periods, max(units) AS units FROM grid.layer '
-             'WHERE vintage = (SELECT max(vintage) FROM grid.layer) GROUP BY variable ORDER BY variable')
+             'WHERE vintage = grid.current_vintage() GROUP BY variable ORDER BY variable')
     return rows
 
 
@@ -65,8 +91,8 @@ def layer_stats(variable: str, period: str = 'annual'):
           'percentile_cont(ARRAY[0.1,0.25,0.5,0.75,0.9,0.95,0.99]) WITHIN GROUP (ORDER BY v.value) FILTER (WHERE v.value > 0.001 * m.mx) AS qpos, '
           'max(abs(v.value)) AS maxabs FROM grid.cell_value v JOIN grid.layer l USING (layer_id), '
           '(SELECT max(v2.value) AS mx FROM grid.cell_value v2 JOIN grid.layer l2 USING (layer_id) WHERE l2.variable = %s AND l2.period = %s '
-          ' AND l2.vintage = (SELECT max(vintage) FROM grid.layer)) m '
-          'WHERE l.variable = %s AND l.period = %s AND l.vintage = (SELECT max(vintage) FROM grid.layer) GROUP BY m.mx', variable, period, variable, period)
+          ' AND l2.vintage = grid.current_vintage()) m '
+          'WHERE l.variable = %s AND l.period = %s AND l.vintage = grid.current_vintage() GROUP BY m.mx', variable, period, variable, period)
     if not r or not r[0]['n']:
         raise HTTPException(404, 'no such layer')
     return r[0]
@@ -75,14 +101,14 @@ def layer_stats(variable: str, period: str = 'annual'):
 @app.get('/api/cell')
 def cell(cell_id: int, variable: str):
     return q('SELECT l.period, v.value FROM grid.cell_value v JOIN grid.layer l USING (layer_id) '
-             'WHERE v.cell_id = %s AND l.variable = %s AND l.vintage = (SELECT max(vintage) FROM grid.layer) ORDER BY l.period',
+             'WHERE v.cell_id = %s AND l.variable = %s AND l.vintage = grid.current_vintage() ORDER BY l.period',
              cell_id, variable)
 
 
 @app.get('/api/layer_cog')
 def layer_cog(variable: str, period: str = 'annual'):
     """COG path (inside the TiTiler container) for a grid layer, for the low-zoom raster view."""
-    r = q('SELECT vintage, source_path FROM grid.layer WHERE variable = %s AND period = %s AND vintage = (SELECT max(vintage) FROM grid.layer)', variable, period)
+    r = q('SELECT vintage, source_path FROM grid.layer WHERE variable = %s AND period = %s AND vintage = grid.current_vintage()', variable, period)
     if not r: raise HTTPException(404, 'no such layer')
     v, src = r[0]['vintage'], r[0]['source_path'] or ''
     if variable.startswith(('duke_density_', 'duke_cv_')):
@@ -141,17 +167,26 @@ def ch_units():
 
 @app.get('/api/runs')
 def runs():
-    return q('SELECT run_id, started, finished, vintage, git_commit, status, notes FROM catalog.runs ORDER BY run_id')
+    return q('SELECT run_id, started, finished, vintage, status FROM catalog.runs ORDER BY run_id')
 
 
 # ---------------- area analysis (Documents/AREA_ANALYSIS.md; engine: area_analysis.py, shared with pipeline step s35) ----------------
+class Deadline(Exception):
+    """The whole analysis ran past its deadline."""
+
+
 @contextmanager
-def area_q(timeout_s=40):
-    """One read-only connection per request with a statement time limit; yields q(sql, params) for area_analysis."""
-    with psycopg.connect(DSN, row_factory=dict_row) as con:
-        con.execute('SET default_transaction_read_only = on')
-        con.execute(f"SET statement_timeout = '{int(timeout_s)}s'")
-        yield lambda sql, params=(): con.execute(sql, params).fetchall()
+def area_q(timeout_s=40, deadline_s=90):
+    """One pooled read-only connection with a per-statement time limit (SET LOCAL: this transaction only) and a
+    deadline for the whole request; yields q(sql, params) for area_analysis."""
+    t0 = time.monotonic()
+    with db() as con:
+        con.execute(f"SET LOCAL statement_timeout = '{int(timeout_s)}s'")
+
+        def qf(sql, params=()):
+            if time.monotonic() - t0 > deadline_s: raise Deadline()
+            return con.execute(sql, params).fetchall()
+        yield qf
 
 
 def _rank(qf, res):
@@ -169,7 +204,7 @@ def areas():
     """Ready-made areas for the picker, grouped, with bounding boxes."""
     return q("""SELECT a.area_id, a.name, a.grp, a.ord, round(a.area_km2::numeric, 1) AS area_km2, c.on_grid,
                        ST_XMin(e) AS x0, ST_YMin(e) AS y0, ST_XMax(e) AS x1, ST_YMax(e) AS y1
-                FROM web.analysis_areas a LEFT JOIN results.area_catalog c USING (area_id), LATERAL ST_Envelope(a.geom) e
+                FROM web.analysis_areas a JOIN results.area_catalog c USING (area_id), LATERAL ST_Envelope(a.geom) e   -- only areas s35 computed (API-04)
                 ORDER BY a.ord, a.name""")
 
 
@@ -196,28 +231,106 @@ def area_get(id: str):
     return res
 
 
-def _compute(body):
-    g = body.get('geometry') if isinstance(body, dict) else None
-    if not g or g.get('type') not in ('Polygon', 'MultiPolygon'): raise HTTPException(400, 'send {"geometry": a GeoJSON Polygon or MultiPolygon}')
+# ---- drawn shapes: validated in Python before any SQL (SEC-02, API-07)
+LON_RANGE, LAT_RANGE = (-100.0, -30.0), (0.0, 75.0)     # NW Atlantic study region, Gulf of St. Lawrence included
+MAX_SPAN = (45.0, 30.0)                                  # degrees of longitude, latitude
+
+
+def _bad(msg): raise HTTPException(400, msg)
+
+
+def clean_geometry(g):
+    """A GeoJSON Polygon/MultiPolygon with finite lon/lat inside the study region, at most AA.MAX_VERTICES points, rings
+    closed (an open ring is closed here); returns the cleaned geometry or raises HTTPException(400)."""
+    if not isinstance(g, dict) or g.get('type') not in ('Polygon', 'MultiPolygon'):
+        _bad('send {"geometry": a GeoJSON Polygon or MultiPolygon}')
+    c = g.get('coordinates')
+    polys = [c] if g['type'] == 'Polygon' else c
+    if not isinstance(polys, list) or not polys: _bad('the shape has no coordinates')
+    out, xs, ys, n = [], [], [], 0
+    for poly in polys:
+        if not isinstance(poly, list) or not poly: _bad('each polygon needs at least one ring')
+        rings = []
+        for ring in poly:
+            if not isinstance(ring, list) or len(ring) < 3: _bad('each ring needs at least three points')
+            pts = []
+            for p in ring:
+                if (not isinstance(p, list) or len(p) < 2 or
+                        any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in p[:2])):
+                    _bad('coordinates must be [longitude, latitude] numbers')
+                x, y = float(p[0]), float(p[1])
+                if not (math.isfinite(x) and math.isfinite(y)): _bad('coordinates must be finite numbers')
+                if not (LON_RANGE[0] <= x <= LON_RANGE[1] and LAT_RANGE[0] <= y <= LAT_RANGE[1]):
+                    _bad(f'the shape must lie within {LON_RANGE[0]:.0f} to {LON_RANGE[1]:.0f} longitude and '
+                         f'{LAT_RANGE[0]:.0f} to {LAT_RANGE[1]:.0f} latitude')
+                pts.append([x, y]); xs.append(x); ys.append(y)
+            if pts[0] != pts[-1]: pts.append(pts[0])
+            if len(pts) < 4: _bad('each ring needs at least three distinct points')
+            n += len(pts); rings.append(pts)
+            if n > AA.MAX_VERTICES: _bad(f'the shape has more than {AA.MAX_VERTICES} vertices')
+        out.append(rings)
+    if max(xs) - min(xs) > MAX_SPAN[0] or max(ys) - min(ys) > MAX_SPAN[1]:
+        _bad(f'the shape spans more than {MAX_SPAN[0]:.0f} degrees of longitude or {MAX_SPAN[1]:.0f} of latitude')
+    return {'type': g['type'], 'coordinates': out[0] if g['type'] == 'Polygon' else out}
+
+
+# ---- limits on the expensive endpoints (SEC-04): per worker process
+SLOTS = threading.BoundedSemaphore(2)                    # analyses running at once
+RATE_N, RATE_S = 10, 60                                  # analyses per client per minute
+_hits, _hits_lock = collections.defaultdict(collections.deque), threading.Lock()
+
+
+def client_key(request):
+    """Right-most public address in X-Forwarded-For (ngrok adds the client; Caddy keeps it from private proxies),
+    else the socket peer. Spoofed entries sit further left and are ignored."""
+    xff = [s.strip() for s in request.headers.get('x-forwarded-for', '').split(',') if s.strip()]
+    for a in reversed(xff):
+        try:
+            if ipaddress.ip_address(a).is_global: return a
+        except ValueError:
+            continue
+    return request.client.host if request.client else 'unknown'
+
+
+def rate_check(request):
+    k, now = client_key(request), time.monotonic()
+    with _hits_lock:
+        d = _hits[k]
+        while d and now - d[0] > RATE_S: d.popleft()
+        if len(d) >= RATE_N: raise HTTPException(429, 'too many area analyses from this address; wait a minute')
+        d.append(now)
+        if len(_hits) > 10_000:                          # forget idle clients
+            for kk in [kk for kk, dd in _hits.items() if not dd or now - dd[-1] > RATE_S]: del _hits[kk]
+
+
+def _compute(body, request):
+    if not isinstance(body, dict): _bad('send {"geometry": a GeoJSON Polygon or MultiPolygon}')
+    g = clean_geometry(body.get('geometry'))
     gj = json.dumps(g)
-    if len(gj) > 200_000: raise HTTPException(400, 'the shape is too large to send (over 200 kB)')
+    if len(gj) > 200_000: _bad('the shape is too large to send (over 200 kB)')
     name = re.sub(r'[^\w .,()\-/]', '', str(body.get('name') or 'Drawn area'))[:80] or 'Drawn area'
+    rate_check(request)
+    if not SLOTS.acquire(blocking=False): raise HTTPException(503, 'the server is busy with other analyses; try again in a minute')
     try:
         with area_q() as qf:
             res = AA.summarize(qf, gj, name=name, area_id=None, kind='drawn')
             res['rank'] = _rank(qf, res)
     except AA.AreaError as e:
         raise HTTPException(400, str(e))
-    except psycopg.errors.QueryCanceled:
+    except (psycopg.errors.QueryCanceled, Deadline):
         raise HTTPException(408, 'the analysis took too long; try a smaller or simpler shape')
+    except (psycopg.DataError, psycopg.InternalError):    # e.g. PostGIS rejects a self-crossing shape it cannot repair
+        raise HTTPException(400, 'the shape could not be read; draw it again')
+    finally:
+        SLOTS.release()
     res['geometry'] = g
     return res, gj
 
 
 @app.post('/api/area')
-def area_post(body: dict = Body(...)):
+def area_post(request: Request, body: dict = Body(...)):
     """Results for a drawn area: body {"geometry": GeoJSON Polygon/MultiPolygon, "name": optional}."""
-    return _compute(body)[0]
+    return _compute(body, request)[0]
 
 
 def _zip(res, gj):
@@ -237,8 +350,8 @@ def area_bundle_get(id: str):
 
 
 @app.post('/api/area/bundle')
-def area_bundle_post(body: dict = Body(...)):
-    res, gj = _compute(body)
+def area_bundle_post(request: Request, body: dict = Body(...)):
+    res, gj = _compute(body, request)
     return _zip(res, gj)
 
 

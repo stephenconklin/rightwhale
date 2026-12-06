@@ -15,7 +15,7 @@ Requests are cached row by row in Data/raw/fishing_footprints (the run resumes a
 Outputs: cumulative/fishing_{pot_lobster,pot_other,gillnet_sink}_landings_lbs_2020_2024.tif (now region-wide; step 05
 still uses only the action-area cells), cumulative/fishing_gear_coverage_domain.tif (1 = covered),
 cumulative/fishing_regionwide_summary.csv. Verification mode rebuilds from the cache and spot-checks SPOT_CELLS cells live."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import random, threading, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -173,7 +173,8 @@ if todo:
 
 missing = sum((int(rr[k]), int(cc[k]), p) not in done for k in np.where(hit)[0] for p in range(4))
 if missing:
-    log(f'INCOMPLETE: {missing} points still missing; run s05a again to finish. No rasters written.')
+    # raise, so run_all stops instead of letting s05/s05c reuse stale rasters (code review PIPE-01)
+    raise RuntimeError(f'INCOMPLETE: {missing} points still missing; run s05a again to finish. No rasters written.')
 else:
     REFD = PROJ + '/Data/_verify/fishing_step05_actionarea/'      # step 05's action-area values (2026-12-04), kept for this check
     prev = {nm: read(REFD + F('fishing').format(name=nm).split('/')[-1]) if os.path.exists(REFD + F('fishing').format(name=nm).split('/')[-1]) else None
