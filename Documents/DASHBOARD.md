@@ -24,8 +24,8 @@ Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<varia
 The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells made tiles of up to 1.4 MB there, and as vector cells from zoom 7. Clicking the map at any zoom shows the cell's values across months (`/api/cell_at`).
 
 ## Tabs
+- **Area bar** (above the tabs, every tab): pick, click or draw an area (see "Area box above the tabs").
 - **Map** (current state, 2026-12-06; the sections below record how it grew):
-  - **Area box:** pick, click or draw an area (see "Area analysis").
   - **56 grid layers** in groups: whale density, uncertainty (CV), relative risk, vessel traffic and speed, cumulative index (range-wide), fixed-gear landings and coverage, temperature (with significance fading), bathymetry, SDM v1.
   - Period picker; colour classes are quantiles of non-zero values above 0.1% of the maximum, or a diverging scale centred on 0.
   - **25 overlays in five collapsible groups** (with open/closed chevrons and counts), including two source images. Hand-made layers carry an **unofficial** tag.
@@ -179,3 +179,6 @@ The eight temperature regions are simple lon/lat boxes drawn for this project (s
 
 ## Temperature analysis boxes replaced by a temperature-by-year chart (2026-12-06)
 The eight temperature analysis boxes are no longer on the dashboard (overlay, labels, area picker); they stay in the pipeline behind the regional temperature tables. Instead, every area's results and report have **Ocean temperature by water year**: GLORYS12 bottom and surface temperature for WY2004–2026, plus bottom temperature in water deeper than 150 m where the area has any. The data zip has `temperature_by_water_year.csv`. Ready-made areas: 98.
+
+## Area box above the tabs (2026-12-06)
+"Analyze an area" moved from the Map tab to a bar above the tabs, pinned with them while the sidebar scrolls, on every tab. It holds the area picker, Pick on map / Draw rectangle / Draw polygon / Clear, and the current area's name with Results, Report (PDF) and Data (zip). Choosing or drawing an area shows the Area results tab, except on the Scenario tab, which stays and redraws for the new area; a link with an area (`?area=`, `?g=`) keeps the tab the link asks for. The summary card on the Map tab and the duplicate report/zip links on the Area results tab are gone.

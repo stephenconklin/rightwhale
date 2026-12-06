@@ -115,7 +115,7 @@
   }
 
   // ---------- selection -> results
-  async function select(sel) {
+  async function select(sel, fromUrl = false) {     // fromUrl: opened from a link, so stay on the tab the link asked for
     S.sel = sel; setUrl(); $('a-card').style.display = 'none';
     if (sel.id) $('area-sel').value = sel.id; else $('area-sel').value = '';
     status(sel.id ? 'Loading results…' : 'Analysing the drawn area (a few seconds)…');
@@ -130,17 +130,19 @@
       S.res = res; showSel(res.geometry);
       if (S.keepView) S.keepView = false; else map.fitBounds(bboxOf(res.geometry), { padding: 60, maxZoom: 9, duration: 600 });
       $('a-name').textContent = res.area.name;
-      $('a-summary').textContent = res.summary.slice(0, 2).join(' ');
+      $('a-summary').textContent = '';
       const ovOn = id => { const c = $('ov-' + id); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); const d = c && c.closest('details'); if (d) d.open = true; } };
       if (res.area.kind === 'port') {               // show the lanes inside the stepped analysis outline
         ovOn('ship');
-        $('a-summary').textContent = 'Cyan outline: the analysis area (whole 5 km cells the lanes cross); brown lines: the lanes. ' + $('a-summary').textContent;
+        $('a-summary').textContent = 'Cyan outline: the analysis area (whole 5 km cells the lanes cross); brown lines: the lanes.';
       } else if (res.area.kind === 'tss') ovOn('tss');
       $('a-report').href = '/report?' + linkParams();
       $('a-card').style.display = ''; status('');
       AreaRender.renderArea($('area-results'), res, { weights: weights() });
       $('area-empty').style.display = 'none';
-      if (document.querySelector('nav button[data-tab="scenario"]').classList.contains('on')) drawScenarioArea();
+      const tab = t => document.querySelector(`nav button[data-tab="${t}"]`);
+      if (tab('scenario').classList.contains('on')) drawScenarioArea();   // Scenario stays put and redraws for the new area
+      else if (!fromUrl && !tab('area').classList.contains('on')) tab('area').click();   // otherwise show the results
     } catch (err) { status('Could not analyse the area: ' + err.message, true); }
   }
   function clear() {
@@ -172,7 +174,7 @@
         catch (e) { $('cum-note').textContent = 'Could not load the default area: ' + e.message; return; }
         if (S.res) return drawScenarioArea();         // an area was chosen while loading
       }
-      res = S.def; note = ' No area is chosen on the Map tab, so this shows all modelled waters (the whole 5 km grid); choose or draw an area to see its index.';
+      res = S.def; note = ' No area is chosen, so this shows all modelled waters (the whole 5 km grid); choose or draw an area above to see its index.';
     }
     if (!res.cumulative) {
       if (charts['c-cum']) { charts['c-cum'].destroy(); delete charts['c-cum']; }
@@ -207,16 +209,14 @@
     $('a-clear').onclick = clear;
     $('a-open').onclick = () => document.querySelector('nav button[data-tab="area"]').click();
     $('a-zip').onclick = e => { e.preventDefault(); download(); };
-    $('ar-zip2').onclick = e => { e.preventDefault(); download(); };
-    $('ar-report2').onclick = e => { e.preventDefault(); if (S.sel) window.open('/report?' + linkParams(), '_blank'); };
     map.on('mousedown', onDown); map.on('mousemove', onMove); map.on('mouseup', onUp); map.on('click', onClick); map.on('dblclick', onDbl);
     document.addEventListener('keydown', onKey);
     ['wv', 'wg', 'ww'].forEach(k => $(k).addEventListener('input', drawScenarioArea));
     document.querySelector('nav button[data-tab="scenario"]').addEventListener('click', () => setTimeout(drawScenarioArea, 0));
     const p = new URLSearchParams(location.search);
     S.keepView = /^#[\d.]+\/[-\d.]+\/[-\d.]+/.test(HASH0) && (p.has('area') || p.has('g'));
-    if (p.get('area')) select({ id: p.get('area') });
-    else if (p.get('g')) { try { select({ geometry: decodeGeom(p.get('g')), name: 'Drawn area' }); } catch (e) { status('The shape in the link could not be read.', true); } }
+    if (p.get('area')) select({ id: p.get('area') }, true);
+    else if (p.get('g')) { try { select({ geometry: decodeGeom(p.get('g')), name: 'Drawn area' }, true); } catch (e) { status('The shape in the link could not be read.', true); } }
     else if (document.querySelector('nav button[data-tab="scenario"]').classList.contains('on')) drawScenarioArea();   // opened with ?tab=scenario
   }
   window.AreaUI = { init, drawScenarioArea };

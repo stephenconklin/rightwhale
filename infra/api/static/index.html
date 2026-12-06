@@ -52,8 +52,14 @@
   details.ovg > .chk.sub { margin-left:26px; padding-left:8px; border-left:2px solid #c9c4b8; }
   .tag.img { background:#e3f2fd; color:#1565c0; }
   body.wide { grid-template-columns: 620px 1fr; }
-  .areabox { border:1px solid #f0c36d; background:#fffaf0; border-radius:6px; padding:8px 10px 6px; margin-bottom:8px; }
-  .areabox h3 { margin:0 0 6px; }
+  .topbar { position:sticky; top:0; z-index:5; background:#fff; }          /* area box + tabs stay visible while results scroll */
+  .areabox { border-bottom:1px solid #f0c36d; background:#fffaf0; padding:8px 16px 6px; }
+  .areabox h3 { margin:0; white-space:nowrap; font-size:13px; }
+  .areabox .arow { display:flex; align-items:center; gap:8px; }
+  .areabox select { flex:1; min-width:0; }
+  .areabox .btnrow { margin:5px 0 1px; }
+  #a-card { border-top:1px dashed #f0c36d; margin-top:5px; padding-top:4px; }
+  #a-summary:empty { display:none; }
   .btnrow { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 2px; }
   .abtn, .btnrow button, .btnrow a { font:12px inherit; padding:4px 8px; border:1px solid var(--line); border-radius:4px; background:#fff; cursor:pointer; color:var(--ink); text-decoration:none; }
   .btnrow button.on { background:#ffe0b2; border-color:#ff8f00; }
@@ -78,20 +84,21 @@
     <h1>North Atlantic right whale — vessel-strike risk</h1>
     <p>Practice analysis by Stephen Conklin (Conklin Geospatial). Relative indices, not strike probabilities. <span id="vintage"></span></p>
   </header>
-  <nav><button data-tab="map" class="on">Map</button><button data-tab="area">Area results</button><button data-tab="charts">Charts</button><button data-tab="scenario">Scenario</button><button data-tab="about">About</button></nav>
-
-  <section id="tab-map" class="on">
+  <div class="topbar">
     <div class="areabox">
-      <h3>Analyze an area</h3>
-      <select id="area-sel"><option value="">Choose a ready-made area…</option></select>
+      <div class="arow"><h3>Analyze an area</h3><select id="area-sel" aria-label="Choose a ready-made area"><option value="">Choose a ready-made area…</option></select></div>
       <div class="btnrow"><button id="a-pick" data-mode="pick">Pick on map</button><button id="a-rect" data-mode="rect">Draw rectangle</button><button id="a-poly" data-mode="poly">Draw polygon</button><button id="a-clear">Clear</button></div>
       <div class="note" id="a-status"></div>
       <div id="a-card" style="display:none">
-        <b id="a-name"></b>
+        <div class="arow"><b id="a-name"></b></div>
         <p class="note" id="a-summary"></p>
-        <div class="btnrow"><button id="a-open">Full results</button><a id="a-report" target="_blank" rel="noopener">Report (PDF)</a><a id="a-zip" href="#">Data (zip)</a></div>
+        <div class="btnrow"><button id="a-open">Results</button><a id="a-report" target="_blank" rel="noopener">Report (PDF)</a><a id="a-zip" href="#">Data (zip)</a></div>
       </div>
     </div>
+  <nav><button data-tab="map" class="on">Map</button><button data-tab="area">Area results</button><button data-tab="charts">Charts</button><button data-tab="scenario">Scenario</button><button data-tab="about">About</button></nav>
+  </div>
+
+  <section id="tab-map" class="on">
     <label for="layer">Grid layer (5 km)</label>
     <select id="layer"></select>
     <label for="period">Period</label>
@@ -107,8 +114,7 @@
   </section>
 
   <section id="tab-area">
-    <div class="btnrow"><a id="ar-report2" href="#">Printable report (PDF)</a><a id="ar-zip2" href="#">Download data (zip)</a></div>
-    <p class="note" id="area-empty">Choose a ready-made area, pick one on the map, or draw a rectangle or polygon on the Map tab. Results appear here: expected whales, relative strike risk, vessel traffic and speed, the cumulative index, overlap with management areas, sightings and ocean conditions, each with what it means and what it does not.</p>
+    <p class="note" id="area-empty">Choose a ready-made area, pick one on the map, or draw a rectangle or polygon with the controls above. Results appear here: expected whales, relative strike risk, vessel traffic and speed, the cumulative index, overlap with management areas, sightings and ocean conditions, each with what it means and what it does not.</p>
     <div id="area-results"></div>
   </section>
 
@@ -129,7 +135,7 @@
 
   <section id="tab-scenario">
     <h3>Cumulative-index weights</h3>
-    <p class="note">Index = expected whales × (w<sub>vessel</sub>·vessel traffic + w<sub>gear</sub>·fixed fishing gear + w<sub>wind</sub>·wind leases), stressors scaled 0–1 against fixed range-wide references, summed over the area chosen on the Map tab. Default weights 1, 1, 0.3 (stated assumptions).</p>
+    <p class="note">Index = expected whales × (w<sub>vessel</sub>·vessel traffic + w<sub>gear</sub>·fixed fishing gear + w<sub>wind</sub>·wind leases), stressors scaled 0–1 against fixed range-wide references, summed over the area chosen above. Default weights 1, 1, 0.3 (stated assumptions).</p>
     <label>Vessel traffic <span id="wv-v">1</span></label><input id="wv" type="range" min="0" max="3" step="0.1" value="1">
     <label>Fixed fishing gear <span id="wg-v">1</span></label><input id="wg" type="range" min="0" max="3" step="0.1" value="1">
     <label>Wind leases <span id="ww-v">0.3</span></label><input id="ww" type="range" min="0" max="3" step="0.1" value="0.3">
