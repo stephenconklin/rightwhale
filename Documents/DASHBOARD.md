@@ -173,3 +173,6 @@ Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALY
 
 ## Example area removed (2026-12-06)
 The mock Section 7 "example project area" is gone from the dashboard: area picker, overlay, polygon label, Scenario default, the two example-area cumulative-index layers, and the unused `/api/action_area` and `/api/cumulative` endpoints. It stays in the pipeline (`science.action_area`, Figures 3–5, s02–s05 outputs) as the reference area that the tests compare the engine with. The Scenario tab now defaults to **All modelled waters** (`all:model-domain`), a ready-made area covering the whole grid, which is not ranked and not listed by pick-on-map.
+
+## Temperature analysis boxes labelled as examples (2026-12-06)
+The eight temperature regions are simple lon/lat boxes drawn for this project (s20, 2026-12-04), not official boundaries. On the dashboard they are now "Temperature analysis boxes (examples, not official boundaries)" with an **example** tag in the overlay list, "(example box)" on their map labels, "(example analysis box)" in the area picker, an explaining popup, a note on the About tab, and a sentence in their area results and reports. Their area ids (`region:…`) are unchanged, so old links still work.

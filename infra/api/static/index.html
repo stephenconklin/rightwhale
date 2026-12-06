@@ -145,6 +145,7 @@
       <li>Risk values are relative rankings (whales × traffic), not strike or mortality probabilities.</li>
       <li>The density model covers U.S. waters and Canadian basins only in Aug–Sep; it does not cover the Gulf of St. Lawrence.</li>
       <li>Layers marked <span class="tag">unofficial</span> were digitized or typed by hand from published documents (DFO 2025 important habitat, pre-2007 Boston lanes, Canada 2026 zones).</li>
+      <li>Layers marked <span class="tag">example</span> are simple analysis boxes drawn for this project (the temperature analysis boxes), not official boundaries.</li>
       <li>Monthly traffic spreads the annual transit count by each cell's monthly share of AIS track segments.</li>
       <li>Sightings (OBIS) reflect survey effort as well as whales.</li>
       <li>Temperature change and trend layers can fade cells where the change is not statistically significant (p ≥ 0.05): Welch t-test between eras, or the trend's slope test with an autocorrelation adjustment. With many cells, about 5% pass by chance, so isolated specks mean little; GLORYS is a model, not observations.</li>
@@ -237,7 +238,7 @@ const OVERLAYS = [
     ['==', ['get', 'version'], 'as digitized']],
   ['dfo2', 'DFO 2025 important habitat (isobath-refined)', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#bf360c','line-width':1.2,'line-dasharray':[3,1]}, false, true,
     ['==', ['get', 'version'], 'isobath-refined']],
-  ['regions', 'Temperature analysis regions', 'temperature_regions', 'line', {'line-color':'#6a1b9a','line-width':1,'line-dasharray':[1,1]}, false],
+  ['regions', 'Temperature analysis boxes (examples, not official boundaries)', 'temperature_regions', 'line', {'line-color':'#6a1b9a','line-width':1,'line-dasharray':[1,1]}, false, 'example'],
   ['footprint', 'Duke model footprint (cells modeled Jun–Aug)', 'duke_model_footprint_jja', 'line', {'line-color':'#37474f','line-width':1.2}, false],
   ['seafeat', 'Seafloor feature lines and areas (GEBCO)', 'undersea_shapes', 'line', {'line-color':'#4f7f93','line-width':1,'line-dasharray':[2,1]}, false],
   ['wind', 'BOEM wind lease areas', 'wind_leases_boem', 'line', {'line-color':'#2e7d32','line-width':1.3}, false],
@@ -295,7 +296,7 @@ map.on('load', async () => {
     map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12 });
     map.addLayer({ id, type, source: id, 'source-layer': src, paint, layout: { visibility: vis ? 'visible' : 'none' }, ...(filter ? { filter } : {}) });
     const d = document.createElement('div'); d.className = 'chk';
-    d.innerHTML = `<input type="checkbox" id="ov-${id}" ${vis ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${label}${unoff ? '<span class="tag">unofficial</span>' : ''}</label>`;
+    d.innerHTML = `<input type="checkbox" id="ov-${id}" ${vis ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${label}${unoff ? `<span class="tag">${unoff === true ? 'unofficial' : unoff}</span>` : ''}</label>`;
     d.querySelector('input').onchange = e => { const v = e.target.checked ? 'visible' : 'none';
       map.setLayoutProperty(id, 'visibility', v); if (map.getLayer('lbl-' + id)) map.setLayoutProperty('lbl-' + id, 'visibility', v); };
     box.appendChild(d);
@@ -342,6 +343,7 @@ map.on('load', async () => {
     ship: p => `${p.themelayer}${p.objnam ? ': ' + p.objnam : ''}`,
     sma: p => `${p.zone_name} SMA: ${p.rule || ''} ${p.start_mmdd || ''}–${p.end_mmdd || ''}`,
     ca: p => `${p.zone_name}: ${p.rule || ''} ${p.start_mmdd || ''}–${p.end_mmdd || ''}`,
+    regions: p => `${p.region}: example analysis box (a simple lon/lat box drawn for the temperature summaries; not an official boundary)`,
   };
   for (const [lid, fmt] of Object.entries(POPUP)) {
     map.on('click', lid, e => { if (window.AREA_MODE && AREA_MODE()) return; const d = document.createElement('div'); d.style.fontSize = '12px';

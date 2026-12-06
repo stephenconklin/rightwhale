@@ -429,6 +429,11 @@ def sentences(r):
         else:
             out.append('There are no fixed-gear data for this area (the Fishing Footprints cover U.S. waters from Maine to North Carolina), '
                        'so the cumulative index here leaves gear out; that does not mean there is no gear.')
+    if r['area'].get('kind') == 'region':
+        out.append('This is an example analysis box: a simple longitude/latitude box drawn for this project\'s temperature summaries, '
+                   'not an official or management boundary.' +
+                   (' The temperature summaries for this box use only cells deeper than 150 m; the results here cover the whole box.'
+                    if '>150 m' in (r['area'].get('name') or '') else ''))
     if r['area'].get('kind') == 'port':
         out.append('This shipping approach corridor is every 5 km grid cell that the routing measures (traffic lanes, separation zones, '
                    'precautionary areas, recommended routes or fairways) cross, so it includes whales and vessels near the lanes as well as in them; '

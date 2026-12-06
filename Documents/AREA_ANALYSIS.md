@@ -9,7 +9,7 @@ Sections 1–5 define every number (definition, units, uncertainty, "what it is 
 ## 1. Choosing an area
 | Way | Areas |
 |---|---|
-| Pick from a list | all modelled waters (the whole grid); shipping approach corridors (16 ports) and the Boston TSS corridors before/after 2007; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); temperature analysis regions; DFO 2025 habitat areas (unofficial) |
+| Pick from a list | all modelled waters (the whole grid); shipping approach corridors (16 ports) and the Boston TSS corridors before/after 2007; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); temperature analysis boxes (examples drawn for this project, labelled as such); DFO 2025 habitat areas (unofficial) |
 | Click a shape on the map | any of the above while its overlay is on |
 | Draw | polygon or rectangle on the map |
 | Share | the area goes in the link (`?area=sma:cape-cod-bay`, or the drawn shape) |
