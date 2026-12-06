@@ -4,6 +4,8 @@ GLORYS12 bottom and surface temperature, water years 2004-2026 (Oct 2003 - Sep 2
 Inputs: Data/raw/glorys/glorys12_{bottomT,sst}_monthly_2003_2020.nc and *_2021_2026-09.nc (cmems_mod_glo_phy_my_0.083deg_P1M-m).
 Outputs (Data/processed/temperature/):
   {var}_wy_means_2004_2026_native.tif          23 bands, water-year means (band i = WY2003+i)
+  {var}_wy_mean_5km_cetmap_wy<YYYY>.tif          each water-year mean on the 5 km Duke grid (bilinear), for the area
+                                                analysis's temperature-by-year chart (loaded by s30 with period wy<YYYY>)
   {var}_trend_2004_2026_C_per_decade_*.tif     OLS slope, degC per decade
   {var}_trend_2004_2026_pvalue_*.tif           two-sided p, effective n corrected for lag-1 autocorrelation (Santer et al. 2000)
   {var}_recent_change_wy2021_2026_vs_wy2011_2020_*.tif
@@ -97,6 +99,12 @@ def run():
     for var in ('bottomT', 'sst'):
         Y, gt, prj = wy_means(var)
         write(OUT + f'{var}_wy_means_{YTAG}_native.tif', Y, gt, prj)
+        tmp = OUT + f'_{var}_wy_means_5km_tmp.tif'; regrid(OUT + f'{var}_wy_means_{YTAG}_native.tif', like5, tmp)
+        t5 = gdal.Open(tmp)
+        for i, wy in enumerate(WY, 1):                # one file per water year on the 5 km grid
+            b = t5.GetRasterBand(i); a5 = b.ReadAsArray().astype(np.float64); a5[a5 == b.GetNoDataValue()] = np.nan
+            write_tif(OUT + f'{var}_wy_mean_5km_cetmap_wy{wy}.tif', a5)
+        t5 = None; os.remove(tmp)
         s, p = trend(Y)
         rec = np.nanmean(Y[WY >= RECENT_WY_START], axis=0) - np.nanmean(Y[(WY >= BASE_WY[0]) & (WY <= BASE_WY[1])], axis=0)
         for tag, arr in ((f'trend_{YTAG}_C_per_decade', s), (f'trend_{YTAG}_pvalue', p), (f'recent_change_{RTAG}', rec)):

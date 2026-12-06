@@ -33,7 +33,8 @@ V = {  # grid variables used (layer names in grid.layer)
     'D_w': 'cumulative__stressor_wind_lease_rangewide_0to1',
     'lob': 'cumulative__fishing_pot_lobster_landings_lbs_2020_2024', 'pot': 'cumulative__fishing_pot_other_landings_lbs_2020_2024',
     'gill': 'cumulative__fishing_gillnet_sink_landings_lbs_2020_2024',
-    'depth': 'covariates__cov_depth_m_5km', 'slope': 'covariates__cov_slope_deg_5km', 'shelf': 'covariates__cov_dist_shelfbreak200_km_5km',
+    'depth': 'covariates__cov_depth_m_5km',
+    'bt_wy': 'temperature__bottomt_wy_mean_5km_cetmap', 'st_wy': 'temperature__sst_wy_mean_5km_cetmap', 'slope': 'covariates__cov_slope_deg_5km', 'shelf': 'covariates__cov_dist_shelfbreak200_km_5km',
     'bt_tr': 'temperature__bottomt_trend_2004_2026_c_per_decade_5km_cetmap', 'bt_p': 'temperature__bottomt_trend_2004_2026_pvalue_5km_cetmap',
     'st_tr': 'temperature__sst_trend_2004_2026_c_per_decade_5km_cetmap', 'st_p': 'temperature__sst_trend_2004_2026_pvalue_5km_cetmap',
     'bt_rc': 'temperature__bottomt_recent_change_wy2021_2026_vs_wy2011_202', 'st_rc': 'temperature__sst_recent_change_wy2021_2026_vs_wy2011_2020_5k',
@@ -310,6 +311,28 @@ def grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre=False):
         'bottom_temp_change_eras_c': _r(_mean(a, V['bt_ch']), 2), 'surface_temp_change_eras_c': _r(_mean(a, V['st_ch']), 2),
         'temperature_coverage_pct': _r(100 * _cov(a, V['bt_tr'], 'all', focean), 1)}
     res['sdm'] = {s: _r(_mean(a, V['sdm_' + s]), 3) for s in SEASONS}
+    res['environment']['temperature_by_water_year'] = temperature_series(q, a, cl, vintage)
+
+
+DEEP_M = 150.0   # the deep-water series uses cells deeper than this (the Gulf of Maine deep-basin warming is a deep-water signal)
+
+
+def temperature_series(q, a, cl, vintage):
+    """Area-weighted GLORYS12 bottom and surface temperature for each water year (Oct-Sep), plus bottom temperature over the
+    area's cells deeper than DEEP_M when it has any. Values are means of the 5 km cells (bilinear from the 1/12 degree model)."""
+    wys = sorted({p for p in a.get(V['bt_wy'], {})}, key=lambda p: int(p[2:]))
+    if not wys: return None
+    ids = [c for c, _ in cl]
+    deep = q("""SELECT v.cell_id FROM grid.cell_value v JOIN grid.layer l USING (layer_id)
+                 WHERE l.variable = %s AND l.vintage = %s AND v.cell_id = ANY(%s) AND v.value <= %s""", (V['depth'], vintage, ids, -DEEP_M))
+    dset = {r['cell_id'] for r in deep}
+    cld = [(c, f) for c, f in cl if c in dset]
+    ad = agg(q, cld, vintage, [V['bt_wy']]) if cld else {}
+    fo = sum(f for _, f in cl) or 1.0
+    rows = [{'water_year': int(p[2:]), 'bottom_c': _r(_mean(a, V['bt_wy'], p), 2), 'surface_c': _r(_mean(a, V['st_wy'], p), 2),
+             'bottom_deep_c': _r(_mean(ad, V['bt_wy'], p), 2) if cld else None} for p in wys]
+    return {'rows': rows, 'deep_threshold_m': DEEP_M, 'deep_share_pct': _r(100 * sum(f for _, f in cld) / fo, 1),
+            'note': 'GLORYS12 reanalysis (a data-assimilating model), water years Oct-Sep; area-weighted means of 5 km cells.'}
 
 
 
@@ -429,11 +452,6 @@ def sentences(r):
         else:
             out.append('There are no fixed-gear data for this area (the Fishing Footprints cover U.S. waters from Maine to North Carolina), '
                        'so the cumulative index here leaves gear out; that does not mean there is no gear.')
-    if r['area'].get('kind') == 'region':
-        out.append('This is an example analysis box: a simple longitude/latitude box drawn for this project\'s temperature summaries, '
-                   'not an official or management boundary.' +
-                   (' The temperature summaries for this box use only cells deeper than 150 m; the results here cover the whole box.'
-                    if '>150 m' in (r['area'].get('name') or '') else ''))
     if r['area'].get('kind') == 'port':
         out.append('This shipping approach corridor is every 5 km grid cell that the routing measures (traffic lanes, separation zones, '
                    'precautionary areas, recommended routes or fairways) cross, so it includes whales and vessels near the lanes as well as in them; '
@@ -450,6 +468,13 @@ def sentences(r):
     if e and e['bottom_temp_trend_c_per_decade'] is not None:
         out.append(f"Bottom water (GLORYS12 model) changed by {e['bottom_temp_trend_c_per_decade']:+.2f} °C per decade on average over WY2004–2026; "
                    f"the trend is statistically significant on {_f(e['bottom_trend_significant_pct'], '.0f')}% of the area.")
+    ts = (e or {}).get('temperature_by_water_year')
+    if ts and (ts.get('deep_share_pct') or 0) >= 5:
+        dr = [x for x in ts['rows'] if x['bottom_deep_c'] is not None]
+        if dr:
+            pk = max(dr, key=lambda x: x['bottom_deep_c']); last = dr[-1]
+            out.append(f"In the part of this area deeper than {ts['deep_threshold_m']:.0f} m ({math.floor(ts['deep_share_pct'] + 0.5)}% of it), bottom water was warmest in "
+                       f"WY{pk['water_year']} ({pk['bottom_deep_c']:.1f} °C) and was {last['bottom_deep_c']:.1f} °C in WY{last['water_year']} (GLORYS12 model).")
     return out
 
 
@@ -492,6 +517,8 @@ summary.txt              plain-language summary, caveats and sources
 monthly_results.csv      one row per month (definitions below)
 overlap.csv              overlap with management and ocean-use areas (km2 and % of the area)
 sightings_by_year.csv    sighting records by year and source
+temperature_by_water_year.csv  GLORYS12 bottom and surface temperature (°C) per water year (Oct-Sep), area-weighted; bottom_deep_c =
+                         cells deeper than 150 m only (empty if the area has none)
 results.json             every result, as returned by the dashboard API
 
 Method
@@ -577,4 +604,9 @@ def bundle_files(res, geojson):
     buf = io.StringIO(); w = _csv.writer(buf); w.writerow(['year', 'survey_and_other', 'inaturalist', 'happywhale', 'acoustic_detection_days'])
     for r in res['sightings']['by_year']: w.writerow([r['year'], r['survey_other'], r['inaturalist'], r['happywhale'], r['acoustic_days']])
     files['sightings_by_year.csv'] = buf.getvalue()
+    ts = (res.get('environment') or {}).get('temperature_by_water_year')
+    if ts:
+        buf = io.StringIO(); w = _csv.writer(buf); w.writerow(['water_year', 'bottom_c', 'surface_c', 'bottom_deep_c'])
+        for x in ts['rows']: w.writerow([x['water_year'], x['bottom_c'], x['surface_c'], '' if x['bottom_deep_c'] is None else x['bottom_deep_c']])
+        files['temperature_by_water_year.csv'] = buf.getvalue()
     return files

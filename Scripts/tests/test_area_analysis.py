@@ -17,6 +17,7 @@ Writes PASS/FAIL rows to Data/_verify/area_analysis_tests.csv and exits 1 if any
   T9  summary sentences exist and never call the risk index a probability
   T10 the whole grid vs the pipeline's domain-wide SMA figures (s15, s18)
   T12 shipping approach corridors: whole cells, whales vs an independent cell sum; a single lane gets the narrow-area caveat
+  T13 temperature by water year: whole grid vs the rasters; deep-water series vs the s20 regional series
   T11 fixed gear: whole-grid landings = raster sums; a Canadian zone has no gear data and says so; reference area fully covered
 """
 import os, sys, csv, json, time, math
@@ -278,6 +279,27 @@ lane = q("SELECT ST_AsGeoJSON(ST_GeometryN(geom, 1)) AS g FROM regulatory.shippi
 rl2 = AA.summarize(q, lane, name='Boston inbound lane', limit=False)
 check('T12', 'single traffic lane drawn as an area: narrow-area caveat shown', rl2['area']['narrow'] and any('only partly covers' in s_ for s_ in rl2['summary']),
       f"partial share {rl2['area']['partial_cell_share_pct']}%")
+
+# ---------------- T13  temperature by water year
+TD = ROOT + '/Data/processed/temperature/'
+tsw = rd['environment']['temperature_by_water_year']
+worst = 0.0
+for wy in (2004, 2015, 2026):
+    a5 = rd_(TD + f'bottomT_wy_mean_5km_cetmap_wy{wy}.tif')[R, Cc]
+    want = float(np.nanmean(a5)); got = next(x['bottom_c'] for x in tsw['rows'] if x['water_year'] == wy)
+    worst = max(worst, abs(got - want))
+check('T13', 'whole grid: water-year bottom temperature = mean of the 5 km rasters (WY2004, 2015, 2026)', worst < 0.011 and len(tsw['rows']) == 23,
+      f'max abs diff {worst:.3f} °C; {len(tsw["rows"])} water years')
+gom = q("SELECT ST_AsGeoJSON(geom) AS g FROM science.temperature_regions WHERE region LIKE 'Gulf of Maine deep%%'")[0]['g']
+rg = AA.summarize(q, gom, name='GoM deep box', limit=False)['environment']['temperature_by_water_year']
+ser = {int(r['water_year']): float(r['mean_C']) for r in csv.DictReader(open(TD + 'regional_temperature_wy_series.csv'))
+       if r['variable'] == 'bottomT' and r['region'].startswith('Gulf of Maine deep')}
+dd = [abs(x['bottom_deep_c'] - ser[x['water_year']]) for x in rg['rows'] if x['bottom_deep_c'] is not None and x['water_year'] in ser]
+check('T13', 'Gulf of Maine deep box: deep-water series vs s20 regional series (native 1/12 deg grid, GEBCO 1 km depths)',
+      len(dd) == 23 and max(dd) < 0.35, f'max abs diff {max(dd):.2f} °C over {len(dd)} years (different grids and depth sources)')
+ex_ts = rc['environment']['temperature_by_water_year']
+check('T13', 'reference area: series present; summary mentions deep water only when >= 5% is deeper than 150 m',
+      ex_ts is not None and ((ex_ts['deep_share_pct'] or 0) >= 5) == any('deeper than 150 m' in s_ for s_ in rc['summary']), f"deep share {ex_ts['deep_share_pct']}%")
 
 with open(ROOT + '/Data/_verify/area_analysis_tests.csv', 'a', newline='') as fh: csv.writer(fh).writerows(RES)
 n_fail = sum(r[3] == 'FAIL' for r in RES)

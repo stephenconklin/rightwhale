@@ -160,9 +160,11 @@ def grid_rasters():
             if (d.RasterXSize, d.RasterYSize) != (W, H) or max(abs(a - b) for a, b in zip(d.GetGeoTransform(), GT)) > 1e-6: continue
             rel = os.path.relpath(p, SRC); stem = rel[:-4].replace('/', '__')
             mm = re.match(r'(.*)_month(\d\d)$', stem) or re.match(r'(.*)_(\d{4})_(\d\d)$', stem)
+            wym = re.match(r'(.*)_(wy\d{4})$', stem)                              # ..._wyYYYY: water-year layers
             for b in range(1, d.RasterCount + 1):
                 bn = d.GetRasterBand(b).GetDescription() if d.RasterCount > 1 else ''
-                if mm: var, per = mm.group(1), mm.group(mm.lastindex)          # ..._monthMM or ..._YYYY_MM
+                if wym: var, per = wym.group(1), wym.group(2)
+                elif mm: var, per = mm.group(1), mm.group(mm.lastindex)        # ..._monthMM or ..._YYYY_MM
                 elif stem.endswith(('_annual', '_annual_sum')): var, per = stem, 'annual'
                 else: var, per = stem, 'all'
                 if bn: var = f'{var}__{pg_ident(bn)}'

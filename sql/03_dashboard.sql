@@ -127,8 +127,6 @@ SELECT row_number() OVER ()::int AS gid, * FROM (
   UNION ALL
   SELECT 'survey', location, ST_LineInterpolatePoint(ST_GeometryN(geom, 1), 0.5) FROM science.nefsc_aerial_survey_lines
   UNION ALL
-  SELECT 'regions', region || ' (example box)', web.label_point(geom) FROM science.temperature_regions
-  UNION ALL
   SELECT 'seafeat', name || ' ' || type, ST_LineInterpolatePoint(ST_GeometryN(geom, 1), 0.5) FROM reference.ref_undersea_features_gebco_lines
   UNION ALL
   SELECT 'seafeat', name || ' ' || type, web.label_point(geom) FROM reference.ref_undersea_features_gebco_polygons
@@ -243,8 +241,6 @@ SELECT * FROM (
   SELECT 'wind:' || web.slug(lease_number), 'wind', coalesce(nullif(max(project_name_1), '') || ' (' || lease_number || ')', lease_number || ' (' || max(company) || ')'),
          'Wind leases', 4, web.polys(ST_Union(ST_MakeValid(geom))) FROM regulatory.wind_leases_boem    -- some leases have several rows
   WHERE ST_Intersects(geom, ST_MakeEnvelope(-82, 24, -60, 47, 4326)) GROUP BY lease_number
-  UNION ALL
-  SELECT 'region:' || web.slug(region), 'region', region || ' (example analysis box)', 'Temperature analysis boxes (examples, not official boundaries)', 5, web.polys(geom) FROM science.temperature_regions
   UNION ALL
   SELECT 'ca:' || web.slug(zone_name), 'ca', 'Canada 2026: ' || zone_name, 'Canadian speed zones (2026, unofficial)', 6, web.polys(geom)
   FROM regulatory.speed_zones_ca_tc_2026

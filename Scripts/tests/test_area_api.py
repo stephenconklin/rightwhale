@@ -31,7 +31,7 @@ st, er, _ = post('/api/area', {'geometry': {'type': 'Point', 'coordinates': [-70
 st, er, _ = post('/api/area', {'geometry': box(-70.6, 41.8, -70.0, 42.2), 'name': '<script>alert(1)</script>'})
 check('A7', 'area name is sanitised', st == 200 and '<' not in er['area']['name'], repr(er['area']['name']))
 s, h, b = get('/api/area/bundle?id=sma:cape-cod-bay', raw=True); z = zipfile.ZipFile(io.BytesIO(b)); names = set(z.namelist())
-need = {'area.geojson', 'results.json', 'summary.txt', 'README.txt', 'monthly_results.csv', 'overlap.csv', 'sightings_by_year.csv'}
+need = {'area.geojson', 'results.json', 'summary.txt', 'README.txt', 'monthly_results.csv', 'overlap.csv', 'sightings_by_year.csv', 'temperature_by_water_year.csv'}
 rows = list(csv.reader(io.StringIO(z.read('monthly_results.csv').decode())))
 check('A8', 'GET bundle: zip with all files; 12 monthly rows', s == 200 and need <= names and len(rows) == 13 and 'zip' in h.get('content-type', h.get('Content-Type', '')), f"{sorted(names)}; {len(rows) - 1} rows")
 st, b, h = post('/api/area/bundle', {'geometry': box(-70.6, 41.8, -70.0, 42.2), 'name': 'Test box'}, raw=True)

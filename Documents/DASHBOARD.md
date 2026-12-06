@@ -134,7 +134,7 @@ How the panel behaves:
 ## Area analysis (pick or draw an area)
 Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALYSIS.md.
 - **Choose an area** (box at the top of the sidebar):
-  - **Picker:** 106 ready-made areas in groups (all modelled waters, shipping corridors, Boston TSS before/after, U.S. SMAs, Canada 2026 zones, critical habitat, wind leases singly or by state, temperature regions, DFO 2025 habitat).
+  - **Picker:** 98 ready-made areas in groups (all modelled waters, shipping corridors, Boston TSS before/after, U.S. SMAs, Canada 2026 zones, critical habitat, wind leases singly or by state, temperature regions, DFO 2025 habitat).
   - **Pick on map:** click a point; if several areas contain it, a list appears.
   - **Rectangle:** drag.
   - **Polygon:** click the vertices. Finish with a double-click, Enter or a click on the first point. Backspace removes the last point and Esc cancels.
@@ -176,3 +176,6 @@ The mock Section 7 "example project area" is gone from the dashboard: area picke
 
 ## Temperature analysis boxes labelled as examples (2026-12-06)
 The eight temperature regions are simple lon/lat boxes drawn for this project (s20, 2026-12-04), not official boundaries. On the dashboard they are now "Temperature analysis boxes (examples, not official boundaries)" with an **example** tag in the overlay list, "(example box)" on their map labels, "(example analysis box)" in the area picker, an explaining popup, a note on the About tab, and a sentence in their area results and reports. Their area ids (`region:…`) are unchanged, so old links still work.
+
+## Temperature analysis boxes replaced by a temperature-by-year chart (2026-12-06)
+The eight temperature analysis boxes are no longer on the dashboard (overlay, labels, area picker); they stay in the pipeline behind the regional temperature tables. Instead, every area's results and report have **Ocean temperature by water year**: GLORYS12 bottom and surface temperature for WY2004–2026, plus bottom temperature in water deeper than 150 m where the area has any. The data zip has `temperature_by_water_year.csv`. Ready-made areas: 98.

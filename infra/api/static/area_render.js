@@ -169,6 +169,20 @@
         ['SDM v1 suitability (target-group), winter / spring / summer / fall',
          ['winter_djf', 'spring_mam', 'summer_jja', 'fall_son'].map(k => sig(res.sdm[k], 2)).join(' / ') + ' <span class="ar-note">(learning exercise, 0–1)</span>'],
       ].map(([k, x]) => [esc(k), x]), 'ar-table ar-kv');
+      const ts = e.temperature_by_water_year;
+      if (ts && ts.rows && ts.rows.length) {
+        const deep = (ts.deep_share_pct || 0) > 0 && ts.rows.some(x => x.bottom_deep_c != null);
+        const ds = [
+          { label: 'Bottom, whole area', data: ts.rows.map(x => x.bottom_c), borderColor: '#1565c0', backgroundColor: '#1565c0', pointRadius: 2 },
+          { label: 'Surface, whole area', data: ts.rows.map(x => x.surface_c), borderColor: '#ef6c00', backgroundColor: '#ef6c00', pointRadius: 2 }];
+        if (deep) ds.push({ label: `Bottom, water deeper than ${ts.deep_threshold_m} m (${pct(ts.deep_share_pct, 0)} of the area)`,
+          data: ts.rows.map(x => x.bottom_deep_c), borderColor: '#0d1b4c', backgroundColor: '#0d1b4c', borderDash: [5, 3], pointRadius: 2 });
+        chart(se, 'Ocean temperature by water year (October–September)',
+          'GLORYS12 reanalysis (a data-assimilating model), area-weighted means of the 5 km cells. Water year 2026 = Oct 2025–Sep 2026.' +
+          (deep ? '' : ' No part of this area is deeper than ' + ts.deep_threshold_m + ' m.'),
+          { type: 'line', data: { labels: ts.rows.map(x => 'WY' + String(x.water_year).slice(2)), datasets: ds },
+            options: { scales: { y: { title: { display: true, text: '°C' } } } } }, 200);
+      }
     }
 
     // caveats and sources

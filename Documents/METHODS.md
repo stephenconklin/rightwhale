@@ -155,3 +155,6 @@ Step 05a reads NOAA Fishing Footprints 2020–2024 landings (lobster pots, other
 
 ### Shipping approach corridors (2026-12-06)
 Port routing measures (NOAA ENC traffic lanes, separation zones, precautionary areas, recommended routes, safety fairways) are grouped by port, and each corridor is the set of whole 5 km cells they cross, because the lanes are narrower than the grid and cell averages would understate traffic inside a lane-shaped area. Definitions and checks: AREA_ANALYSIS.md.
+
+### Temperature by water year for any area (2026-12-06)
+s20 now also writes each water-year mean (WY2004–2026, bottom and surface) on the 5 km grid; the area analysis averages them over an area, and over its cells deeper than 150 m. The eight hand-drawn temperature regions remain the basis of the regional tables (s10, s20) but are no longer offered on the dashboard.

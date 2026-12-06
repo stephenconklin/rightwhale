@@ -9,7 +9,7 @@ Sections 1–5 define every number (definition, units, uncertainty, "what it is 
 ## 1. Choosing an area
 | Way | Areas |
 |---|---|
-| Pick from a list | all modelled waters (the whole grid); shipping approach corridors (16 ports) and the Boston TSS corridors before/after 2007; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); temperature analysis boxes (examples drawn for this project, labelled as such); DFO 2025 habitat areas (unofficial) |
+| Pick from a list | all modelled waters (the whole grid); shipping approach corridors (16 ports) and the Boston TSS corridors before/after 2007; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); DFO 2025 habitat areas (unofficial). (The eight temperature analysis boxes were offered until 2026-12-06; see section 8.) |
 | Click a shape on the map | any of the above while its overlay is on |
 | Draw | polygon or rectangle on the map |
 | Share | the area goes in the link (`?area=sma:cape-cod-bay`, or the drawn shape) |
@@ -104,8 +104,8 @@ The rules for the wording:
 | Part | File | What it does |
 |---|---|---|
 | Engine | `infra/api/area_analysis.py` | One module shared by the API and the pipeline: geometry checks, cell weights, all results, summary sentences, caveats, sources, zip contents |
-| Ready-made areas | `sql/03_dashboard.sql`: `web.analysis_areas`, 106 areas (2026-12-06): all modelled waters 1, U.S. SMAs 10, critical habitat units 4, Canada 2026 zones 10, wind leases 39, wind leases by state 12, temperature regions 8, DFO 2025 habitat 4, shipping corridors 16, Boston TSS corridors 2 | `web.mgmt_pieces`: critical habitat, SMA and wind-lease shapes cut into 7,254 pieces of ≤ 128 vertices for fast clipping |
-| Precomputed results | `Scripts/pipeline/s35_area_catalog.py` → `results.area_catalog` (one JSON per ready-made area; ~100 s for 106) | s35 re-computes one stored area (Cape Cod Bay SMA) and checks it equals the stored result |
+| Ready-made areas | `sql/03_dashboard.sql`: `web.analysis_areas`, 98 areas (2026-12-06): all modelled waters 1, U.S. SMAs 10, critical habitat units 4, Canada 2026 zones 10, wind leases 39, wind leases by state 12, DFO 2025 habitat 4, shipping corridors 16, Boston TSS corridors 2 | `web.mgmt_pieces`: critical habitat, SMA and wind-lease shapes cut into 7,254 pieces of ≤ 128 vertices for fast clipping |
+| Precomputed results | `Scripts/pipeline/s35_area_catalog.py` → `results.area_catalog` (one JSON per ready-made area; ~100 s for 98) | s35 re-computes one stored area (Cape Cod Bay SMA) and checks it equals the stored result |
 | Fixed-gear landings, region-wide | `Scripts/pipeline/s05a_fishing_regionwide.py` → `fishing_*_landings_lbs_2020_2024.tif` (now region-wide), `fishing_gear_coverage_domain.tif` | see "Fixed gear" below |
 | Fixed stressor references | `Scripts/pipeline/s05c_stressors_rangewide.py` → `stressor_*_rangewide_0to1.tif`, `stressor_rangewide_references.csv`, `cumulative_index_rangewide_month*.tif` (map layer) | vessel: 99th percentile of log1p(transits) over all 45,219 model cells; gear: 99th percentile of log1p(landings) over the cells with landings of that gear. `s05` and its outputs are unchanged |
 | Duke uncertainty grids | `s30_load_postgis.py` | se, p05, p95 for 2010–2019 loaded as grid layers |
@@ -150,6 +150,11 @@ The rules for the wording:
 - **Also:** the two Boston TSS corridors (pre-2007 and current, 2.5 nmi each side of the centreline) are ready-made areas for the before/after comparison. Annual relative risk per 1,000 km²: pre-2007 256.8, current 165.6.
 - **Narrow-area caveat:** any area (drawn ones too) with more than half of its ocean area in cells it covers by less than 98% gets a sentence saying traffic and risk may be understated (`partial_cell_share_pct`, `narrow` in the results).
 
+### Temperature by water year (2026-12-06)
+- **What:** for any area, GLORYS12 bottom and surface temperature for each water year (October–September) 2004–2026, area-weighted over its 5 km cells, plus bottom temperature over the part deeper than 150 m when there is one (with its share of the area). Shown as a chart in the area results and report, in `temperature_by_water_year.csv` in the data zip, and as a summary sentence (warmest year and latest year in the deep part) when at least 5% of the area is deeper than 150 m.
+- **Data:** s20 writes each water-year mean on the 5 km grid (bilinear from the 1/12° model, as the other 5 km temperature layers); s30 loads them as `temperature__{bottomt,sst}_wy_mean_5km_cetmap` with periods `wy2004`…`wy2026`. Depth from the 5 km GEBCO covariate.
+- **Replaces** the eight temperature analysis boxes on the dashboard. The boxes were drawn for the first regional temperature summaries (s10, s20, 2026-12-04) and remain in the pipeline (`science.temperature_regions`, `regional_temperature_*.csv`), which the written temperature findings cite. On the dashboard they duplicated official areas and drawable shapes and were arbitrary; the yearly series now works for any area instead.
+
 ### Pipeline steps use different cell methods
 The checks found that the existing pipeline steps don't all count cells the same way. The engine uses exact fractions throughout. The differences are small and recorded here rather than changed in the pipeline:
 | Step | Method | Effect |
@@ -174,6 +179,7 @@ The checks found that the existing pipeline steps don't all count cells the same
 | T9 | summary sentences: present; "probability" never used for the risk index | 0 offending sentences |
 | T10 | whole grid SMA shares vs GDAL exact reference (risk, speed-weighted risk, vessels > 10 kn); vs s15/s18 as notes | ≤ 0.07 pp; notes as in section 8 |
 | T12 | shipping approach corridors: Boston corridor whales vs an independent SQL sum over its cells; whole cells; a single lane drawn as an area gets the narrow-area caveat | 0.007%; 0% partly covered; lane 100% partly covered, caveat shown |
+| T13 | temperature by water year: whole grid vs the 5 km rasters; Gulf of Maine deep box, deep-water series vs the s20 regional series (native grid); deep-water sentence only when ≥ 5% of the area is deeper than 150 m | see `Data/_verify/area_analysis_tests.csv` |
 | T11 | fixed gear: whole-grid landings = raster sums; Roseway Basin (Canada) has no gear data and says so; example area fully covered | sums exact (0.000%); grid coverage 52.6% of ocean area; Roseway 0%; example area 100% |
 | A1–A11 | API: list, precomputed area, area at a point, drawn area, errors (400), name sanitising, zip contents (7 files, 12 monthly rows), drawn-shape zip, report page, drawn ready-made area vs stored | all pass; drawn vs stored 0.07% |
 

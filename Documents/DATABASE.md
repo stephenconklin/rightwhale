@@ -49,10 +49,11 @@ python3 setup_db.py              # first time only: writes .env (random password
 ## Area analysis tables (`sql/03_dashboard.sql`, s35)
 | Object | Holds |
 |---|---|
-| `web.analysis_areas` | 88 ready-made areas: `area_id` (`kind:slug`), kind, name, group, order, geometry (4326). Kinds: example 1, sma 10, ca 10, ch 4, wind 39 (grouped by lease number), windstate 12 (state names normalised), region 8, dfo 4, port 16, tss 2 (106 in all) |
+| `web.analysis_areas` | 88 ready-made areas: `area_id` (`kind:slug`), kind, name, group, order, geometry (4326). Kinds: example 1, sma 10, ca 10, ch 4, wind 39 (grouped by lease number), windstate 12 (state names normalised), region 8, dfo 4, port 16, tss 2, all 1 (98 in all; the example area and the 8 temperature regions were removed 2026-12-06) |
 | `web.mgmt_pieces` | critical habitat, SMA (all and per zone, key `sma:<zone>`) and wind-lease shapes, subdivided to ≤ 128 vertices in SRID 910001 (7,254 pieces), for fast clipping |
 | `web.port_corridor_def`, `web.port_lanes`, `web.port_corridors`, view `web.v_port_lanes_unassigned` | shipping approach corridors: definitions (envelope, layers), the grouped routing pieces (with ENC fids), the whole-cell corridor polygons; unassigned pieces (should be none) |
 | `results.area_catalog` | one row per ready-made area: area and ocean km², on_grid, annual risk per 1,000 km², peak expected whales, full results (`summary` jsonb), vintage, computed_at |
+| grid layers `temperature__{bottomt,sst}_wy_mean_5km_cetmap`, periods `wy2004`…`wy2026` | GLORYS12 water-year means on the 5 km grid (s20), for the area analysis's temperature-by-year chart |
 | grid layers `duke_*_se`, `_p05`, `_p95` (2010–2019) | Duke standard error and 5th/95th percentiles, used for the uncertainty ranges |
 
 ## Example queries
