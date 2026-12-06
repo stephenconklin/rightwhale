@@ -15,9 +15,9 @@ Updated 2026-12-06. Phases 0–5 are done; the work now turns from building to p
 | 0 Foundations | versions file, headless runner (`rw.sh`), git, promotion of the scripted outputs, all steps in the pipeline | README, VERIFICATION.md |
 | 1 Data gaps | G1 researched, G2 closed (DFO rasters), G7 monthly traffic, G13 DMA snapshots; NOAA speed-zone metrics and the 2022 proposal added; request drafts written | DATA_GAPS.md, DATA_REQUESTS.md |
 | 2 PostGIS | schema, loader (s30), COGs (s31), views (s32), PostGIS project copy (s33) | DATABASE.md |
-| 3 Dashboard | map (58 grid layers, 27 overlays in groups, labels), charts, scenario, about; read-only role | DASHBOARD.md |
+| 3 Dashboard | map (56 grid layers, 25 overlays in groups, labels), charts, scenario, about; read-only role | DASHBOARD.md |
 | 4 SDM v1 | presence–background (target-group vs random), spatial-block CV, temporal test, Duke benchmark; maps and response curves on the dashboard | SDM.md |
-| 5 Area analysis | pick one of 98 ready-made areas (all modelled waters, SMAs, critical habitat, wind leases, Canadian zones, DFO habitat, 16 shipping approach corridors, Boston TSS before/after 2007) or draw one; whales with uncertainty, relative risk, vessel speeds, gear, cumulative index, overlap, sightings, environment and temperature by water year; summary sentences, printable report, data zip; tests T1–T12 and A1–A11 | AREA_ANALYSIS.md |
+| 5 Area analysis | pick one of 98 ready-made areas (all modelled waters, SMAs, critical habitat, wind leases, Canadian zones, DFO habitat, 16 shipping approach corridors, Boston TSS before/after 2007) or draw one; whales with uncertainty, relative risk, vessel speeds, gear, cumulative index, overlap, sightings, environment and temperature by water year; summary sentences, printable report, data zip; tests T1–T13 and A1–A12 | AREA_ANALYSIS.md |
 | 5a Fixed gear region-wide | NOAA Fishing Footprints for all U.S. waters Maine–North Carolina (s05a); range-wide stressors and cumulative index (s05c) | AREA_ANALYSIS.md, "Fixed gear" |
 
 ## Next

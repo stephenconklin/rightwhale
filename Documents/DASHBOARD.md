@@ -26,9 +26,9 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 ## Tabs
 - **Map** (current state, 2026-12-06; the sections below record how it grew):
   - **Area box:** pick, click or draw an area (see "Area analysis").
-  - **58 grid layers** in groups: whale density, uncertainty (CV), relative risk, vessel traffic and speed, cumulative index (range-wide), fixed-gear landings and coverage, temperature (with significance fading), bathymetry, SDM v1.
+  - **56 grid layers** in groups: whale density, uncertainty (CV), relative risk, vessel traffic and speed, cumulative index (range-wide), fixed-gear landings and coverage, temperature (with significance fading), bathymetry, SDM v1.
   - Period picker; colour classes are quantiles of non-zero values above 0.1% of the maximum, or a diverging scale centred on 0.
-  - **27 overlays in five collapsible groups** (with open/closed chevrons and counts), including two source images. Hand-made layers carry an **unofficial** tag.
+  - **25 overlays in five collapsible groups** (with open/closed chevrons and counts), including two source images. Hand-made layers carry an **unofficial** tag.
   - Labels for states/provinces, places, seafloor features and overlay polygons.
 - **Charts:**
   - (The action-area chart moved to the **Area results** tab; see "Area analysis" below.)
