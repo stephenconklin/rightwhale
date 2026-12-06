@@ -6,6 +6,7 @@
   ref_us_eez_maritime_boundaries    NOAA Office of Coast Survey U.S. Maritime Limits & Boundaries MapServer/3 (as downloaded)
   ref_states_provinces_ne10m        Natural Earth 10m state/province polygons of USA and CAN (name, postal, country, type), for labels
   ref_undersea_features_gebco       GEBCO/IHO undersea feature names, points (D12), for labels
+  ref_undersea_features_gebco_lines/_polygons  GEBCO/IHO undersea feature lines (canyons, channels) and areas (D12 layers 1-2)
   ref_places_labels                 42 hand-placed label points (incl. 2 country labels) (Data/raw/reference/place_labels_handplaced.csv), approximate
   wind_leases_boem                  BOEM wind lease outlines (D07), as downloaded
   shipping_regs_enc                 NOAA ENC Direct shipping lanes, TSS, precautionary areas, fairways, ATBA, PSSA (D06)
@@ -61,6 +62,9 @@ add_features(sp, [(_multi(f.geometry().intersection(clipr)), [f['name'], f['post
 write_layer(sp, 'ref_states_provinces_ne10m'); n['states_poly'] = sp.featureCount()
 und = QgsVectorLayer(RAW + '/gebco/gebco_undersea_features_point_features.geojson', 'und', 'ogr')
 write_layer(und, 'ref_undersea_features_gebco'); n['undersea'] = und.featureCount()
+for kind in ('line', 'polygon'):     # GEBCO/IHO undersea feature lines and areas (D12 layers 1 and 2)
+    l_ = QgsVectorLayer(RAW + f'/gebco/gebco_undersea_features_{kind}_features.geojson', kind, 'ogr')
+    write_layer(l_, f'ref_undersea_features_gebco_{kind}s'); n[f'undersea_{kind}s'] = l_.featureCount()
 # regulatory and survey layers kept as downloaded (written to the GeoPackage so s30 loads them with the rest)
 import glob as _glob
 NS = RAW + '/noaa_services/'

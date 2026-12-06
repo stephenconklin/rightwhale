@@ -56,6 +56,7 @@
     <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.8">
     <div id="legend"></div>
     <p class="note" id="layernote"></p>
+    <div class="chk" id="pmaskbox" style="display:none"><input type="checkbox" id="pmask-on" checked><label for="pmask-on" style="margin:0;font-weight:400">Fade cells where the change is not significant (p ≥ 0.05)</label></div>
     <h3>Overlays</h3>
     <div id="overlays"></div>
     <p class="note">Click a grid cell for its values across months.</p>
@@ -73,6 +74,9 @@
     <select id="zone"></select>
     <p class="note">Share of distance travelled by vessels ≥ 65 ft above 10 knots (and above 12 knots) while the zone was active, by season (November–October).</p>
     <canvas id="c-comp" height="200"></canvas>
+    <h3>SDM v1 response curves</h3>
+    <p class="note">Predicted relative suitability as one covariate changes and the others stay at their median (training data 1–99 % range). Target-group vs random background; see the About tab and Documents/SDM.md.</p>
+    <div id="sdm-curves" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
   </section>
 
   <section id="tab-scenario">
@@ -95,6 +99,7 @@
       <li>Layers marked <span class="tag">unofficial</span> were digitized or typed by hand from published documents (DFO 2025 important habitat, pre-2007 Boston lanes, Canada 2026 zones).</li>
       <li>Monthly traffic spreads the annual transit count by each cell's monthly share of AIS track segments.</li>
       <li>Sightings (OBIS) reflect survey effort as well as whales.</li>
+      <li>Temperature change and trend layers can fade cells where the change is not statistically significant (p ≥ 0.05): Welch t-test between eras, or the trend's slope test with an autocorrelation adjustment. With many cells, about 5% pass by chance, so isolated specks mean little; GLORYS is a model, not observations.</li>
       <li>DMA / Slow Zones are a dated NOAA snapshot (voluntary 10 kn zones active at the last data pull; see the popup for the date). The 2022 proposed speed zones were withdrawn by NOAA in January 2025 and are shown for comparison only; the 2008 speed rule (SMAs) remains in effect.</li>
       <li>Community sightings come from iNaturalist (research grade, Creative Commons-licensed records with a location accurate to 50 km or better; observer and licence in the map popup). iNaturalist obscures locations of this Critically Endangered species to about 28 km, drawn as circles. They show where people looked, not survey effort, and are not used by the risk layers; the SDM drops all records with location uncertainty above 5 km (iNaturalist, Happywhale, acoustic detections).</li>
       <li>SDM v1 (species distribution model) is a learning exercise: a presence–background model of OBIS sightings 2010–2019 with depth, slope, distance to the shelf break and seasonal temperature. With target-group background (other baleen whales from the same surveys) it compares right whales with other whales, not with all ocean. Spatial-CV AUC 0.69 (target-group) vs 0.95 (random, inflated by survey effort); see Documents/SDM.md.</li>
@@ -114,6 +119,8 @@ let VINTAGE = null, charts = {};
 const LAYERS = [   // [label, variable, default period, kind, group]  kind: seq | div
   ['Whale density 2010–2019 (per 100 km²)', 'duke_density_2010_2019', '04', 'seq', 'Whales'],
   ['Whale density 2003–2009 (per 100 km²)', 'duke_density_2003_2009', '04', 'seq', 'Whales'],
+  ['Model uncertainty (CV), 2010–2019', 'duke_cv_2010_2019', '04', 'seq', 'Whales'],
+  ['Model uncertainty (CV), 2003–2009', 'duke_cv_2003_2009', '04', 'seq', 'Whales'],
   ['Density change 2010s − 2000s, annual', 'change__narw_density_change_annual_2010s_minus_2000s', 'all', 'div', 'Whales'],
   ['Density change, winter (DJF)', 'change__narw_density_change_winter_djf_2010s_minus_2000s', 'all', 'div', 'Whales'],
   ['Density change, spring (MAM)', 'change__narw_density_change_spring_mam_2010s_minus_2000s', 'all', 'div', 'Whales'],
@@ -178,7 +185,13 @@ const OVERLAYS = [
   ['ca', 'Canada 2026 Gulf of St. Lawrence zones', 'speed_zones_ca_tc_2026', 'line', {'line-color':'#6a1b9a','line-width':1.2}, false, true],
   ['aa', 'Action area (mock)', 'action_area', 'line', {'line-color':'#111','line-width':2}, true],
   ['tss', 'Boston TSS corridors (pre-2007 vs current)', 'boston_tss_corridors', 'line', {'line-color':'#00695c','line-width':1.5}, false, true],
-  ['dfo', 'DFO 2025 important habitat', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#ef6c00','line-width':1.2}, false, true],
+  ['dfo', 'DFO 2025 important habitat (as digitized)', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#ef6c00','line-width':1.2}, false, true,
+    ['==', ['get', 'version'], 'as digitized']],
+  ['dfo2', 'DFO 2025 important habitat (isobath-refined)', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#bf360c','line-width':1.2,'line-dasharray':[3,1]}, false, true,
+    ['==', ['get', 'version'], 'isobath-refined']],
+  ['regions', 'Temperature analysis regions', 'temperature_regions', 'line', {'line-color':'#6a1b9a','line-width':1,'line-dasharray':[1,1]}, false],
+  ['footprint', 'Duke model footprint (cells modeled Jun–Aug)', 'duke_model_footprint_jja', 'line', {'line-color':'#37474f','line-width':1.2}, false],
+  ['seafeat', 'Seafloor feature lines and areas (GEBCO)', 'undersea_shapes', 'line', {'line-color':'#4f7f93','line-width':1,'line-dasharray':[2,1]}, false],
   ['wind', 'BOEM wind lease areas', 'wind_leases_boem', 'line', {'line-color':'#2e7d32','line-width':1.3}, false],
   ['ship', 'Shipping lanes, TSS, precautionary areas (NOAA ENC)', 'shipping_regs_enc', 'line', {'line-color':'#6d4c41','line-width':1}, false, false,
     ['!=', ['get', 'themelayer'], 'Speed Restrictions/Right Whales']],
@@ -239,6 +252,18 @@ map.on('load', async () => {
     box.appendChild(d);
   }
   addLabels(OVERLAYS, OV0);
+  const IMAGES = [   // [id, label, COG path under the vintage]
+    ['chart', 'NOAA chart 13267, Dec 2004 (georeferenced)', 'chart_13267_2004_georef_epsg3395.tif'],
+    ['fig33', 'DFO CSAS 2025/059 Fig. 33 (georeferenced source image)', 'images/dfo_csas_2025_059_fig33.tif'],
+  ];
+  for (const [id, label, rel] of IMAGES) {
+    map.addSource(id, { type: 'raster', tileSize: 256, tiles: [`${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent('/cogs/' + VINTAGE + '/' + rel)}`] });
+    map.addLayer({ id, type: 'raster', source: id, layout: { visibility: OV0.includes(id) ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.75 } }, 'stl');
+    const d = document.createElement('div'); d.className = 'chk';
+    d.innerHTML = `<input type="checkbox" id="ov-${id}" ${OV0.includes(id) ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${label}<span class="tag">image</span></label>`;
+    d.querySelector('input').onchange = e => map.setLayoutProperty(id, 'visibility', e.target.checked ? 'visible' : 'none');
+    box.appendChild(d);
+  }
   if (new URLSearchParams(location.search).has('debug')) {     // ?debug=1: rendered label counts and map errors in <body data-debug>
     const errs = []; map.on('error', e => errs.push(String(e.error && e.error.message || e.error).slice(0, 160)));
     setInterval(() => { const c = {}; map.getStyle().layers.filter(l => l.type === 'symbol').forEach(l => c[l.id] = map.queryRenderedFeatures({ layers: [l.id] }).length);
@@ -312,7 +337,7 @@ function addLabels(overlays, ov0) {
   for (const [id, , , , paint, vis] of overlays) {
     const col = paint['line-color']; if (!col) continue;
     lbl('lbl-' + id, 'label_zones', { 'text-field': ['get', 'label'], 'text-font': FONT_B, 'text-size': 10.5, 'text-max-width': 10,
-        visibility: (vis || ov0.includes(id)) ? 'visible' : 'none' }, { 'text-color': col }, { filter: ['==', ['get', 'overlay'], id], minzoom: ({ wind: 7, ship: 7, survey: 6.5 })[id] || 5.5 });
+        visibility: (vis || ov0.includes(id)) ? 'visible' : 'none' }, { 'text-color': col }, { filter: ['==', ['get', 'overlay'], id], minzoom: ({ wind: 7, ship: 7, survey: 6.5, seafeat: 6.5 })[id] || 5.5 });
   }
   const d = document.createElement('div'); d.className = 'chk';
   d.innerHTML = '<input type="checkbox" id="ov-labels" checked><label for="ov-labels" style="margin:0;font-weight:400">Place names, states/provinces, seafloor names</label>';
@@ -332,6 +357,7 @@ async function initLayers() {
   if (L0) { const k = LAYERS.filter(l => AVAIL[l[1]]).findIndex(l => l[1] === L0); if (k >= 0) sel.value = k; }
   sel.onchange = () => { fillPeriods(); applyLayer(); };
   document.getElementById('period').onchange = applyLayer;
+  document.getElementById('pmask-on').onchange = updatePmask;
   document.getElementById('opacity').oninput = e => { map.setPaintProperty('grid', 'fill-opacity', +e.target.value); if (map.getLayer('gridr')) map.setPaintProperty('gridr', 'raster-opacity', +e.target.value); };
   fillPeriods(); applyLayer();
 }
@@ -340,8 +366,28 @@ function fillPeriods() {
   const [, v, def] = current(); const ps = AVAIL[v]; const p = document.getElementById('period'); p.innerHTML = '';
   ps.forEach(x => { const o = document.createElement('option'); o.value = x; o.textContent = MNAME[x] || x; if (x === def) o.selected = true; p.appendChild(o); });
 }
+// p-value masks for temperature change and trend layers (Welch t-test between eras; OLS trend with effective n)
+const PMASK = {
+  'temperature__bottomt_annual_change_5km_cetmap': 'temperature/bottomT_annual_change_pvalue_welch_range_laea_8km.tif',
+  'temperature__sst_annual_change_5km_cetmap': 'temperature/sst_annual_change_pvalue_welch_range_laea_8km.tif',
+  'temperature__bottomt_trend_2004_2026_c_per_decade_5km_cetmap': 'temperature/bottomT_trend_2004_2026_pvalue_5km_cetmap.tif',
+  'temperature__sst_trend_2004_2026_c_per_decade_5km_cetmap': 'temperature/sst_trend_2004_2026_pvalue_5km_cetmap.tif',
+};
+function updatePmask() {
+  const v = current()[1], rel = PMASK[v], on = document.getElementById('pmask-on').checked;
+  document.getElementById('pmaskbox').style.display = rel ? '' : 'none';
+  if (!rel) { if (map.getLayer('pmask')) map.setLayoutProperty('pmask', 'visibility', 'none'); return; }
+  const cm = [[[-1, 0.05], [0, 0, 0, 0]], [[0.05, 2], [236, 236, 236, 205]]];
+  const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent('/cogs/' + VINTAGE + '/' + rel)}&colormap=${encodeURIComponent(JSON.stringify(cm))}`;
+  if (map.getSource('pmask')) map.getSource('pmask').setTiles([url]);
+  else { map.addSource('pmask', { type: 'raster', tileSize: 256, tiles: [url] });
+         map.addLayer({ id: 'pmask', type: 'raster', source: 'pmask', paint: { 'raster-resampling': 'nearest' } }, 'land'); }
+  map.setLayoutProperty('pmask', 'visibility', on ? 'visible' : 'none');
+}
+
 async function applyLayer() {
   const [label, v, , kind] = current(); const per = document.getElementById('period').value;
+  updatePmask();
   const st = await api(`/api/layer_stats?variable=${encodeURIComponent(v)}&period=${per}`);
   let breaks, cols;
   if (kind === 'div') { const m = st.q[6] !== null ? Math.max(Math.abs(st.q[0]), Math.abs(st.q[6])) : st.maxabs; breaks = [-0.75,-0.5,-0.25,0,0.25,0.5,0.75].map(f => f * m); cols = DIV; }
@@ -411,6 +457,16 @@ async function drawCharts() {
         { label: '> 12 kn', data: rows.map(r => r.pct_dist_over_12kn), borderColor: '#f48fb1', backgroundColor: '#f48fb1' } ] },
       options: { scales: { y: { min: 0, title: { display: true, text: '% of ≥ 65 ft distance' } } } } }); };
   zs.onchange = drawComp; drawComp();
+  const rc = await api('/api/sdm_response'); const NAMES = { log_depth_m: 'log(depth + 1), m', log_slope_deg: 'log(slope + 1), °',
+    dist_shelfbreak_km: 'distance to 200 m isobath, km', bottomT_C: 'bottom temperature, °C', sst_C: 'surface temperature, °C' };
+  const box2 = document.getElementById('sdm-curves');
+  for (const cov of [...new Set(rc.map(r => r.covariate))]) {
+    const cv = document.createElement('canvas'); cv.id = 'c-sdm-' + cov; cv.height = 170; box2.appendChild(cv);
+    const ds = ['tg', 'random'].map((b, i) => ({ label: b === 'tg' ? 'target-group' : 'random', borderColor: i ? '#9e9e9e' : '#00695c', backgroundColor: i ? '#9e9e9e' : '#00695c',
+      pointRadius: 0, borderDash: i ? [4, 3] : [], data: rc.filter(r => r.covariate === cov && r.background === b).map(r => ({ x: r.value, y: r.suitability })) }));
+    mk(cv.id, { type: 'line', data: { datasets: ds }, options: { parsing: false, plugins: { title: { display: true, text: NAMES[cov] || cov }, legend: { labels: { boxWidth: 10 } } },
+      scales: { x: { type: 'linear' }, y: { min: 0, max: 1, title: { display: true, text: 'suitability' } } } } });
+  }
 }
 
 let base = null;

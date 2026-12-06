@@ -77,6 +77,10 @@ def run(steps=None, verify=False, results=None, params=None, quiet=False):
     if verify: os.environ['RW_VERIFY'] = '1'
     else: os.environ.pop('RW_VERIFY', None)
     sel = [s for s in STEPS if steps is None or any(s.startswith(p) for p in steps)]
+    # s30 reloads tables with DROP ... CASCADE, which removes the views and label tables that s32/s34 build: always rebuild them after s30
+    if 's30_load_postgis' in sel and not verify:
+        sel += [d for d in ('s32_db_views', 's34_dashboard_db') if d not in sel]
+        sel = [s for s in STEPS if s in sel]
     PROJ = os.path.dirname(os.path.dirname(PIPE))
     VER = PROJ + '/Data/_verify/processed'; VGPKG = VER + '/rightwhale.gpkg'
     summary = []

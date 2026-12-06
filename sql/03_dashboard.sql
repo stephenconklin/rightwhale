@@ -110,7 +110,8 @@ SELECT row_number() OVER ()::int AS gid, * FROM (
   UNION ALL
   SELECT 'ca', zone_name, web.label_point(geom) FROM regulatory.speed_zones_ca_tc_2026
   UNION ALL
-  SELECT 'dfo', category || ' (DFO 2025)', web.label_point(geom) FROM science.dfo_2025_important_habitat_digitized
+  SELECT CASE WHEN version = 'isobath-refined' THEN 'dfo2' ELSE 'dfo' END, category || ' (DFO 2025, ' || version || ')', web.label_point(geom)
+  FROM science.dfo_2025_important_habitat_digitized
   UNION ALL
   SELECT 'aa', 'Action area (mock)', web.label_point(geom) FROM science.action_area
   UNION ALL
@@ -127,8 +128,23 @@ SELECT row_number() OVER ()::int AS gid, * FROM (
   WHERE objnam IS NOT NULL AND themelayer <> 'Speed Restrictions/Right Whales'
   UNION ALL
   SELECT 'survey', location, ST_LineInterpolatePoint(ST_GeometryN(geom, 1), 0.5) FROM science.nefsc_aerial_survey_lines
+  UNION ALL
+  SELECT 'regions', region, web.label_point(geom) FROM science.temperature_regions
+  UNION ALL
+  SELECT 'seafeat', name || ' ' || type, ST_LineInterpolatePoint(ST_GeometryN(geom, 1), 0.5) FROM reference.ref_undersea_features_gebco_lines
+  UNION ALL
+  SELECT 'seafeat', name || ' ' || type, web.label_point(geom) FROM reference.ref_undersea_features_gebco_polygons
 ) z;
 ALTER TABLE web.label_states ALTER COLUMN geom TYPE geometry(Point, 4326); ALTER TABLE web.label_states ADD PRIMARY KEY (gid); CREATE INDEX ON web.label_states USING gist (geom);
 ALTER TABLE web.label_places ALTER COLUMN geom TYPE geometry(Point, 4326); ALTER TABLE web.label_places ADD PRIMARY KEY (gid); CREATE INDEX ON web.label_places USING gist (geom);
 ALTER TABLE web.label_undersea ALTER COLUMN geom TYPE geometry(Point, 4326); ALTER TABLE web.label_undersea ADD PRIMARY KEY (gid); CREATE INDEX ON web.label_undersea USING gist (geom);
 ALTER TABLE web.label_zones ALTER COLUMN geom TYPE geometry(Point, 4326); ALTER TABLE web.label_zones ADD PRIMARY KEY (gid); CREATE INDEX ON web.label_zones USING gist (geom);
+
+-- GEBCO undersea feature lines and area outlines as one line layer for the map
+DROP TABLE IF EXISTS web.undersea_shapes;
+CREATE TABLE web.undersea_shapes AS
+SELECT row_number() OVER ()::int AS gid, name || ' ' || type AS name, kind, geom::geometry(MultiLineString, 4326) AS geom FROM (
+  SELECT name, type, 'line' AS kind, ST_Multi(geom) AS geom FROM reference.ref_undersea_features_gebco_lines
+  UNION ALL
+  SELECT name, type, 'area', ST_Multi(ST_Boundary(geom)) FROM reference.ref_undersea_features_gebco_polygons) u;
+ALTER TABLE web.undersea_shapes ADD PRIMARY KEY (gid); CREATE INDEX ON web.undersea_shapes USING gist (geom);

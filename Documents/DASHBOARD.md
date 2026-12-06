@@ -96,3 +96,20 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 
 - **Grid layer list:** 53 layers in six groups (Whales; Strike risk; Vessel traffic and speed; Cumulative index; Temperature; Habitat and SDM), up from 22.
 - **Popups:** a click on a feature with its own popup (iNaturalist, wind, DMA, proposed zones, shipping, SMA, Canadian zones) no longer also opens the grid-cell popup.
+
+## Added 2026-12-05, late evening (first pass, to refine later)
+- **Model uncertainty:** grid layers `duke_cv_2010_2019` and `duke_cv_2003_2009` (Duke coefficient of variation, monthly; s30), with COGs in `duke/` (s31).
+- **Significance fading:** for the bottom and surface temperature change (2010–20 minus 2003–10) and trend (WY2004–26) layers, a checkbox greys out cells with p ≥ 0.05. It is drawn by TiTiler from the p-value COG (`PMASK` in index.html).
+  - Era change uses the Welch t-test p-values (8 km range grid); the trend uses the OLS trend p-values with effective n (5 km grid).
+  - There is no multiple-testing correction yet (a possible refinement: false discovery rate).
+  - The recent-change layers have no p-value, so the checkbox is hidden for them.
+- **New overlays:**
+  - temperature analysis regions (`science.temperature_regions`);
+  - Duke model footprint, June–August (`science.duke_model_footprint_jja`);
+  - GEBCO seafloor feature lines and area outlines (`web.undersea_shapes`, from the new s08 layers `ref_undersea_features_gebco_lines` / `_polygons`);
+  - DFO 2025 habitat, now as two overlays: "as digitized" and "isobath-refined" (until now both were drawn as one).
+- **Image overlays:** NOAA chart 13267 (2004, georeferenced) and DFO CSAS 2025/059 Fig. 33, as RGB COGs through TiTiler. s31 now builds `images/dfo_csas_2025_059_fig33.tif`; the source has a world file only, so EPSG:4326 is set explicitly.
+- **Charts tab:** SDM v1 response curves, one panel per covariate, target-group vs random background (`/api/sdm_response`, from `results.sdm__sdm_response_curves`).
+- **API fix:** `/api/layer_cog` now finds the band of multi-band COGs (the AIS speed files), through TiTiler's `/cog/info`. Those layers now have a low-zoom raster view too.
+- **Runner fix:** `run_all.py` now adds s32 and s34 whenever s30 runs, because s30's `DROP … CASCADE` removes the views and label tables they build. A run of s30 + s31 + s34 without s32 had broken `/api/action_area` (Charts tab empty).
+- **404s in the browser console:** TiTiler answers 404 for tiles outside a COG's footprint. MapLibre ignores them.

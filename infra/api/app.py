@@ -11,7 +11,7 @@ Endpoints (all GET, JSON):
   /api/ch_units                     expected whales and traffic per critical-habitat unit and month
   /api/runs                         load history (catalog.runs)
 """
-import os
+import os, json, functools, urllib.parse, urllib.request
 from contextlib import contextmanager
 import psycopg
 from psycopg.rows import dict_row
@@ -77,13 +77,31 @@ def layer_cog(variable: str, period: str = 'annual'):
     r = q('SELECT vintage, source_path FROM grid.layer WHERE variable = %s AND period = %s AND vintage = (SELECT max(vintage) FROM grid.layer)', variable, period)
     if not r: raise HTTPException(404, 'no such layer')
     v, src = r[0]['vintage'], r[0]['source_path'] or ''
-    if variable.startswith('duke_density_'):
-        path = f"/cogs/{v}/duke/{variable}_month{period}.tif"
-    elif src.startswith('Data/processed/') and '__' not in variable.split('__', 1)[-1]:
-        path = f"/cogs/{v}/{src[len('Data/processed/'):]}"
-    else:
+    if variable.startswith(('duke_density_', 'duke_cv_')):
+        return {'path': f"/cogs/{v}/duke/{variable}_month{period}.tif", 'bidx': 1}
+    if not src.startswith('Data/processed/'):
         raise HTTPException(404, 'no COG for this layer')
-    return {'path': path, 'bidx': 1}
+    path = f"/cogs/{v}/{src[len('Data/processed/'):]}"
+    rest = variable.split('__', 1)[-1]
+    if '__' not in rest:
+        return {'path': path, 'bidx': 1}
+    band = rest.split('__')[-1]               # multi-band file: the variable ends with the band description
+    for i, (_, desc) in enumerate(band_descriptions(path), start=1):
+        if desc == band: return {'path': path, 'bidx': i}
+    raise HTTPException(404, 'band not found in COG')
+
+
+@functools.lru_cache(maxsize=256)
+def band_descriptions(path):
+    """Band descriptions of a COG, from TiTiler's /cog/info (the API container has no data mount)."""
+    with urllib.request.urlopen('http://titiler:8000/cog/info?url=' + urllib.parse.quote(path), timeout=10) as r:
+        return tuple(tuple(b) for b in json.load(r).get('band_descriptions', []))
+
+
+@app.get('/api/sdm_response')
+def sdm_response():
+    """SDM v1 response curves (one covariate varied, others at their median), both backgrounds."""
+    return q('SELECT background, covariate, value, suitability FROM results.sdm__sdm_response_curves ORDER BY background, covariate, value')
 
 
 @app.get('/api/cell_at')

@@ -144,10 +144,11 @@ chk('table:grid.cell', ncell == W * H, f'cells {ncell} vs {W}x{H}')
 
 # rasters on the Duke grid -> (variable, period, array)
 def grid_rasters():
-    for m in range(1, 13):
-        for era, tag in (('2010-2019', '2010_2019'), ('2003-2009', '2003_2009')):
-            yield (f'duke_density_{tag}', f'{m:02d}', f'Data/raw/{F("duke_raster")}'.replace('{era}', era).replace('{eraf}', tag).replace('{stat}', 'density').replace('{m:02d}', f'{m:02d}'),
-                   lambda e=era, mm=m: duke('density', e, mm), 'animals per 100 km2', 'Duke MGEL v' + DUKE_VERSION)
+    for stat, units in (('density', 'animals per 100 km2'), ('cv', 'coefficient of variation')):   # cv: Duke model uncertainty
+        for m in range(1, 13):
+            for era, tag in (('2010-2019', '2010_2019'), ('2003-2009', '2003_2009')):
+                yield (f'duke_{stat}_{tag}', f'{m:02d}', f'Data/raw/{F("duke_raster")}'.replace('{era}', era).replace('{eraf}', tag).replace('{stat}', stat).replace('{m:02d}', f'{m:02d}'),
+                       lambda e=era, mm=m, st=stat: duke(st, e, mm), units, 'Duke MGEL v' + DUKE_VERSION)
     for root, _, fs in os.walk(SRC):
         for f in sorted(fs):
             if not f.endswith('.tif'): continue
