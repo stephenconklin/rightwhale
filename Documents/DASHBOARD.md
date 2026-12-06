@@ -62,3 +62,23 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 - **Display:** each circle uses the record's public positional accuracy (~28 km), because iNaturalist obscures locations of this Critically Endangered species. The positions must not be refined.
 - **Popup:** shows the date, observer, licence and a link to the observation, which gives the attribution CC-BY and CC-BY-NC require.
 - **Separation:** the OBIS overlay now shows survey records only (`source_group = survey/other`), so iNaturalist, Happywhale and acoustic records are not drawn twice or at false precision.
+
+## Labels and boundaries
+- **Boundaries:** state/province lines and country boundaries (Natural Earth 10m) are drawn above the land, always on.
+- **Label tables** (in schema `web`, rebuilt by s34 so label points are not recomputed per tile):
+
+  | Table | Holds | Rows |
+  |---|---|---|
+  | `web.label_states` | state/province names; postal code below zoom 6, full name above | 55 |
+  | `web.label_places` | the hand-placed place labels, approximate positions: ports, towns, capes, islands, water bodies, banks, regions, plus 2 country labels | 42 |
+  | `web.label_undersea` | GEBCO/IHO undersea feature names (D12), skipping names already hand-placed | 53 |
+  | `web.label_zones` | one label per overlay polygon (SMAs, critical habitat units, Canadian zones, DFO habitat, action area, TSS) | 31 |
+
+  Polygon labels sit at the centre of the polygon's largest inscribed circle (`web.label_point`, computed in CetMap_NA).
+- **Visibility:**
+  - Polygon labels follow their overlay's checkbox.
+  - The "Place names, states/provinces, seafloor names" checkbox switches the other labels and the boundary lines.
+  - Labels appear by zoom: countries and states from the start; major water bodies at about 4.8; major places and banks at 4.9; polygon labels at 5.5; seafloor names at 6; minor names at 6.5–7.
+- **Fonts:** the glyph files are served from `infra/api/static/fonts/`: Noto Sans Regular and Italic and Open Sans Semibold, ranges 0-255, 256-511 and 8192-8447, copied from demotiles.maplibre.org (OFL/Apache fonts). The dashboard no longer depends on an outside font server. A character outside those ranges would need another range file.
+- **Debug:** `/?debug=1` writes rendered label counts and map errors into `<body data-debug>` every 2 s.
+- **Testing:** headless Chrome screenshots are unreliable for symbol layers. Check labels in a real browser; the Claude desktop app's built-in browser can open http://127.0.0.1:8080.

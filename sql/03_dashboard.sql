@@ -75,3 +75,48 @@ SELECT row_number() OVER (ORDER BY inat_id)::int AS gid, inat_id::bigint AS inat
 FROM obs.sightings_inat
 WHERE geom IS NOT NULL AND license_code IS NOT NULL AND observed_on IS NOT NULL
   AND public_positional_accuracy_m <= 50000;   -- 10 records state 58-610 km (place = 'United States' etc.): no usable location
+
+-- ---------------- map labels (published by Martin from schema web) ----------------
+-- stored as tables (rebuilt by s34) so label points are not recomputed for every tile
+-- label point of a polygon: centre of its largest inscribed circle, computed in CetMap_NA (equal-area metres)
+CREATE OR REPLACE FUNCTION web.label_point(g geometry) RETURNS geometry LANGUAGE sql IMMUTABLE PARALLEL SAFE AS
+$$ SELECT ST_Transform((ST_MaximumInscribedCircle(ST_Transform(g, 910001))).center, 4326) $$;
+
+DROP TABLE IF EXISTS web.label_states;
+CREATE TABLE web.label_states AS
+SELECT row_number() OVER ()::int AS gid, name, postal, adm0_a3 AS country,
+       round((ST_Area(geom::geography) / 1e6)::numeric)::int AS area_km2, web.label_point(geom) AS geom
+FROM reference.ref_states_provinces_ne10m;
+
+DROP TABLE IF EXISTS web.label_places;
+CREATE TABLE web.label_places AS          -- 42 hand-placed points (approximate label positions, not survey positions)
+SELECT row_number() OVER (ORDER BY priority, name)::int AS gid, name, class, map_scale, priority, ST_GeometryN(geom, 1) AS geom
+FROM reference.ref_places_labels;
+
+DROP TABLE IF EXISTS web.label_undersea;
+CREATE TABLE web.label_undersea AS        -- GEBCO/IHO undersea feature names; skipped where a hand-placed label has the same name
+SELECT row_number() OVER ()::int AS gid, u.name || ' ' || u.type AS name, u.type, ST_GeometryN(u.geom, 1) AS geom
+FROM reference.ref_undersea_features_gebco u
+WHERE NOT EXISTS (SELECT 1 FROM reference.ref_places_labels p WHERE p.name = u.name || ' ' || u.type);
+
+DROP TABLE IF EXISTS web.label_zones;
+CREATE TABLE web.label_zones AS           -- one label per polygon; overlay = the dashboard overlay id it belongs to
+SELECT row_number() OVER ()::int AS gid, * FROM (
+  SELECT 'sma' AS overlay, zone_name || ' SMA' AS label, web.label_point(geom) AS geom FROM regulatory.speed_zones_us_sma
+  UNION ALL
+  SELECT 'ch', CASE WHEN country = 'USA' THEN regexp_replace(unit, '^Unit ([0-9]+) (.*)$', 'Critical habitat Unit \1: \2')
+                    ELSE 'Critical habitat: ' || replace(unit, ' (Bassin)', '') END, web.label_point(geom)
+  FROM regulatory.narw_critical_habitat_us_ca
+  UNION ALL
+  SELECT 'ca', zone_name, web.label_point(geom) FROM regulatory.speed_zones_ca_tc_2026
+  UNION ALL
+  SELECT 'dfo', category || ' (DFO 2025)', web.label_point(geom) FROM science.dfo_2025_important_habitat_digitized
+  UNION ALL
+  SELECT 'aa', 'Action area (mock)', web.label_point(geom) FROM science.action_area
+  UNION ALL
+  SELECT 'tss', 'Boston TSS ' || scheme, web.label_point(geom) FROM regulatory.boston_tss_corridors
+) z;
+ALTER TABLE web.label_states ALTER COLUMN geom TYPE geometry(Point, 4326); ALTER TABLE web.label_states ADD PRIMARY KEY (gid); CREATE INDEX ON web.label_states USING gist (geom);
+ALTER TABLE web.label_places ALTER COLUMN geom TYPE geometry(Point, 4326); ALTER TABLE web.label_places ADD PRIMARY KEY (gid); CREATE INDEX ON web.label_places USING gist (geom);
+ALTER TABLE web.label_undersea ALTER COLUMN geom TYPE geometry(Point, 4326); ALTER TABLE web.label_undersea ADD PRIMARY KEY (gid); CREATE INDEX ON web.label_undersea USING gist (geom);
+ALTER TABLE web.label_zones ALTER COLUMN geom TYPE geometry(Point, 4326); ALTER TABLE web.label_zones ADD PRIMARY KEY (gid); CREATE INDEX ON web.label_zones USING gist (geom);

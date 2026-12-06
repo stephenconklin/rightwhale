@@ -157,7 +157,7 @@ const OVERLAYS = [
 
 const map = new maplibregl.Map({
   container: 'map', center: [-66, 42.5], zoom: 4.6, hash: true,
-  style: { version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+  style: { version: 8, glyphs: location.origin + '/static/fonts/{fontstack}/{range}.pbf',   // served locally (from demotiles.maplibre.org; OFL/Apache fonts)
     sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dde8ef' } }] }
 });
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
@@ -178,6 +178,13 @@ map.on('load', async () => {
   map.addSource('grid', { type: 'vector', tiles: [O + '/tiles/cell_tiles/{z}/{x}/{y}?variable=x'], maxzoom: 10 });
   map.addLayer({ id: 'grid', type: 'fill', source: 'grid', 'source-layer': 'cells', minzoom: 7, paint: { 'fill-color': '#ccc', 'fill-opacity': 0.8 } });
   map.addLayer({ id: 'land', type: 'fill', source: 'land', 'source-layer': 'ref_land_ne10m', paint: { 'fill-color': '#e8e4da', 'fill-outline-color': '#b9b3a6' } });
+  // state/province and country boundaries (Natural Earth 10m)
+  map.addSource('stl', { type: 'vector', tiles: tiles('ref_states_provinces_lines_ne10m'), maxzoom: 10 });
+  map.addLayer({ id: 'stl', type: 'line', source: 'stl', 'source-layer': 'ref_states_provinces_lines_ne10m',
+    paint: { 'line-color': '#a39b8c', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.5, 9, 1.2], 'line-dasharray': [4, 2] } });
+  map.addSource('cbl', { type: 'vector', tiles: tiles('ref_country_boundary_ne10m'), maxzoom: 10 });
+  map.addLayer({ id: 'cbl', type: 'line', source: 'cbl', 'source-layer': 'ref_country_boundary_ne10m',
+    paint: { 'line-color': '#7d7568', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.9, 9, 1.8], 'line-dasharray': [6, 2, 1, 2] } });
   const box = document.getElementById('overlays');
   const OV0 = (new URLSearchParams(location.search).get('ov') || '').split(',');   // deep link: ?ov=inat,obs
   for (let [id, label, src, type, paint, vis, unoff, filter] of OVERLAYS) {
@@ -186,8 +193,15 @@ map.on('load', async () => {
     map.addLayer({ id, type, source: id, 'source-layer': src, paint, layout: { visibility: vis ? 'visible' : 'none' }, ...(filter ? { filter } : {}) });
     const d = document.createElement('div'); d.className = 'chk';
     d.innerHTML = `<input type="checkbox" id="ov-${id}" ${vis ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${label}${unoff ? '<span class="tag">unofficial</span>' : ''}</label>`;
-    d.querySelector('input').onchange = e => map.setLayoutProperty(id, 'visibility', e.target.checked ? 'visible' : 'none');
+    d.querySelector('input').onchange = e => { const v = e.target.checked ? 'visible' : 'none';
+      map.setLayoutProperty(id, 'visibility', v); if (map.getLayer('lbl-' + id)) map.setLayoutProperty('lbl-' + id, 'visibility', v); };
     box.appendChild(d);
+  }
+  addLabels(OVERLAYS, OV0);
+  if (new URLSearchParams(location.search).has('debug')) {     // ?debug=1: rendered label counts and map errors in <body data-debug>
+    const errs = []; map.on('error', e => errs.push(String(e.error && e.error.message || e.error).slice(0, 160)));
+    setInterval(() => { const c = {}; map.getStyle().layers.filter(l => l.type === 'symbol').forEach(l => c[l.id] = map.queryRenderedFeatures({ layers: [l.id] }).length);
+      document.body.dataset.debug = JSON.stringify({ zoom: +map.getZoom().toFixed(2), loaded: map.loaded(), tiles: map.areTilesLoaded(), counts: c, errors: errs.slice(0, 5) }); }, 2000);
   }
   await initLayers();
   map.on('click', onCellClick);
@@ -207,6 +221,49 @@ map.on('load', async () => {
   map.on('mouseenter', 'grid', () => map.getCanvas().style.cursor = 'pointer');
   map.on('mouseleave', 'grid', () => map.getCanvas().style.cursor = '');
 });
+
+// ---------------- labels: places, states/provinces, seafloor names, and one label per overlay polygon ----------------
+const FONT_R = ['Noto Sans Regular'], FONT_I = ['Noto Sans Italic'], FONT_B = ['Open Sans Semibold'];   // glyphs in static/fonts (ranges 0-255, 256-511, 8192-8447)
+const BASE_LABELS = [];
+function lbl(id, src, layout, paint, opts = {}) {
+  if (!map.getSource('L-' + src)) map.addSource('L-' + src, { type: 'vector', tiles: tiles(src), maxzoom: 12 });
+  map.addLayer(Object.assign({ id, type: 'symbol', source: 'L-' + src, 'source-layer': src,
+    layout: Object.assign({ 'text-font': FONT_R, 'text-size': 11, 'text-max-width': 9, 'text-padding': 3 }, layout),
+    paint: Object.assign({ 'text-color': '#444', 'text-halo-color': 'rgba(255,255,255,0.85)', 'text-halo-width': 1.2 }, paint) }, opts));
+  return id;
+}
+function addLabels(overlays, ov0) {
+  const isc = c => ['==', ['get', 'class'], c], pri1 = ['==', ['get', 'priority'], 1];
+  const major = ['all', pri1, ['!=', ['get', 'map_scale'], 'action']];
+  BASE_LABELS.push(
+    lbl('lbl-country', 'label_places', { 'text-field': ['get', 'name'], 'text-font': FONT_B, 'text-size': 13, 'text-letter-spacing': 0.25 },
+        { 'text-color': '#6d675d' }, { filter: isc('country'), maxzoom: 6.5 }),
+    lbl('lbl-states', 'label_states', { 'text-field': ['step', ['zoom'], ['get', 'postal'], 6, ['get', 'name']], 'text-transform': 'uppercase',
+        'text-letter-spacing': 0.12, 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 9, 8, 12] }, { 'text-color': '#8a8376' }, { minzoom: 4.5 }),
+    lbl('lbl-water', 'label_places', { 'text-field': ['get', 'name'], 'text-font': FONT_I, 'text-letter-spacing': 0.05,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 5, 10, 9, 14] }, { 'text-color': '#2f6f8f' }, { filter: ['all', isc('water'), major], minzoom: 4.8 }),
+    lbl('lbl-water2', 'label_places', { 'text-field': ['get', 'name'], 'text-font': FONT_I, 'text-size': 11 }, { 'text-color': '#2f6f8f' },
+        { filter: ['all', isc('water'), ['!', major]], minzoom: 6.5 }),
+    lbl('lbl-seafloor', 'label_places', { 'text-field': ['get', 'name'], 'text-font': FONT_I, 'text-size': ['interpolate', ['linear'], ['zoom'], 5, 10, 9, 13] },
+        { 'text-color': '#3d6b80' }, { filter: ['all', isc('seafloor'), major], minzoom: 4.9 }),
+    lbl('lbl-seafloor2', 'label_places', { 'text-field': ['get', 'name'], 'text-font': FONT_I, 'text-size': 11 }, { 'text-color': '#3d6b80' },
+        { filter: ['all', isc('seafloor'), ['!', major]], minzoom: 7 }),
+    lbl('lbl-undersea', 'label_undersea', { 'text-field': ['get', 'name'], 'text-font': FONT_I, 'text-size': 10 }, { 'text-color': '#6a8c9b' }, { minzoom: 6 }),
+    lbl('lbl-places', 'label_places', { 'text-field': ['get', 'name'], 'symbol-sort-key': ['get', 'priority'] }, { 'text-color': '#333' },
+        { filter: ['all', ['in', ['get', 'class'], ['literal', ['port', 'town', 'cape', 'island', 'waterway', 'region']]], major], minzoom: 4.9 }),
+    lbl('lbl-places2', 'label_places', { 'text-field': ['get', 'name'], 'text-size': 10.5, 'symbol-sort-key': ['get', 'priority'] }, { 'text-color': '#333' },
+        { filter: ['all', ['in', ['get', 'class'], ['literal', ['port', 'town', 'cape', 'island', 'waterway', 'region']]], ['!', major]], minzoom: 7 }));
+  // polygon labels follow their overlay's checkbox
+  for (const [id, , , , paint, vis] of overlays) {
+    const col = paint['line-color']; if (!col) continue;
+    lbl('lbl-' + id, 'label_zones', { 'text-field': ['get', 'label'], 'text-font': FONT_B, 'text-size': 10.5, 'text-max-width': 10,
+        visibility: (vis || ov0.includes(id)) ? 'visible' : 'none' }, { 'text-color': col }, { filter: ['==', ['get', 'overlay'], id], minzoom: 5.5 });
+  }
+  const d = document.createElement('div'); d.className = 'chk';
+  d.innerHTML = '<input type="checkbox" id="ov-labels" checked><label for="ov-labels" style="margin:0;font-weight:400">Place names, states/provinces, seafloor names</label>';
+  d.querySelector('input').onchange = e => BASE_LABELS.concat(['stl', 'cbl']).forEach(l => map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'));
+  document.getElementById('overlays').prepend(d);
+}
 
 let AVAIL = {};
 async function initLayers() {

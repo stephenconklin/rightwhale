@@ -47,6 +47,8 @@ SRC = [
      'https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_0_boundary_lines_land.zip', 'zipdir', None, ''),
     ('D15d', 'reference/ne_10m_populated_places_simple/ne_10m_populated_places_simple.shp',
      'https://naciscdn.org/naturalearth/10m/cultural/ne_10m_populated_places_simple.zip', 'zipdir', None, ''),
+    ('D15e', 'reference/ne_10m_admin_1_states_provinces/ne_10m_admin_1_states_provinces.shp',
+     'https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_1_states_provinces.zip', 'zipdir', None, 'state/province polygons, for map labels'),
     ('D16', 'reference/cb_2024_us_state_500k/cb_2024_us_state_500k.shp', 'https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip', 'zipdir', None, ''),
     ('D17', 'reference/us_eez_maritime_boundaries.geojson',
      AG('https://maritimeboundaries.noaa.gov/arcgis/rest/services/MaritimeBoundaries/US_Maritime_Limits_Boundaries/MapServer/3', geometry=BB_ATL,

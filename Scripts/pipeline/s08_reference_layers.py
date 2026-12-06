@@ -4,7 +4,9 @@
   ref_country_boundary_ne10m        Natural Earth 10m land boundaries, clipped to 110-5 W, 10-78 N
   ref_us_states_500k                Census cb_2024 1:500k states on the Atlantic seaboard (ME-FL + VT, PA), clipped to 84-54 W, 21-50 N
   ref_us_eez_maritime_boundaries    NOAA Office of Coast Survey U.S. Maritime Limits & Boundaries MapServer/3 (as downloaded)
-  ref_places_labels                 40 hand-placed label points (Data/raw/reference/place_labels_handplaced.csv), approximate
+  ref_states_provinces_ne10m        Natural Earth 10m state/province polygons of USA and CAN (name, postal, country, type), for labels
+  ref_undersea_features_gebco       GEBCO/IHO undersea feature names, points (D12), for labels
+  ref_places_labels                 42 hand-placed label points (incl. 2 country labels) (Data/raw/reference/place_labels_handplaced.csv), approximate
   duke_model_footprint_JJA          outline of cells the Duke model predicts in all of June-August (2003-2009 and 2010-2019)"""
 PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
 exec(open(PIPE + '/rw_common.py').read())
@@ -41,6 +43,18 @@ n['states'] = clipped(REF + 'ne_10m_admin_1_states_provinces_lines/ne_10m_admin_
 n['country'] = clipped(REF + 'ne_10m_admin_0_boundary_lines_land/ne_10m_admin_0_boundary_lines_land.shp', 'ref_country_boundary_ne10m', RANGE_BOX)
 n['census'] = clipped(REF + 'cb_2024_us_state_500k/cb_2024_us_state_500k.shp', 'ref_us_states_500k', ATL_BOX,
                       '"STUSPS" IN (' + ','.join(f"'{s}'" for s in ATL_STATES) + ')')
+# state/province polygons (slim: 4 attributes), clipped like the lines
+adm = QgsVectorLayer(REF + 'ne_10m_admin_1_states_provinces/ne_10m_admin_1_states_provinces.shp', 'adm', 'ogr')
+adm.setSubsetString("\"adm0_a3\" IN ('USA','CAN')")
+sp = memory_layer('MultiPolygon', WGS84, [('name', str), ('postal', str), ('adm0_a3', str), ('type_en', str)])
+clipr = QgsGeometry.fromRect(RANGE_BOX)
+def _multi(g):
+    g = QgsGeometry(g); g.convertToMultiType(); return g
+add_features(sp, [(_multi(f.geometry().intersection(clipr)), [f['name'], f['postal'], f['adm0_a3'], f['type_en']]) for f in adm.getFeatures()
+                  if f.geometry().intersects(clipr)])
+write_layer(sp, 'ref_states_provinces_ne10m'); n['states_poly'] = sp.featureCount()
+und = QgsVectorLayer(RAW + '/gebco/gebco_undersea_features_point_features.geojson', 'und', 'ogr')
+write_layer(und, 'ref_undersea_features_gebco'); n['undersea'] = und.featureCount()
 eez = QgsVectorLayer(REF + 'us_eez_maritime_boundaries.geojson', 'eez', 'ogr'); write_layer(eez, 'ref_us_eez_maritime_boundaries'); n['eez'] = eez.featureCount()
 
 labels = memory_layer('Point', WGS84, [('name', str), ('class', str), ('map_scale', str), ('priority', int), ('source', str)])
