@@ -113,3 +113,17 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 - **API fix:** `/api/layer_cog` now finds the band of multi-band COGs (the AIS speed files), through TiTiler's `/cog/info`. Those layers now have a low-zoom raster view too.
 - **Runner fix:** `run_all.py` now adds s32 and s34 whenever s30 runs, because s30's `DROP … CASCADE` removes the views and label tables they build. A run of s30 + s31 + s34 without s32 had broken `/api/action_area` (Charts tab empty).
 - **404s in the browser console:** TiTiler answers 404 for tiles outside a COG's footprint. MapLibre ignores them.
+
+## Overlay groups
+The overlays are in five collapsible groups (`GROUPS` in index.html):
+1. **Regulations and management:** SMAs, DMA/Slow Zones, Canadian zones, critical habitat, 2022 proposed zones (withdrawn).
+2. **Shipping and ocean use:** ENC shipping layers; Boston TSS corridors, with *Source image: NOAA chart 13267 (2004)* indented beneath; wind leases.
+3. **Whale observations:** OBIS survey records, iNaturalist, NEFSC survey lines.
+4. **Science and analysis areas:** action area; DFO habitat as digitized, with *Source image: DFO Fig. 33* beneath; DFO isobath-refined; model footprint; temperature regions.
+5. **Reference:** place names/boundaries, contours, seafloor lines/areas, EEZ.
+
+How the panel behaves:
+- A source image sits under the layer that was digitized from it (`SOURCE_IMG`), indented with a connecting line.
+- Each heading shows how many layers are on and has a toggle-all checkbox. Toggle-all leaves source images alone; a partly-on group shows a dash.
+- A group starts open when any of its layers is on, whether by default or through `?ov=`.
+- The page is served with `Cache-Control: no-cache`, so browsers pick up dashboard updates on reload.

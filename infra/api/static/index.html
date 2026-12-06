@@ -37,6 +37,12 @@
   .maplibregl-popup-content { font-size:12px; }
   table.kv td { padding:1px 6px 1px 0; }
   .err { color:#a33; }
+  details.ovg { margin:2px 0 4px; }
+  details.ovg > summary { cursor:pointer; font-size:13px; font-weight:600; padding:4px 0; display:flex; align-items:center; gap:6px; }
+  details.ovg > summary .cnt { color:#888; font-weight:400; }
+  details.ovg > .chk { margin-left:18px; }
+  details.ovg > .chk.sub { margin-left:26px; padding-left:8px; border-left:2px solid #c9c4b8; }
+  .tag.img { background:#e3f2fd; color:#1565c0; }
 </style>
 </head>
 <body>
@@ -253,17 +259,18 @@ map.on('load', async () => {
   }
   addLabels(OVERLAYS, OV0);
   const IMAGES = [   // [id, label, COG path under the vintage]
-    ['chart', 'NOAA chart 13267, Dec 2004 (georeferenced)', 'chart_13267_2004_georef_epsg3395.tif'],
-    ['fig33', 'DFO CSAS 2025/059 Fig. 33 (georeferenced source image)', 'images/dfo_csas_2025_059_fig33.tif'],
+    ['chart', 'Source image: NOAA chart 13267, Dec 2004', 'chart_13267_2004_georef_epsg3395.tif'],
+    ['fig33', 'Source image: DFO CSAS 2025/059 Fig. 33', 'images/dfo_csas_2025_059_fig33.tif'],
   ];
   for (const [id, label, rel] of IMAGES) {
     map.addSource(id, { type: 'raster', tileSize: 256, tiles: [`${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent('/cogs/' + VINTAGE + '/' + rel)}`] });
     map.addLayer({ id, type: 'raster', source: id, layout: { visibility: OV0.includes(id) ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.75 } }, 'stl');
     const d = document.createElement('div'); d.className = 'chk';
-    d.innerHTML = `<input type="checkbox" id="ov-${id}" ${OV0.includes(id) ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${label}<span class="tag">image</span></label>`;
+    d.innerHTML = `<input type="checkbox" id="ov-${id}" ${OV0.includes(id) ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${label}<span class="tag img">image</span></label>`;
     d.querySelector('input').onchange = e => map.setLayoutProperty(id, 'visibility', e.target.checked ? 'visible' : 'none');
     box.appendChild(d);
   }
+  buildGroups();
   if (new URLSearchParams(location.search).has('debug')) {     // ?debug=1: rendered label counts and map errors in <body data-debug>
     const errs = []; map.on('error', e => errs.push(String(e.error && e.error.message || e.error).slice(0, 160)));
     setInterval(() => { const c = {}; map.getStyle().layers.filter(l => l.type === 'symbol').forEach(l => c[l.id] = map.queryRenderedFeatures({ layers: [l.id] }).length);
@@ -343,6 +350,39 @@ function addLabels(overlays, ov0) {
   d.innerHTML = '<input type="checkbox" id="ov-labels" checked><label for="ov-labels" style="margin:0;font-weight:400">Place names, states/provinces, seafloor names</label>';
   d.querySelector('input').onchange = e => BASE_LABELS.concat(['stl', 'cbl']).forEach(l => map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'));
   document.getElementById('overlays').prepend(d);
+}
+
+// ---------------- overlay groups (collapsible); a source image sits under the layer digitized from it ----------------
+const GROUPS = [
+  ['Regulations and management', ['sma', 'dma', 'ca', 'ch', 'prop']],
+  ['Shipping and ocean use', ['ship', 'tss', 'wind']],
+  ['Whale observations', ['obs', 'inat', 'survey']],
+  ['Science and analysis areas', ['aa', 'dfo', 'dfo2', 'footprint', 'regions']],
+  ['Reference', ['labels', 'contours', 'seafeat', 'eez']],
+];
+const SOURCE_IMG = { tss: 'chart', dfo: 'fig33' };
+function buildGroups() {
+  const box = document.getElementById('overlays'), row = id => { const c = document.getElementById('ov-' + id); return c && c.closest('.chk'); };
+  const dets = [];
+  for (const [name, ids] of GROUPS) {
+    const det = document.createElement('details'); det.className = 'ovg';
+    const sum = document.createElement('summary'), all = document.createElement('input'), t = document.createElement('span'), cnt = document.createElement('span');
+    all.type = 'checkbox'; all.title = 'Switch all layers in this group (source images excluded)'; t.textContent = name; cnt.className = 'cnt';
+    sum.append(all, t, cnt); det.appendChild(sum);
+    const mains = [];
+    for (const id of ids) {
+      const r = row(id); if (!r) continue; mains.push(r.querySelector('input')); det.appendChild(r);
+      const im = SOURCE_IMG[id] && row(SOURCE_IMG[id]); if (im) { im.classList.add('sub'); det.appendChild(im); }
+    }
+    const boxes = () => [...det.querySelectorAll('.chk input')];
+    const upd = () => { const on = boxes().filter(c => c.checked).length; cnt.textContent = on ? `· ${on} on` : '';
+      all.checked = mains.length > 0 && mains.every(c => c.checked); all.indeterminate = !all.checked && mains.some(c => c.checked); };
+    all.onchange = () => { mains.forEach(c => { if (c.checked !== all.checked) { c.checked = all.checked; c.dispatchEvent(new Event('change')); } }); upd(); };
+    det.addEventListener('change', e => { if (e.target !== all) upd(); });
+    upd(); det.open = boxes().some(c => c.checked);      // groups with a layer on (defaults or ?ov=) start open
+    dets.push(det);
+  }
+  box.prepend(...dets);                                   // anything not in GROUPS stays below
 }
 
 let AVAIL = {};
