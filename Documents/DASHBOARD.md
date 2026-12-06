@@ -10,7 +10,7 @@ open http://localhost:8080                           # the dashboard
 docker compose --profile dashboard stop              # stop (data stays in the db volume)
 ngrok http 8080                                      # share a temporary public link (needs an ngrok account)
 ```
-Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<variable>` to open a grid layer (e.g. `/?layer=sdm__sdm_suitability_tg_summer_jja`), and `/?ov=inat,obs` to switch overlays on. The map position is kept in the URL (`#zoom/lat/lon`).
+Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<variable>` to open a grid layer (e.g. `/?layer=sdm__sdm_suitability_tg_summer_jja`), `/?ov=inat,obs` to switch overlays on, `/?area=<id>` to open a ready-made area (e.g. `/?area=sma:cape-cod-bay`) and `/?g=<shape>` for a drawn one (the area tools write these links). The map position is kept in the URL (`#zoom/lat/lon`).
 
 ## Architecture
 | Service | Image | Role |
@@ -30,10 +30,11 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
   - Colour classes: quantiles of non-zero values above 0.1% of the maximum, or a diverging scale centred on 0.
   - Overlays: critical habitat, SMAs, Canada 2026 zones, action area, Boston TSS corridors, DFO 2025 habitat, OBIS sightings. Hand-made layers carry an **unofficial** tag.
 - **Charts:**
-  - Action area by month: whales; risk with annual vs monthly traffic.
+  - (The action-area chart moved to the **Area results** tab; see "Area analysis" below.)
   - Share of risk inside active SMAs: plain and speed-weighted.
   - Speed-zone compliance 2008–2026 for any SMA (NOAA metrics).
-- **Scenario:** sliders for the cumulative-index stressor weights. The action-area index is recomputed in PostGIS (`results.cumulative_scenario`) and compared with the default weights.
+- **Scenario:** sliders for the cumulative-index stressor weights, applied to the selected area (default: the example area) and compared with the default weights.
+- **Area results:** see "Area analysis" below.
 - **About:** caveats and the database load history.
 
 ## API (`/api/docs` has the interactive list)
@@ -127,3 +128,30 @@ How the panel behaves:
 - Each heading shows how many layers are on and has a toggle-all checkbox. Toggle-all leaves source images alone; a partly-on group shows a dash.
 - A group starts open when any of its layers is on, whether by default or through `?ov=`.
 - The page is served with `Cache-Control: no-cache`, so browsers pick up dashboard updates on reload.
+
+## Area analysis (pick or draw an area)
+Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALYSIS.md.
+- **Choose an area** (box at the top of the sidebar):
+  - **Picker:** 88 ready-made areas in groups (example area, U.S. SMAs, Canada 2026 zones, critical habitat, wind leases singly or by state, temperature regions, DFO 2025 habitat).
+  - **Pick on map:** click a point; if several areas contain it, a list appears.
+  - **Rectangle:** drag.
+  - **Polygon:** click the vertices. Finish with a double-click, Enter or a click on the first point. Backspace removes the last point and Esc cancels.
+  - While drawing or picking, map clicks don't open cell popups.
+- **Area card:** name, area, the two headline numbers, buttons for results, report and data.
+- **Area results tab:** summary sentences, rank among the ready-made areas, key numbers, monthly charts (whales with uncertainty range, risk three ways, share in active SMAs, vessels, cumulative index by stressor), overlap table, wind leases, sightings by year and source, environment, caveats and sources. The sidebar widens to 620 px on this tab.
+- **Scenario tab:** the stressor-weight sliders now recompute the cumulative index for the selected area.
+- **Report** (`/report?area=…` or `/report?g=…&name=…`): printable page (US Letter) with map and legend, the same sections as the tab, and a footer stating that it is a practice analysis. "Save as PDF / print" uses the browser's print dialog.
+- **Data (zip):** `area.geojson`, `results.json`, `summary.txt`, `monthly_results.csv`, `overlap.csv`, `sightings_by_year.csv`, `README.txt` (column definitions).
+- **Endpoints:**
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/areas` | the ready-made areas (id, name, group) |
+| `GET /api/area_at?lon=&lat=` | ready-made areas containing a point |
+| `GET /api/area?id=` | precomputed results (`results.area_catalog`) plus rank |
+| `POST /api/area` | results for a GeoJSON Polygon/MultiPolygon (`{"geometry":…, "name":…}`) |
+| `GET/POST /api/area/bundle` | the zip |
+| `GET /report` | the report page |
+
+- **Code:** `infra/api/area_analysis.py` (engine, shared with s35), `static/area.js` (choosing and drawing), `static/area_render.js` (results, used by the tab and the report), `static/report.html`.
+- **Rebuild after changing any of these:** `docker compose --profile dashboard up -d --build api` (static files are copied into the image). JavaScript and HTML are served no-cache.

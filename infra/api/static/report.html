@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Right whale area report</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="/static/area_render.js"></script>
+<style>
+  :root { --ink:#1d2a33; --muted:#5b6b75; --line:#d5dde2; --accent:#0b5d8c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:13px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:#eef1f3; }
+  .page { max-width: 8.5in; margin: 16px auto; background:#fff; padding: 0.55in 0.6in; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .toolbar { max-width: 8.5in; margin: 12px auto 0; display:flex; gap:8px; }
+  .toolbar button, .toolbar a { font:13px inherit; padding:6px 12px; border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--ink); cursor:pointer; text-decoration:none; }
+  .toolbar button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .rep-head { border-bottom: 2px solid var(--accent); padding-bottom: 8px; margin-bottom: 10px; }
+  .rep-head .kicker { color: var(--accent); font-weight: 700; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+  .rep-head h1 { font-size: 22px; margin: 2px 0 4px; }
+  .rep-head p { margin: 0; color: var(--muted); font-size: 12px; }
+  #map { width: 100%; height: 3.9in; border: 1px solid var(--line); margin: 8px 0 2px; }
+  .maplegend { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .maplegend span { display:inline-block; width:16px; height:3px; vertical-align:middle; margin: 0 4px 0 12px; }
+  .maplegend span:first-child { margin-left: 0; }
+  .ar-head { display: none; }                                   /* the report header replaces it */
+  .ar-section { margin: 14px 0 6px; }
+  .ar-section h3 { font-size: 15px; color: var(--accent); border-bottom: 1px solid var(--line); padding-bottom: 3px; margin: 0 0 4px; }
+  .ar-chart h4 { font-size: 12px; margin: 10px 0 2px; }
+  .ar-note { color: var(--muted); font-size: 11px; margin: 3px 0; }
+  .ar-summary { padding-left: 18px; margin: 6px 0; font-size: 13px; }
+  .ar-summary li { margin: 5px 0; }
+  .ar-small { padding-left: 18px; font-size: 10.5px; color: var(--muted); }
+  .ar-table { border-collapse: collapse; width: 100%; font-size: 11.5px; margin: 6px 0; }
+  .ar-table th, .ar-table td { border-bottom: 1px solid #eceff1; padding: 3px 8px 3px 0; text-align: left; vertical-align: top; }
+  .ar-table th { color: var(--muted); font-weight: 600; }
+  .ar-kv td:first-child { color: var(--muted); width: 45%; }
+  footer { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 6px; font-size: 10.5px; color: var(--muted); }
+  #msg { color: #a33; }
+  @page { size: letter; margin: 0.5in 0.55in; }
+  @media print {
+    body { background: #fff; }
+    .toolbar { display: none; }
+    .page { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+    .ar-chart, .ar-table, .ar-summary, #map { break-inside: avoid; }
+    .ar-section h3 { break-after: avoid; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <button class="primary" id="b-print" disabled>Save as PDF / print</button>
+  <a href="#" id="b-zip">Download data (zip)</a>
+  <a href="/" id="b-back">Back to the dashboard</a>
+</div>
+<div class="page">
+  <div class="rep-head">
+    <div class="kicker">North Atlantic right whale · area report</div>
+    <h1 id="r-title">Loading…</h1>
+    <p id="r-meta"></p>
+  </div>
+  <div id="map"></div>
+  <div class="maplegend"><span style="background:#ff8f00"></span>Area analysed <span style="background:#c62828"></span>Critical habitat <span style="background:#1565c0"></span>U.S. Seasonal Management Area <span style="background:#2e7d32"></span>BOEM wind lease</div>
+  <p id="msg"></p>
+  <div id="results"></div>
+  <footer>
+    Practice analysis by Stephen Conklin (Conklin Geospatial), from the RightWhale dashboard. Not a regulatory product; not for navigation.
+    Definitions and methods: Documents/AREA_ANALYSIS.md. Generated <span id="r-date"></span>. <span id="r-link"></span>
+  </footer>
+</div>
+<script>
+const O = location.origin, P = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+Chart.defaults.devicePixelRatio = 2;                        // crisp charts when printed
+function decodeGeom(s) { return { type: 'Polygon', coordinates: JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))) }; }
+const body = () => JSON.stringify({ geometry: decodeGeom(P.get('g')), name: P.get('name') || 'Drawn area' });
+
+async function load() {
+  if (P.get('area')) { const r = await fetch(O + '/api/area?id=' + encodeURIComponent(P.get('area'))); if (!r.ok) throw new Error('area not found'); return r.json(); }
+  if (P.get('g')) {
+    const r = await fetch(O + '/api/area', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body() });
+    const j = await r.json(); if (!r.ok) throw new Error(j.detail || r.status); return j;
+  }
+  throw new Error('no area in the link (use ?area=<id> or open the report from the dashboard)');
+}
+
+function drawMap(res, vintage) {
+  const map = new maplibregl.Map({ container: 'map', interactive: false, attributionControl: false, preserveDrawingBuffer: true,
+    style: { version: 8, glyphs: O + '/static/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dde8ef' } }] } });
+  const tiles = p => [O + '/tiles/' + p + '/{z}/{x}/{y}'];
+  map.on('load', () => {
+    const hs = `/cogs/${vintage}/covariates/gebco2026_hillshade_1km_range_laea.tif`;
+    map.addSource('hs', { type: 'raster', tileSize: 256, tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'] });
+    map.addLayer({ id: 'hs', type: 'raster', source: 'hs', paint: { 'raster-opacity': 0.35 } });
+    const vec = (id, src, type, paint, extra = {}) => { map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12 }); map.addLayer(Object.assign({ id, type, source: id, 'source-layer': src, paint }, extra)); };
+    vec('land', 'ref_land_ne10m', 'fill', { 'fill-color': '#e8e4da', 'fill-outline-color': '#b9b3a6' });
+    vec('stl', 'ref_states_provinces_lines_ne10m', 'line', { 'line-color': '#a39b8c', 'line-width': 0.6, 'line-dasharray': [4, 2] });
+    vec('ch', 'narw_critical_habitat_us_ca', 'line', { 'line-color': '#c62828', 'line-width': 1.2, 'line-dasharray': [3, 2] });
+    vec('sma', 'speed_zones_us_sma', 'line', { 'line-color': '#1565c0', 'line-width': 1.2 });
+    vec('wind', 'wind_leases_boem', 'line', { 'line-color': '#2e7d32', 'line-width': 1 });
+    map.addSource('area', { type: 'geojson', data: { type: 'Feature', geometry: res.geometry, properties: {} } });
+    map.addLayer({ id: 'af', type: 'fill', source: 'area', paint: { 'fill-color': '#ffca28', 'fill-opacity': 0.15 } });
+    map.addLayer({ id: 'al', type: 'line', source: 'area', paint: { 'line-color': '#ff8f00', 'line-width': 2.5 } });
+    map.addSource('lp', { type: 'vector', tiles: tiles('label_places'), maxzoom: 12 });
+    map.addLayer({ id: 'lp', type: 'symbol', source: 'lp', 'source-layer': 'label_places', filter: ['!=', ['get', 'map_scale'], 'action'],
+      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 10.5, 'text-max-width': 8 },
+      paint: { 'text-color': '#444', 'text-halo-color': 'rgba(255,255,255,.85)', 'text-halo-width': 1.2 } });
+    let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+    const walk = c => typeof c[0] === 'number' ? (x0 = Math.min(x0, c[0]), x1 = Math.max(x1, c[0]), y0 = Math.min(y0, c[1]), y1 = Math.max(y1, c[1])) : c.forEach(walk);
+    walk(res.geometry.coordinates);
+    map.fitBounds([[x0, y0], [x1, y1]], { padding: 40, maxZoom: 9, duration: 0 });
+  });
+  return new Promise(ok => map.once('idle', ok));
+}
+
+(async () => {
+  try {
+    const [res, h] = await Promise.all([load(), fetch(O + '/api/health').then(r => r.json())]);
+    document.title = 'Right whale area report: ' + res.area.name;
+    $('r-title').textContent = res.area.name;
+    $('r-meta').textContent = `${AreaRender.sig(res.area.area_km2)} km² · ${AreaRender.sig(res.area.ocean_km2)} km² of ocean on the 5 km analysis grid · data vintage ${res.area.vintage}`;
+    $('r-date').textContent = new Date().toISOString().slice(0, 10);
+    $('r-link').textContent = 'Link: ' + location.href;
+    AreaRender.renderArea($('results'), res);
+    await drawMap(res, h.vintage);
+    $('b-print').disabled = false;
+  } catch (e) { $('r-title').textContent = 'Report could not be made'; $('msg').textContent = e.message; }
+})();
+$('b-print').onclick = () => window.print();
+$('b-zip').onclick = async e => {
+  e.preventDefault();
+  const r = P.get('area') ? await fetch(O + '/api/area/bundle?id=' + encodeURIComponent(P.get('area')))
+                          : await fetch(O + '/api/area/bundle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body() });
+  if (!r.ok) return ($('msg').textContent = 'Download failed (' + r.status + ')');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob());
+  a.download = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'right-whale-area.zip'; a.click();
+};
+$('b-back').href = '/?' + (P.get('area') ? 'area=' + encodeURIComponent(P.get('area')) : P.get('g') ? 'g=' + P.get('g') : '');
+</script>
+</body>
+</html>

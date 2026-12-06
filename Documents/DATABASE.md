@@ -26,9 +26,10 @@ python3 setup_db.py              # first time only: writes .env (random password
 | s30_load_postgis | Loads GeoPackage layers, observations, result tables and the 5 km grid values. Records the run in `catalog.runs` and every file in `catalog.files`. 276 checks (counts and sums against the files) |
 | s31_cogs | Every processed raster → `Data/cogs/<vintage>/…` (COG); registered in `catalog.files` (kind `cog`) |
 | s32_db_views | (Re)creates `sql/02_views.sql` and compares the views with the pipeline's tables |
+| s35_area_catalog | Precomputes area-analysis results for the 88 ready-made areas into `results.area_catalog` and checks one against a fresh computation (AREA_ANALYSIS.md) |
 | s33_project_postgis | Writes `RightWhaleMap_postgis.qgz` and checks it renders like the working project |
 
-Run them with `Scripts/pipeline/rw.sh --steps s30 s31 s32 s33` (they also run at the end of a full `rw.sh`). In verification mode, s30 only checks.
+`run_all.py` adds s32, s34 and s35 whenever s30 runs, because s30 drops tables with CASCADE. Run them with `Scripts/pipeline/rw.sh --steps s30 s31 s32 s33` (they also run at the end of a full `rw.sh`). In verification mode, s30 only checks.
 
 ## Layout (`sql/01_schema.sql`)
 | Schema | Holds |
@@ -44,6 +45,14 @@ Run them with `Scripts/pipeline/rw.sh --steps s30 s31 s32 s33` (they also run at
 - **Projections:** custom SRIDs 910001 (CetMap_NA, the Duke model's Albers) and 910002 (range LAEA).
 - **Vintage:** the current tag is `ais2025_duke12.2_glorys2026-09_obis2026-12-04`, built from `rw_config.py`. Grid values are kept for every vintage, so later refreshes can be compared. Vector and result tables hold the current version and carry `vintage` and `run_id` columns.
 - **Size design:** the first design stored text keys on every value row; that load reached 7.8 GB and was stopped. Using integer layer IDs, 4-byte values and model-domain cells only, the database is about 0.8 GB.
+
+## Area analysis tables (`sql/03_dashboard.sql`, s35)
+| Object | Holds |
+|---|---|
+| `web.analysis_areas` | 88 ready-made areas: `area_id` (`kind:slug`), kind, name, group, order, geometry (4326). Kinds: example 1, sma 10, ca 10, ch 4, wind 39 (grouped by lease number), windstate 12 (state names normalised), region 8, dfo 4 |
+| `web.mgmt_pieces` | critical habitat, SMA (all and per zone, key `sma:<zone>`) and wind-lease shapes, subdivided to ≤ 128 vertices in SRID 910001 (7,254 pieces), for fast clipping |
+| `results.area_catalog` | one row per ready-made area: area and ocean km², on_grid, annual risk per 1,000 km², peak expected whales, full results (`summary` jsonb), vintage, computed_at |
+| grid layers `duke_*_se`, `_p05`, `_p95` (2010–2019) | Duke standard error and 5th/95th percentiles, used for the uncertainty ranges |
 
 ## Example queries
 ```sql
@@ -61,6 +70,9 @@ WHERE v.variable = 'risk__risk_index_annual_sum'
 
 -- OBIS sightings per Canadian zone class since 2015
 SELECT * FROM results.v_gsl_sightings_by_zone_class;
+
+-- ready-made areas ranked by annual relative risk per 1,000 km² of ocean
+SELECT name, round(risk_annual_per_1000km2::numeric,1) FROM results.area_catalog WHERE on_grid ORDER BY 2 DESC LIMIT 10;
 
 -- what was loaded, when, from which commit
 SELECT run_id, started, vintage, git_commit, status, notes FROM catalog.runs ORDER BY run_id;

@@ -1,0 +1,157 @@
+# Area analysis: results spec (as built, 2026-12-05)
+
+The dashboard lets a user **pick or draw an area** and get, for that area, monthly results with plain-language summaries, caveats, a printable report and a data download. The fixed "mock action area" view is now one ready-made choice, renamed **"Example project area (mock Section 7 action area)"**.
+
+Sections 1–5 define every number (definition, units, uncertainty, "what it is not"). They were written before the build and still hold, except where **section 8** records a change made during the build. Section 6 describes the build and section 9 the checks.
+
+---
+
+## 1. Choosing an area
+| Way | Areas |
+|---|---|
+| Pick from a list | example project area; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); temperature analysis regions; DFO 2025 habitat areas (unofficial) |
+| Click a shape on the map | any of the above while its overlay is on |
+| Draw | polygon or rectangle on the map |
+| Share | the area goes in the link (`?area=sma:cape-cod-bay`, or the drawn shape) |
+
+Limits for drawn shapes: at most 500 vertices, area 1 km² – 2,000,000 km². Self-intersecting shapes are repaired (ST_MakeValid), not refused. A shape partly or wholly outside the analysis grid is allowed: grid results cover the part on the grid, and an area entirely off the grid still gets regulatory overlap and sightings (section 8).
+
+## 2. How an area is summarised (method)
+- All results use the 5 km Duke grid (CetMap_NA, equal-area).
+- **Partial cells are weighted by the fraction of the cell inside the area** (exact intersection in the equal-area CRS). The current pipeline counts a cell only if its centre is inside; the example area's totals will change slightly (documented as a method change).
+- **Land is excluded:** only ocean cells (GEBCO depth < 0) count toward area and coverage.
+- **Coverage is reported with every result:** ocean area, share of it inside the Duke model footprint that month, and for traffic, which AIS source applies (U.S. MarineCadastre or Canadian DFO).
+
+## 3. Results
+Monthly unless noted. "Expected" always means the model's expected value, not a count.
+
+### 3.1 Whales (Duke model v12.2, 2010–2019)
+| Result | Definition | Units | Uncertainty shown | What it is not |
+|---|---|---|---|---|
+| Expected whales | Σ density × cell ocean area × fraction inside (density per 100 km²) | animals (model expected value) | Rough bracket from summed per-cell 5th/95th percentiles (cells assumed fully correlated, so too wide), and an "independent cells" bracket (too narrow); the truth lies between | Not a count or census; months differ in model footprint |
+| Share of modelled whales | expected whales in area ÷ expected whales in the whole model domain, same month | % | as above | Not share of the population: whales outside the footprint (Gulf of St. Lawrence, most of Canada) are not in the denominator |
+| Peak months | months with the highest expected whales | – | – | – |
+| Model uncertainty (CV) | area-weighted mean CV of cells | ratio | – | – |
+| Change since 2003–2009 | expected whales (2010–19) − (2003–09) | animals | – | Reflects distribution shift as much as population change |
+
+### 3.2 Vessel strike risk (relative)
+| Result | Definition | Units | What it is not |
+|---|---|---|---|
+| Relative risk (annual traffic) | Σ expected whales per cell × mean AIS transits per 100 m cell (2025, all vessels); annual traffic used every month | index | Not a probability of a strike or a death; compares places and months only |
+| Relative risk (monthly traffic) | as above, with each cell's traffic scaled by its month's share of 2025 track segments | index | as above |
+| Speed-weighted risk | as above × mean P(lethal) of observed speeds (Vanderlaan & Taggart 2007) | index | as above; P(lethal) is per segment, not per vessel-hour |
+| Share of risk inside active SMAs | share of the area's risk in cells inside an SMA that is active that month (active days pro-rated) | % | Compliance is not assumed |
+
+Risk values are only comparable with other areas and months on this dashboard, so the results also give each area's **rank among the ready-made areas** for the same month.
+
+### 3.3 Vessel activity
+| Result | Definition | Units | Notes |
+|---|---|---|---|
+| Vessel transits | area-weighted mean of 2025 AIS mean transits per 100 m cell | transits/yr per 100 m cell | U.S. waters (MarineCadastre); Canadian waters use DFO vessels/day, reported separately (different metric) |
+| Large vessels above 10 kn | share of ≥ 65 ft track segments over 10 kn | % | 2025 AIS tracks; the speed rule's 10 kn limit applies to ≥ 65 ft vessels inside active SMAs |
+| Mean P(lethal), ≥ 65 ft | area-weighted mean | 0–1 | |
+
+### 3.4 Regulatory and management overlap (not monthly)
+- **Coverage** (% of the area's ocean area, and km²): critical habitat; each SMA, with its active dates; TSS and precautionary areas; wind leases; DMA/Slow Zones at the latest snapshot (dated).
+- **The 2022 proposed zones** are reported separately, labelled "withdrawn Jan 2025".
+
+### 3.5 Cumulative index
+- **Formula:** Σ cells of expected whales × (w_vessel·D_vessel + w_gear·D_gear + w_wind·D_wind).
+- **Weights:** 1, 1, 0.3 by default, adjustable on the Scenario tab.
+- **Change (decided):** stressors D are rescaled 0–1 against a **fixed range-wide reference** (the 99th percentile over the whole model domain), not the selected area's own 99th percentile, so values are comparable between areas. Existing figures change slightly; documented.
+- **What it is not:** weights are stated assumptions, not expert-elicited; the index ranks combined pressure.
+
+### 3.6 Context (supporting evidence)
+| Result | Notes |
+|---|---|
+| Sightings by year and source (OBIS survey records; iNaturalist; Happywhale/acoustic counted separately) | Not effort-corrected: more sightings can mean more searching |
+| Bottom and surface temperature trend 2004–2026, area mean, with the share of the area where the trend is significant (p < 0.05) | GLORYS12 model; the significance share ignores multiple testing |
+| SDM v1 suitability (target-group) by season, area mean | Learning-exercise model; relative |
+
+## 4. Summary sentences (generated from the numbers)
+Each section opens with one or two sentences, worded to carry their own caveat. Examples (the numbers are illustrative only, not results):
+- "The Duke model expects about **41 right whales** in this area in **May** (rough range 28–60), **19%** of the whales it models that month. Numbers peak in April–May."
+- "Relative strike risk peaks in **May**. **64%** of it falls inside SMAs active that month."
+- "**48%** of the area is designated critical habitat; **12%** is inside wind lease areas."
+- "Large vessels exceeded 10 knots on **6%** of their track segments here in 2025."
+
+The rules for the wording:
+- round sensibly;
+- never call an index a probability;
+- always name the model and era;
+- say "model expects", never "there are".
+
+## 5. Report (download)
+- **Printable report page** (`/report?area=…`, "Save as PDF"), 3–5 pages:
+  1. title, area name or "drawn area", date, data vintage;
+  2. map of the area with its key overlays;
+  3. summary sentences;
+  4. monthly charts (whales, risk, vessel activity);
+  5. tables (monthly numbers; regulatory overlap);
+  6. caveats;
+  7. methods summary and data sources with versions;
+  8. a footer stating that it is a practice analysis, not a regulatory product.
+- **Data bundle (zip):**
+  - `area.geojson`;
+  - `monthly_results.csv`;
+  - `overlap.csv`;
+  - `sightings_by_year.csv`;
+  - `summary.txt` (the summary sentences and caveats);
+  - `results.json` (everything, as the API returns it);
+  - `README.txt`, with the column definitions, units and sources.
+
+## 6. How it is built
+| Part | File | What it does |
+|---|---|---|
+| Engine | `infra/api/area_analysis.py` | One module shared by the API and the pipeline: geometry checks, cell weights, all results, summary sentences, caveats, sources, zip contents |
+| Ready-made areas | `sql/03_dashboard.sql`: `web.analysis_areas`, 88 areas: example 1, U.S. SMAs 10, critical habitat units 4, Canada 2026 zones 10, wind leases 39, wind leases by state 12, temperature regions 8, DFO 2025 habitat 4 | `web.mgmt_pieces`: critical habitat, SMA and wind-lease shapes cut into 7,254 pieces of ≤ 128 vertices for fast clipping |
+| Precomputed results | `Scripts/pipeline/s35_area_catalog.py` → `results.area_catalog` (one JSON per ready-made area; ~90 s for 88) | s35 re-computes the example area and checks it equals the stored result |
+| Fixed stressor references | `Scripts/pipeline/s05c_stressors_rangewide.py` → `stressor_*_rangewide_0to1.tif`, `stressor_rangewide_references.csv` | 99th percentile over the whole grid (vessel: 45,219 cells; gear: the 2,197 sampled cells). `s05` and its outputs are unchanged |
+| Duke uncertainty grids | `s30_load_postgis.py` | se, p05, p95 for 2010–2019 loaded as grid layers |
+| API | `infra/api/app.py` | `GET /api/areas`, `GET /api/area_at?lon=&lat=`, `GET /api/area?id=`, `POST /api/area`, `GET/POST /api/area/bundle`, `GET /report`. Read-only role, 40 s statement limit, 200 kB request limit, names sanitised; bad shapes → 400 with a plain message, time-out → 408 |
+| Front end | `static/area.js` (picker, pick-on-map, rectangle, polygon, URL state), `static/area_render.js` (results panel, shared with the report), `static/report.html` (printable report) | |
+
+**Cell weights.** The area (repaired, polygons only, densified every 0.02° so long straight edges follow the earth when reprojected) is cut into pieces and intersected with the grid in the equal-area CRS (SRID 910001). Each cell's weight is the exact share of its area inside. Only ocean cells count (depth < 0, or cell inside the Duke model). Clipped results (inside critical habitat, inside an SMA, inside wind leases) use the same method on area ∩ zone.
+
+**Speed.** Ready-made areas come from the catalog (about 0.02 s). A drawn area is computed live (about 0.3 s through the API for a 7,000 km² box).
+
+## 7. Decided (2026-12-05)
+- Cumulative stressors: fixed range-wide reference.
+- Partial cells: area-fraction weights.
+- The mock action area stays as one ready-made choice, renamed and no longer drawn by default.
+
+## 8. Changes made during the build
+- **Large vessels above 10 kn inside active SMAs** uses only months when the SMA is active all month. In part-month zones the monthly AIS speeds mix the in-season and out-of-season halves; the first version showed May at 35% for Cape Cod Bay, almost all from the open second half. The whole-area figure (all months) is reported separately.
+- **Share of risk inside active SMAs** pro-rates each zone by its active days in the month (e.g. a zone active 1–15 May counts at 15/31).
+- **Off-grid areas** (e.g. most of the DFO habitat areas in Canada outside the Duke model) are not an error: the results give overlap and sightings and say the grid results are empty.
+- **Rank** compares the area's annual relative risk per 1,000 km² of ocean with the ready-made areas that are on the grid (75 of 88); 1 = highest. It is not a ranking of all possible areas.
+- **Fixed-gear data** (Fishing Footprints) were sampled only for the 2,197 cells around the example area. Results give the share of the area that has gear data. Gear and the cumulative index are incomplete elsewhere (open question: sample the whole region, roughly 7.5 hours of requests to the Northeast Ocean Data server).
+- **Rounding:** results are stored at 4 significant figures.
+- **Minimum area:** 1 km², not 25 km².
+
+### Pipeline steps use different cell methods
+The checks found that the existing pipeline steps don't all count cells the same way. The engine uses exact fractions throughout. The differences are small and recorded here rather than changed in the pipeline:
+| Step | Method | Effect |
+|---|---|---|
+| s02, s03 | cell counted if its centre is inside | example-area whales differ by ≤ 0.25% (boundary cells) |
+| s15, s18b | 10 × 10 supersampled fractions | ≤ 0.4 index units |
+| s15 | multiplies the area fraction by the zone fraction (exact only if independent) | ≤ 0.7 pp in SMA risk shares |
+| s18 | counts a cell in an active SMA only if > 50% inside and active | part-month zones drop out: up to 1.6 pp (speed-weighted share), 1.0 pp (vessels > 10 kn) |
+
+## 9. Checks
+`Scripts/tests/run_area_checks.sh` runs the engine tests, s35, rebuilds the API and runs the API tests. Results: `Data/_verify/area_analysis_tests.csv` and `.log`.
+| Test | Check | Result |
+|---|---|---|
+| T1 | example area vs pipeline (s02, s03, s05, s15, s18b): whales, shares, 95th percentiles, risk, SMA share, gear part of cumulative index | all within rounding (≤ 0.05 whales; ≤ 0.7 pp; ≤ 0.4%) |
+| T2 | whole grid = 100% of modelled whales and of risk | 100.0% every month |
+| T3 | shape on land | no ocean cells, no grid results, clear sentence |
+| T4, T4b | Cape Cod Bay SMA vs an independent GDAL rasterisation of exact fractions | whales 0.023%; SMA risk share 0.04 pp |
+| T5 | off-grid area | overlap and sightings, empty grid results |
+| T6 | two halves of a box sum to the whole | 0.098% |
+| T7 | area-fraction vs centre counting, example area | 0.25% (boundary cells only) |
+| T8 | too many vertices; too small; bow-tie shape | clear errors; bow-tie repaired |
+| T9 | summary sentences: present; "probability" never used for the risk index | 0 offending sentences |
+| T10 | whole grid SMA shares vs GDAL exact reference (risk, speed-weighted risk, vessels > 10 kn); vs s15/s18 as notes | ≤ 0.07 pp; notes as in section 8 |
+| A1–A11 | API: list, precomputed area, area at a point, drawn area, errors (400), name sanitising, zip contents (7 files, 12 monthly rows), drawn-shape zip, report page, drawn ready-made area vs stored | all pass; drawn vs stored 0.07% |
+
+Browser checks (built-in browser, 2026-12-05): picker, pick-on-map (4 choices at one point), rectangle, polygon (double-click, Enter, first point, Backspace, Esc), Area results tab, Scenario tab using the selected area, report for a ready-made area and for a drawn area (8 charts, no page errors), zip download for a drawn area.

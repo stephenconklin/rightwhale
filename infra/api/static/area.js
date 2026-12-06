@@ -1,0 +1,197 @@
+// Area analysis on the dashboard: choose a ready-made area, pick one on the map, or draw a rectangle / polygon;
+// results open in the "Area results" tab (rendered by area_render.js); report and data-bundle links; shareable URL.
+// Uses globals from index.html: map, api, O, mk, ML.
+(function () {
+  const S = { mode: null, pts: [], start: null, res: null, sel: null, last: 0 };    // sel: {id} or {geometry, name}; last: when a mode ended
+  const $ = id => document.getElementById(id);
+  const EMPTY = { type: 'FeatureCollection', features: [] };
+
+  // ---------- URL state: ?area=<id>, or &g=<base64url of rounded coordinates> for a drawn shape
+  const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+  function encodeGeom(g) { const r = c => c.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)]); return b64e(JSON.stringify(g.coordinates.map(r))); }
+  function decodeGeom(s) { return { type: 'Polygon', coordinates: JSON.parse(b64d(s)) }; }
+  function setUrl() {
+    const u = new URL(location.href); u.searchParams.delete('area'); u.searchParams.delete('g');
+    if (S.sel && S.sel.id) u.searchParams.set('area', S.sel.id);
+    if (S.sel && S.sel.geometry) u.searchParams.set('g', encodeGeom(S.sel.geometry));
+    history.replaceState(null, '', u);
+  }
+  function linkParams() {
+    if (!S.sel) return '';
+    return S.sel.id ? 'area=' + encodeURIComponent(S.sel.id) : 'g=' + encodeGeom(S.sel.geometry);
+  }
+
+  // ---------- map layers: selected area + drawing sketch
+  function initLayers() {
+    map.addSource('asel', { type: 'geojson', data: EMPTY });
+    map.addLayer({ id: 'asel-fill', type: 'fill', source: 'asel', paint: { 'fill-color': '#ffca28', 'fill-opacity': 0.12 } });
+    map.addLayer({ id: 'asel-line', type: 'line', source: 'asel', paint: { 'line-color': '#ff8f00', 'line-width': 2.5 } });
+    map.addSource('adraw', { type: 'geojson', data: EMPTY });
+    map.addLayer({ id: 'adraw-line', type: 'line', source: 'adraw', paint: { 'line-color': '#ff6f00', 'line-width': 2, 'line-dasharray': [2, 1] } });
+    map.addLayer({ id: 'adraw-pts', type: 'circle', source: 'adraw', filter: ['==', ['geometry-type'], 'Point'],
+                   paint: { 'circle-radius': 4, 'circle-color': '#fff', 'circle-stroke-color': '#ff6f00', 'circle-stroke-width': 2 } });
+  }
+  const showSel = g => map.getSource('asel').setData(g ? { type: 'Feature', geometry: g, properties: {} } : EMPTY);
+  function sketch(coords, closed) {
+    const f = [];
+    if (coords.length > 1) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: closed ? [...coords, coords[0]] : coords } });
+    coords.forEach(c => f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: c } }));
+    map.getSource('adraw').setData({ type: 'FeatureCollection', features: f });
+  }
+  function bboxOf(g) {
+    let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+    const walk = c => typeof c[0] === 'number' ? (x0 = Math.min(x0, c[0]), x1 = Math.max(x1, c[0]), y0 = Math.min(y0, c[1]), y1 = Math.max(y1, c[1])) : c.forEach(walk);
+    walk(g.coordinates); return [[x0, y0], [x1, y1]];
+  }
+
+  // ---------- drawing modes
+  function setMode(m, msg) {
+    if (S.mode && !m) S.last = Date.now();
+    S.mode = m; S.pts = []; S.start = null; sketch([]);
+    map.getCanvas().style.cursor = m ? 'crosshair' : '';
+    if (m) { map.doubleClickZoom.disable(); } else { map.doubleClickZoom.enable(); map.dragPan.enable(); }
+    ['a-pick', 'a-rect', 'a-poly'].forEach(b => $(b).classList.toggle('on', $(b).dataset.mode === m));
+    status(msg || '');
+  }
+  window.AREA_MODE = () => S.mode || (Date.now() - S.last < 400);   // other click handlers ignore clicks while a mode is on (and the click that ends it)
+  function status(t, err) { $('a-status').textContent = t; $('a-status').className = 'note' + (err ? ' err' : ''); }
+
+  function onDown(e) {
+    if (S.mode !== 'rect') return;
+    e.preventDefault(); map.dragPan.disable(); S.start = [e.lngLat.lng, e.lngLat.lat];
+  }
+  function rectCoords(a, b) { return [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]; }
+  function onMove(e) {
+    const p = [e.lngLat.lng, e.lngLat.lat];
+    if (S.mode === 'rect' && S.start) sketch(rectCoords(S.start, p), true);
+    if (S.mode === 'poly' && S.pts.length) sketch([...S.pts, p], false);
+  }
+  function onUp(e) {
+    if (S.mode !== 'rect' || !S.start) return;
+    const a = S.start, b = [e.lngLat.lng, e.lngLat.lat]; map.dragPan.enable();
+    if (Math.abs(a[0] - b[0]) < 0.01 || Math.abs(a[1] - b[1]) < 0.01) { S.start = null; sketch([]); return status('Drag to draw a larger rectangle.', true); }
+    const c = rectCoords(a, b); finishShape([...c, c[0]], 'Drawn rectangle');
+  }
+  function onClick(e) {
+    if (S.mode === 'poly') {
+      const p = [e.lngLat.lng, e.lngLat.lat];
+      if (S.pts.length >= 3) {                           // click near the first point closes the polygon
+        const f = map.project(S.pts[0]); if (Math.hypot(f.x - e.point.x, f.y - e.point.y) < 10) return closePoly();
+      }
+      S.pts.push(p); sketch(S.pts, false);
+      status(`${S.pts.length} point${S.pts.length > 1 ? 's' : ''}. Double-click or click the first point to finish; Backspace removes the last point; Esc cancels.`);
+    } else if (S.mode === 'pick') pickAt(e.lngLat);
+  }
+  function closePoly() {
+    if (S.pts.length < 3) return status('A polygon needs at least three points.', true);
+    finishShape([...S.pts, S.pts[0]], 'Drawn polygon');
+  }
+  function onDbl(e) { if (S.mode === 'poly') { e.preventDefault(); if (S.pts.length > 3) S.pts.pop(); closePoly(); } }   // the dblclick also added a point
+  function onKey(e) {
+    if (!S.mode) return;
+    if (e.key === 'Escape') setMode(null, 'Cancelled.');
+    if (e.key === 'Backspace' && S.mode === 'poly' && S.pts.length) { e.preventDefault(); S.pts.pop(); sketch(S.pts, false); }
+    if (e.key === 'Enter' && S.mode === 'poly') closePoly();
+  }
+  function finishShape(ring, name) {
+    const g = { type: 'Polygon', coordinates: [ring] };
+    setMode(null); select({ geometry: g, name });
+  }
+  async function pickAt(ll) {
+    const hits = await api(`/api/area_at?lon=${ll.lng}&lat=${ll.lat}`);
+    if (!hits.length) return status('No ready-made area here. Click inside an SMA, critical habitat unit, wind lease, region or zone, or draw your own.', true);
+    if (hits.length === 1) { setMode(null); return select({ id: hits[0].area_id }); }
+    status('Several areas here; choose one:');
+    const box = $('a-status'); const list = document.createElement('div');
+    hits.forEach(h => { const b = document.createElement('button'); b.className = 'abtn'; b.textContent = h.name;
+      b.onclick = () => { setMode(null); select({ id: h.area_id }); }; list.appendChild(b); });
+    box.appendChild(list);
+  }
+
+  // ---------- selection -> results
+  async function select(sel) {
+    S.sel = sel; setUrl(); $('a-card').style.display = 'none';
+    if (sel.id) $('area-sel').value = sel.id; else $('area-sel').value = '';
+    status(sel.id ? 'Loading results…' : 'Analysing the drawn area (a few seconds)…');
+    try {
+      let res;
+      if (sel.id) res = await api('/api/area?id=' + encodeURIComponent(sel.id));
+      else {
+        const r = await fetch(O + '/api/area', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ geometry: sel.geometry, name: sel.name }) });
+        res = await r.json();
+        if (!r.ok) throw new Error(res.detail || ('error ' + r.status));
+      }
+      S.res = res; showSel(res.geometry);
+      map.fitBounds(bboxOf(res.geometry), { padding: 60, maxZoom: 9, duration: 600 });
+      $('a-name').textContent = res.area.name;
+      $('a-summary').textContent = res.summary.slice(0, 2).join(' ');
+      $('a-report').href = '/report?' + linkParams();
+      $('a-card').style.display = ''; status('');
+      AreaRender.renderArea($('area-results'), res, { weights: weights() });
+      $('area-empty').style.display = 'none';
+      if (document.querySelector('nav button[data-tab="scenario"]').classList.contains('on')) drawScenarioArea();
+    } catch (err) { status('Could not analyse the area: ' + err.message, true); }
+  }
+  function clear() {
+    S.sel = S.res = null; setUrl(); showSel(null); setMode(null); $('a-card').style.display = 'none'; $('area-sel').value = '';
+    $('area-results').innerHTML = ''; $('area-empty').style.display = '';
+  }
+  async function download() {
+    if (!S.sel) return;
+    status('Preparing the data bundle…');
+    const r = S.sel.id ? await fetch(O + '/api/area/bundle?id=' + encodeURIComponent(S.sel.id))
+                       : await fetch(O + '/api/area/bundle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ geometry: S.sel.geometry, name: S.sel.name }) });
+    if (!r.ok) return status('Download failed (' + r.status + ').', true);
+    const blob = await r.blob(), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'right-whale-area.zip';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); status('');
+  }
+
+  // ---------- Scenario tab: cumulative index of the selected area with the user's weights
+  const weights = () => ({ vessel: +$('wv').value, gear: +$('wg').value, wind: +$('ww').value });
+  function drawScenarioArea() {
+    const w = weights(); ['wv', 'wg', 'ww'].forEach(k => $(k + '-v').textContent = $(k).value);
+    const res = S.res;
+    if (!res || !res.cumulative) { $('cum-note').textContent = 'Choose or draw an area on the Map tab (an area on the 5 km grid) to see its cumulative index.'; return; }
+    const cm = res.cumulative.monthly, idx = (x, k) => (x.S_vessel || 0) * k.vessel + (x.S_gear || 0) * k.gear + (x.S_wind || 0) * k.wind;
+    const d0 = res.cumulative.weights_default;
+    mk('c-cum', { type: 'bar', data: { labels: ML, datasets: [
+      { label: `Default weights (${d0.vessel}, ${d0.gear}, ${d0.wind})`, data: cm.map(x => idx(x, d0)), backgroundColor: '#cfd8dc' },
+      { label: 'Your weights', data: cm.map(x => idx(x, w)), backgroundColor: '#00897b' } ] },
+      options: { scales: { y: { title: { display: true, text: 'cumulative index' } } } } });
+    const t0 = cm.reduce((a, x) => a + idx(x, d0), 0), t1 = cm.reduce((a, x) => a + idx(x, w), 0);
+    const pk = cm.reduce((b, x, i) => idx(x, w) > idx(cm[b], w) ? i : b, 0);
+    $('cum-note').textContent = `${res.area.name}: annual total ${t1.toFixed(1)} (${t0 ? ((t1 / t0 - 1) * 100).toFixed(0) : 0}% vs default); peak month ${AreaRender.MN[pk]}.` +
+      (res.gear.coverage_pct > 0 ? '' : ' Fixed-gear data are not available for this area, so the gear weight has no effect.');
+    if ($('area-results').childElementCount) AreaRender.renderArea($('area-results'), res, { weights: w });
+  }
+
+  // ---------- start
+  async function init() {
+    initLayers();
+    const areas = await api('/api/areas'); const sel = $('area-sel'); let grp = null, og;
+    areas.forEach(a => {
+      if (a.grp !== grp) { grp = a.grp; og = document.createElement('optgroup'); og.label = grp; sel.appendChild(og); }
+      const o = document.createElement('option'); o.value = a.area_id; o.textContent = a.name + (a.on_grid === false ? ' (outside the grid)' : ''); og.appendChild(o);
+    });
+    sel.onchange = () => sel.value ? select({ id: sel.value }) : clear();
+    $('a-pick').onclick = () => setMode(S.mode === 'pick' ? null : 'pick', 'Click a ready-made area on the map (SMA, critical habitat, wind lease, region or zone).');
+    $('a-rect').onclick = () => setMode(S.mode === 'rect' ? null : 'rect', 'Press and drag on the map to draw a rectangle. Esc cancels.');
+    $('a-poly').onclick = () => setMode(S.mode === 'poly' ? null : 'poly', 'Click to add points; double-click or click the first point to finish.');
+    $('a-clear').onclick = clear;
+    $('a-open').onclick = () => document.querySelector('nav button[data-tab="area"]').click();
+    $('a-zip').onclick = e => { e.preventDefault(); download(); };
+    $('ar-zip2').onclick = e => { e.preventDefault(); download(); };
+    $('ar-report2').onclick = e => { e.preventDefault(); if (S.sel) window.open('/report?' + linkParams(), '_blank'); };
+    map.on('mousedown', onDown); map.on('mousemove', onMove); map.on('mouseup', onUp); map.on('click', onClick); map.on('dblclick', onDbl);
+    document.addEventListener('keydown', onKey);
+    ['wv', 'wg', 'ww'].forEach(k => $(k).addEventListener('input', drawScenarioArea));
+    document.querySelector('nav button[data-tab="scenario"]').addEventListener('click', () => setTimeout(drawScenarioArea, 0));
+    const p = new URLSearchParams(location.search);
+    if (p.get('area')) select({ id: p.get('area') });
+    else if (p.get('g')) { try { select({ geometry: decodeGeom(p.get('g')), name: 'Drawn area' }); } catch (e) { status('The shape in the link could not be read.', true); } }
+  }
+  window.AreaUI = { init, drawScenarioArea };
+})();

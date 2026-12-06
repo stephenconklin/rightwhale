@@ -1,0 +1,183 @@
+// Area analysis results renderer, shared by the dashboard (Area results tab) and the printable report (/report).
+// Input: the JSON from /api/area (see Documents/AREA_ANALYSIS.md for every definition). Needs Chart.js.
+(function () {
+  const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const C = { whale: '#0b5d8c', whale2: '#90caf9', risk: '#d84315', risk2: '#ef9a9a', sw: '#6a1b9a', sma: '#1565c0', ch: '#c62828',
+              wind: '#2e7d32', grey: '#9e9e9e', vessel: '#6d4c41', gear: '#ef6c00', surv: '#37474f', inat: '#00897b', hw: '#7e57c2', ac: '#bdbdbd' };
+  const charts = [];
+
+  // ---------- formatting
+  function sig(x, n = 3) {
+    if (x === null || x === undefined || Number.isNaN(x)) return '–';
+    if (x === 0) return '0';
+    const a = Math.abs(x);
+    if (a >= 1000) return Math.round(x).toLocaleString();
+    return (+x.toPrecision(n)).toLocaleString(undefined, { maximumFractionDigits: 6 });
+  }
+  const pct = (x, d = 1) => (x === null || x === undefined) ? '–' : x.toFixed(d) + '%';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const el = (tag, html, cls) => { const e = document.createElement(tag); if (html !== undefined) e.innerHTML = html; if (cls) e.className = cls; return e; };
+
+  function chart(parent, title, note, cfg, height = 190) {
+    const box = el('div', '', 'ar-chart');
+    box.appendChild(el('h4', esc(title)));
+    if (note) box.appendChild(el('p', note, 'ar-note'));
+    const wrap = el('div'); wrap.style.position = 'relative'; wrap.style.height = height + 'px';
+    const cv = document.createElement('canvas'); wrap.appendChild(cv); box.appendChild(wrap); parent.appendChild(box);
+    cfg.options = Object.assign({ responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 } } } } }, cfg.options || {});
+    charts.push(new Chart(cv, cfg));
+  }
+  function table(parent, head, rows, cls = 'ar-table') {
+    const t = el('table', '', cls);
+    t.appendChild(el('thead', '<tr>' + head.map(h => `<th>${esc(h)}</th>`).join('') + '</tr>'));
+    const tb = el('tbody'); rows.forEach(r => tb.appendChild(el('tr', r.map(c => `<td>${c}</td>`).join('')))); t.appendChild(tb);
+    parent.appendChild(t); return t;
+  }
+  function section(parent, title, intro) {
+    const s = el('div', '', 'ar-section'); s.appendChild(el('h3', esc(title)));
+    if (intro) s.appendChild(el('p', intro, 'ar-note')); parent.appendChild(s); return s;
+  }
+
+  // ---------- main
+  function renderArea(root, res, opts = {}) {
+    charts.splice(0).forEach(c => c.destroy());
+    root.innerHTML = '';
+    const a = res.area, w = res.whales, r = res.risk, v = res.vessels, cu = res.cumulative;
+    const W = opts.weights || (cu && cu.weights_default) || { vessel: 1, gear: 1, wind: 0.3 };
+
+    // header
+    const h = el('div', '', 'ar-head');
+    h.appendChild(el('h2', esc(a.name)));
+    h.appendChild(el('p', `${sig(a.area_km2)} km² · ${sig(a.ocean_km2)} km² of ocean on the 5 km grid (${a.n_cells.toLocaleString()} cells) · data ${esc(a.vintage)}`, 'ar-note'));
+    root.appendChild(h);
+
+    // summary
+    const s = section(root, 'Summary');
+    const ul = el('ul', '', 'ar-summary'); res.summary.forEach(t => ul.appendChild(el('li', esc(t)))); s.appendChild(ul);
+    if (res.rank) s.appendChild(el('p', `Rank <b>${res.rank.rank}</b> of ${res.rank.of} ready-made areas by ${esc(res.rank.basis)}.`, 'ar-note'));
+
+    if (!a.on_grid) {
+      s.appendChild(el('p', 'Grid-based results (whales, risk, vessels, cumulative index, temperature) are not available for this area.', 'ar-note'));
+    } else {
+      // key numbers
+      const pk = w.peak_months[0], pm = pk ? w.monthly[+pk - 1] : null;
+      const rp = r.peak_months[0], rm = rp ? r.monthly[+rp - 1] : null;
+      const ov = g => res.overlap.filter(o => o.group === g).reduce((t, o) => t + (o.pct_of_area || 0), 0);
+      const kv = [
+        ['Peak month, expected whales', pm ? `${MN[+pk - 1]}: ${sig(pm.expected)} (rough range ${sig(pm.range_correlated[0])}–${sig(pm.range_correlated[1])})` : '–'],
+        ['Annual mean, expected whales', sig(w.annual_mean)],
+        ['Peak month, share of modelled whales', pm ? pct(pm.share_of_model_pct) : '–'],
+        ['Peak month, relative strike risk', rm ? `${MN[+rp - 1]}: ${sig(rm.risk_annual_traffic)} (index)` : '–'],
+        ['Risk inside active SMAs, peak month', rm ? pct(rm.pct_in_active_sma, 0) : '–'],
+        ['Area in critical habitat / SMAs / wind leases', `${pct(ov('Critical habitat'))} / ${pct(ov('U.S. Seasonal Management Area'))} / ${pct(ov('Wind lease areas'))}`],
+        ['Vessel transits, 2025 AIS (mean per 100 m cell)', `${sig(v.ais_mean_transits)} (U.S. AIS covers ${pct(v.ais_coverage_pct, 0)} of the area)`],
+        ['Fixed-gear data coverage', pct(res.gear.coverage_pct, 0)],
+      ];
+      table(s, ['Key numbers', ''], kv.map(([k, x]) => [esc(k), x]), 'ar-table ar-kv');
+
+      // whales
+      const sw = section(root, 'Whales (Duke model v12.2)', 'Expected numbers are model values, not counts. The shaded band is the rough range (per-cell 5th–95th percentiles summed: too wide); the dashed lines the independent-cells range (too narrow).');
+      chart(sw, 'Expected whales by month', null, { type: 'line', data: { labels: MN, datasets: [
+        { label: 'Expected (2010–2019)', data: w.monthly.map(x => x.expected), borderColor: C.whale, backgroundColor: C.whale, borderWidth: 2 },
+        { label: 'Rough range, high', data: w.monthly.map(x => x.range_correlated && x.range_correlated[1]), borderColor: 'transparent', backgroundColor: 'rgba(11,93,140,.12)', pointRadius: 0, fill: '+1' },
+        { label: 'Rough range, low', data: w.monthly.map(x => x.range_correlated && x.range_correlated[0]), borderColor: 'transparent', pointRadius: 0, fill: false },
+        { label: 'Independent-cells range', data: w.monthly.map(x => x.range_independent && x.range_independent[1]), borderColor: C.whale, borderDash: [3, 3], borderWidth: 1, pointRadius: 0 },
+        { label: '(low)', data: w.monthly.map(x => x.range_independent && x.range_independent[0]), borderColor: C.whale, borderDash: [3, 3], borderWidth: 1, pointRadius: 0 },
+        { label: 'Expected (2003–2009)', data: w.monthly.map(x => x.expected_2003_2009), borderColor: C.whale2, backgroundColor: C.whale2, borderDash: [6, 3] } ] },
+        options: { plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 }, filter: i => !['Rough range, low', '(low)'].includes(i.text) } } },
+                   scales: { y: { min: 0, title: { display: true, text: 'whales' } } } } });
+      const ins = w.inside;
+      chart(sw, 'Expected whales inside management areas', 'The part of this area inside each layer (areas can overlap each other).', { type: 'line', data: { labels: MN, datasets: [
+        { label: 'Whole area', data: w.monthly.map(x => x.expected), borderColor: C.grey, backgroundColor: C.grey, borderDash: [4, 3] },
+        { label: 'In critical habitat', data: ins.critical_habitat.map(x => x.expected), borderColor: C.ch, backgroundColor: C.ch },
+        { label: 'In an SMA (any season)', data: ins.sma_any_season.map(x => x.expected), borderColor: C.sma, backgroundColor: C.sma },
+        { label: 'In wind lease areas', data: ins.wind_leases.map(x => x.expected), borderColor: C.wind, backgroundColor: C.wind } ] },
+        options: { scales: { y: { min: 0, title: { display: true, text: 'whales' } } } } });
+      table(sw, ['Month', 'Expected', 'Rough range', 'Share of model', 'Model covers', 'Mean CV'],
+        w.monthly.map((x, i) => [MN[i], sig(x.expected), x.range_correlated ? `${sig(x.range_correlated[0])}–${sig(x.range_correlated[1])}` : '–',
+                                 pct(x.share_of_model_pct), pct(x.model_coverage_pct, 0), sig(x.cv_mean)]));
+
+      // risk
+      const sr = section(root, 'Relative vessel-strike risk', 'Expected whales × vessel transits (2025 AIS). An index for comparing places and months: not a probability of a strike or a death.');
+      chart(sr, 'Relative risk by month', null, { type: 'line', data: { labels: MN, datasets: [
+        { label: 'Annual traffic', data: r.monthly.map(x => x.risk_annual_traffic), borderColor: C.risk, backgroundColor: C.risk },
+        { label: 'Monthly traffic', data: r.monthly.map(x => x.risk_monthly_traffic), borderColor: C.risk2, backgroundColor: C.risk2, borderDash: [5, 3] },
+        { label: 'Speed-weighted', data: r.monthly.map(x => x.risk_speed_weighted), borderColor: C.sw, backgroundColor: C.sw } ] },
+        options: { scales: { y: { min: 0, title: { display: true, text: 'index' } } } } });
+      chart(sr, 'Share of the area’s risk inside active SMAs', 'SMA active days pro-rated within each month (2025 calendar).', { type: 'bar', data: { labels: MN, datasets: [
+        { label: 'Risk', data: r.monthly.map(x => x.pct_in_active_sma), backgroundColor: '#90caf9' },
+        { label: 'Speed-weighted risk', data: r.monthly.map(x => x.pct_speed_weighted_in_active_sma), backgroundColor: C.sma } ] },
+        options: { scales: { y: { min: 0, max: 100, title: { display: true, text: '%' } } } } }, 170);
+
+      // vessels
+      const act = v.active_sma || {};
+      const sv = section(root, 'Vessel traffic and speed (2025 AIS)', 'U.S. AIS track segments (speed = segment length / duration). The 10-knot rule applies to vessels 65 ft or longer inside active SMAs, so the dashed line (months the SMA is active all month) is the one to read for the rule' +
+        (act.pct_ge65ft_over_10kn != null ? `: ${pct(act.pct_ge65ft_over_10kn)} of ${sig(act.segments_ge65ft)} segments above 10 kn.` : '.'));
+      chart(sv, 'Large vessels (≥ 65 ft): track segments and share above 10 kn', null, { type: 'bar', data: { labels: MN, datasets: [
+        { label: 'Segments ≥ 65 ft', data: v.monthly.map(x => x.segments_ge65ft), backgroundColor: '#bcaaa4', yAxisID: 'y' },
+        { type: 'line', label: '% above 10 kn (whole area)', data: v.monthly.map(x => x.pct_ge65ft_over_10kn), borderColor: C.risk, backgroundColor: C.risk, yAxisID: 'y1' },
+        { type: 'line', label: '% above 10 kn inside SMAs (months fully active)', data: v.monthly.map(x => x.pct_ge65ft_over_10kn_in_active_sma), borderColor: C.sma, backgroundColor: C.sma, borderDash: [4, 2], pointRadius: 4, pointStyle: 'rectRot', yAxisID: 'y1', spanGaps: false } ] },
+        options: { scales: { y: { min: 0, title: { display: true, text: 'segments' } }, y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '%' } } } } });
+      if (v.monthly.some(x => x.dfo_coverage_pct > 0))
+        table(sv, ['Month', 'DFO / Transport Canada 2025: vessels per day (mean; a different metric from U.S. transits)', 'Covers'], v.monthly.map((x, i) => [MN[i], sig(x.dfo_vessels_per_day_mean), pct(x.dfo_coverage_pct, 0)]));
+
+      // cumulative
+      const sc = section(root, 'Cumulative index', `Expected whales × weighted stressors (0–1, fixed range-wide references). Weights: vessels ${W.vessel}, fixed gear ${W.gear}, wind ${W.wind} (stated assumptions).` +
+        (res.gear.coverage_pct > 0 ? '' : ' Fixed-gear data are not available here, so gear is left out.'));
+      chart(sc, 'Cumulative index by month, by stressor', null, { type: 'bar', data: { labels: MN, datasets: [
+        { label: 'Vessel traffic', data: cu.monthly.map(x => (x.S_vessel || 0) * W.vessel), backgroundColor: C.vessel },
+        { label: 'Fixed gear', data: cu.monthly.map(x => (x.S_gear || 0) * W.gear), backgroundColor: C.gear },
+        { label: 'Wind leases', data: cu.monthly.map(x => (x.S_wind || 0) * W.wind), backgroundColor: C.wind } ] },
+        options: { scales: { x: { stacked: true }, y: { stacked: true, min: 0, title: { display: true, text: 'index' } } } } });
+      const lb = res.gear.landings_lbs_per_year;
+      if (res.gear.coverage_pct > 0)
+        table(sc, ['Fixed-gear landings (2020–24 mean, estimated for the covered part)', 'lbs/yr'],
+          [['Lobster pots', sig(lb.lob)], ['Other pots', sig(lb.pot)], ['Sink gillnets', sig(lb.gill)]]);
+    }
+
+    // overlap
+    const so = section(root, 'Overlap with management and ocean-use areas', 'Share of the whole area (land included).');
+    if (res.overlap.length) table(so, ['Layer', 'Name', 'km²', '% of area', 'Detail'],
+      res.overlap.map(o => [esc(o.group), esc(o.name) + (o.note ? `<br><span class="ar-note">${esc(o.note)}</span>` : ''), sig(o.km2), pct(o.pct_of_area), esc(o.detail || '')]));
+    else so.appendChild(el('p', 'No overlap with the mapped management or ocean-use layers.', 'ar-note'));
+    if (res.wind_leases && res.wind_leases.length)
+      so.appendChild(el('p', 'Wind leases touched: ' + res.wind_leases.map(x => esc((x.project ? x.project + ' ' : '') + x.lease_number + ' (' + x.company + ')')).join('; '), 'ar-note'));
+
+    // sightings
+    const sg = section(root, 'Sighting records', 'Not effort-corrected: more records can mean more searching. iNaturalist locations are generalised by about 28 km; acoustic records are detection-days at a hydrophone.');
+    const by = res.sightings.by_year;
+    if (by.length) chart(sg, 'Records by year and source', null, { type: 'bar', data: { labels: by.map(x => x.year), datasets: [
+        { label: 'Survey and other', data: by.map(x => x.survey_other), backgroundColor: C.surv },
+        { label: 'iNaturalist', data: by.map(x => x.inaturalist), backgroundColor: C.inat },
+        { label: 'Happywhale', data: by.map(x => x.happywhale), backgroundColor: C.hw },
+        { label: 'Acoustic detection-days', data: by.map(x => x.acoustic_days), backgroundColor: C.ac } ] },
+        options: { scales: { x: { stacked: true }, y: { stacked: true, min: 0, title: { display: true, text: 'records' } } } } }, 170);
+    else sg.appendChild(el('p', 'No sighting records inside this area.', 'ar-note'));
+
+    // environment
+    if (a.on_grid && res.environment) {
+      const e = res.environment;
+      const se = section(root, 'Environment and habitat', 'GLORYS12 reanalysis (a model) and GEBCO 2026; significance shares do not correct for testing many cells.');
+      table(se, ['Measure', 'Value'], [
+        ['Depth, mean (min to max of 5 km cells)', `${sig(e.depth_m.mean)} m (${sig(e.depth_m.min)} to ${sig(e.depth_m.max)})`],
+        ['Distance to the 200 m isobath, mean', `${sig(e.dist_to_200m_isobath_km_mean)} km (negative = seaward)`],
+        ['Bottom temperature trend WY2004–2026', `${e.bottom_temp_trend_c_per_decade ?? '–'} °C/decade (significant on ${pct(e.bottom_trend_significant_pct, 0)} of the area)`],
+        ['Surface temperature trend WY2004–2026', `${e.surface_temp_trend_c_per_decade ?? '–'} °C/decade (significant on ${pct(e.surface_trend_significant_pct, 0)})`],
+        ['Bottom / surface change, 2010–20 vs 2003–10', `${e.bottom_temp_change_eras_c ?? '–'} / ${e.surface_temp_change_eras_c ?? '–'} °C`],
+        ['Bottom / surface change, WY2021–26 vs 2011–20', `${e.bottom_temp_recent_change_c ?? '–'} / ${e.surface_temp_recent_change_c ?? '–'} °C`],
+        ['SDM v1 suitability (target-group), winter / spring / summer / fall',
+         ['winter_djf', 'spring_mam', 'summer_jja', 'fall_son'].map(k => sig(res.sdm[k], 2)).join(' / ') + ' <span class="ar-note">(learning exercise, 0–1)</span>'],
+      ].map(([k, x]) => [esc(k), x]), 'ar-table ar-kv');
+    }
+
+    // caveats and sources
+    const sc2 = section(root, 'Caveats');
+    const cl = el('ul', '', 'ar-small'); res.caveats.forEach(t => cl.appendChild(el('li', esc(t)))); sc2.appendChild(cl);
+    const ss = section(root, 'Data sources');
+    const sl = el('ul', '', 'ar-small'); res.sources.forEach(t => sl.appendChild(el('li', esc(t)))); ss.appendChild(sl);
+    ss.appendChild(el('p', 'Method and definitions: Documents/AREA_ANALYSIS.md. Area results use the 5 km grid; edge cells count by the fraction inside; land is excluded.', 'ar-note'));
+  }
+
+  window.AreaRender = { renderArea, sig, pct, MN };
+})();

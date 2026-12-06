@@ -143,11 +143,15 @@ if ncell == 0 and not VERIFY:
 chk('table:grid.cell', ncell == W * H, f'cells {ncell} vs {W}x{H}')
 
 # rasters on the Duke grid -> (variable, period, array)
+ERAS_ALL = (('2010-2019', '2010_2019'), ('2003-2009', '2003_2009')); ERAS_NEW = (('2010-2019', '2010_2019'),)
 def grid_rasters():
-    for stat, units in (('density', 'animals per 100 km2'), ('cv', 'coefficient of variation')):   # cv: Duke model uncertainty
+    STATS = [('density', 'density', 'animals per 100 km2', ERAS_ALL), ('cv', 'cv', 'coefficient of variation', ERAS_ALL),
+             ('standard_error', 'se', 'animals per 100 km2 (SE)', ERAS_NEW), ('5_percent', 'p05', 'animals per 100 km2 (5th percentile)', ERAS_NEW),
+             ('95_percent', 'p95', 'animals per 100 km2 (95th percentile)', ERAS_NEW)]       # se/p05/p95: area-analysis uncertainty
+    for stat, short, units, eras in STATS:
         for m in range(1, 13):
-            for era, tag in (('2010-2019', '2010_2019'), ('2003-2009', '2003_2009')):
-                yield (f'duke_{stat}_{tag}', f'{m:02d}', f'Data/raw/{F("duke_raster")}'.replace('{era}', era).replace('{eraf}', tag).replace('{stat}', stat).replace('{m:02d}', f'{m:02d}'),
+            for era, tag in eras:
+                yield (f'duke_{short}_{tag}', f'{m:02d}', f'Data/raw/{F("duke_raster")}'.replace('{era}', era).replace('{eraf}', tag).replace('{stat}', stat).replace('{m:02d}', f'{m:02d}'),
                        lambda e=era, mm=m, st=stat: duke(st, e, mm), units, 'Duke MGEL v' + DUKE_VERSION)
     for root, _, fs in os.walk(SRC):
         for f in sorted(fs):

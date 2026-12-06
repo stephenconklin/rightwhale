@@ -15,13 +15,23 @@ import os, json, functools, urllib.parse, urllib.request
 from contextlib import contextmanager
 import psycopg
 from psycopg.rows import dict_row
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Query, Body
+from fastapi.responses import FileResponse, Response
+import io, zipfile, re
+import area_analysis as AA
 from fastapi.staticfiles import StaticFiles
 
 DSN = (f"host={os.environ.get('PGHOST', 'db')} port={os.environ.get('PGPORT', '5432')} dbname={os.environ['POSTGRES_DB']} "
        f"user={os.environ['POSTGRES_USER']} password={os.environ['POSTGRES_PASSWORD']}")
 app = FastAPI(title='RightWhale dashboard API', docs_url='/api/docs', openapi_url='/api/openapi.json')
+
+
+@app.middleware('http')
+async def no_cache_code(request, call_next):
+    """Scripts and pages always revalidate, so a rebuilt dashboard is picked up on reload (fonts and tiles may cache)."""
+    resp = await call_next(request)
+    if request.url.path.endswith(('.js', '.html')): resp.headers['Cache-Control'] = 'no-cache'
+    return resp
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -146,6 +156,108 @@ def ch_units():
 @app.get('/api/runs')
 def runs():
     return q('SELECT run_id, started, finished, vintage, git_commit, status, notes FROM catalog.runs ORDER BY run_id')
+
+
+# ---------------- area analysis (Documents/AREA_ANALYSIS.md; engine: area_analysis.py, shared with pipeline step s35) ----------------
+@contextmanager
+def area_q(timeout_s=40):
+    """One read-only connection per request with a statement time limit; yields q(sql, params) for area_analysis."""
+    with psycopg.connect(DSN, row_factory=dict_row) as con:
+        con.execute('SET default_transaction_read_only = on')
+        con.execute(f"SET statement_timeout = '{int(timeout_s)}s'")
+        yield lambda sql, params=(): con.execute(sql, params).fetchall()
+
+
+def _rank(qf, res):
+    v = (res.get('risk') or {}).get('annual_per_1000km2')
+    if v is None: return None
+    r = qf("""SELECT count(*) FILTER (WHERE risk_annual_per_1000km2 > %s) + 1 AS rank, count(*) AS n
+              FROM results.area_catalog WHERE on_grid AND risk_annual_per_1000km2 IS NOT NULL""", (v,))[0]
+    return {'value': v, 'rank': r['rank'], 'of': r['n'],
+            'basis': 'annual relative risk per 1,000 km² of ocean, compared with the ready-made areas (1 = highest)'}
+
+
+@app.get('/api/areas')
+def areas():
+    """Ready-made areas for the picker, grouped, with bounding boxes."""
+    return q("""SELECT a.area_id, a.name, a.grp, a.ord, round(a.area_km2::numeric, 1) AS area_km2, c.on_grid,
+                       ST_XMin(e) AS x0, ST_YMin(e) AS y0, ST_XMax(e) AS x1, ST_YMax(e) AS y1
+                FROM web.analysis_areas a LEFT JOIN results.area_catalog c USING (area_id), LATERAL ST_Envelope(a.geom) e
+                ORDER BY a.ord, a.name""")
+
+
+@app.get('/api/area_at')
+def area_at(lon: float, lat: float):
+    """Ready-made areas containing a point (smallest first), for 'pick on map'."""
+    return q("""SELECT area_id, name, grp FROM web.analysis_areas WHERE ST_Intersects(geom, ST_SetSRID(ST_MakePoint(%s, %s), 4326))
+                ORDER BY area_km2 LIMIT 12""", lon, lat)
+
+
+def _stored(area_id):
+    r = q("""SELECT c.summary, ST_AsGeoJSON(ST_SimplifyPreserveTopology(a.geom, 0.001), 5) AS geom
+             FROM results.area_catalog c JOIN web.analysis_areas a USING (area_id) WHERE area_id = %s""", area_id)
+    if not r: raise HTTPException(404, 'no such area')
+    return r[0]['summary'], r[0]['geom']
+
+
+@app.get('/api/area')
+def area_get(id: str):
+    """Results for a ready-made area (precomputed by s35)."""
+    res, geom = _stored(id)
+    with area_q() as qf: res['rank'] = _rank(qf, res)
+    res['geometry'] = json.loads(geom)
+    return res
+
+
+def _compute(body):
+    g = body.get('geometry') if isinstance(body, dict) else None
+    if not g or g.get('type') not in ('Polygon', 'MultiPolygon'): raise HTTPException(400, 'send {"geometry": a GeoJSON Polygon or MultiPolygon}')
+    gj = json.dumps(g)
+    if len(gj) > 200_000: raise HTTPException(400, 'the shape is too large to send (over 200 kB)')
+    name = re.sub(r'[^\w .,()\-/]', '', str(body.get('name') or 'Drawn area'))[:80] or 'Drawn area'
+    try:
+        with area_q() as qf:
+            res = AA.summarize(qf, gj, name=name, area_id=None, kind='drawn')
+            res['rank'] = _rank(qf, res)
+    except AA.AreaError as e:
+        raise HTTPException(400, str(e))
+    except psycopg.errors.QueryCanceled:
+        raise HTTPException(408, 'the analysis took too long; try a smaller or simpler shape')
+    res['geometry'] = g
+    return res, gj
+
+
+@app.post('/api/area')
+def area_post(body: dict = Body(...)):
+    """Results for a drawn area: body {"geometry": GeoJSON Polygon/MultiPolygon, "name": optional}."""
+    return _compute(body)[0]
+
+
+def _zip(res, gj):
+    files = AA.bundle_files(res, gj)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+        for fn, txt in files.items(): z.writestr(fn, txt)
+    slug = re.sub(r'[^a-z0-9]+', '-', res['area']['name'].lower()).strip('-')[:50] or 'area'
+    return Response(buf.getvalue(), media_type='application/zip',
+                    headers={'Content-Disposition': f'attachment; filename="right-whale-area-{slug}.zip"'})
+
+
+@app.get('/api/area/bundle')
+def area_bundle_get(id: str):
+    res, geom = _stored(id)
+    return _zip(res, geom)
+
+
+@app.post('/api/area/bundle')
+def area_bundle_post(body: dict = Body(...)):
+    res, gj = _compute(body)
+    return _zip(res, gj)
+
+
+@app.get('/report')
+def report_page():
+    return FileResponse(os.path.join(HERE, 'static', 'report.html'), headers={'Cache-Control': 'no-cache'})
 
 
 app.mount('/static', StaticFiles(directory=os.path.join(HERE, 'static')), name='static')

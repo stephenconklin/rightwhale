@@ -1,0 +1,232 @@
+"""Verification of infra/api/area_analysis.py against independent references (Documents/AREA_ANALYSIS.md, section 6).
+
+Run: Scripts/tests/py.sh Scripts/tests/test_area_analysis.py
+Writes PASS/FAIL rows to Data/_verify/area_analysis_tests.csv and exits 1 if anything fails.
+
+  T1  example area vs the pipeline, each in the pipeline step's own method: cell centres for s02 (whales) and s03 (risk);
+      area fractions (10 x 10 supersampled) for s18b (risk, annual and monthly traffic) and s15 (share in active SMAs);
+      whale x fixed-gear part of the cumulative index (s05, centre cells)
+  T2  the whole grid: share of modelled whales = 100% every month
+  T3  a shape on land: no ocean cells, no whale or risk results, no error
+  T4  Cape Cod Bay SMA, area-fraction mode vs an independent GDAL calculation (SMA rasterized 20 x 20 per cell x Duke density)
+  T4b share of risk in active SMAs vs GDAL rasterized exact (area ∩ zone) fractions
+  T5  a shape outside the grid (DFO habitat area): overlap and sightings still reported, grid results empty
+  T6  additivity: the example area split in two halves sums to the whole (whales, risk, cumulative parts)
+  T7  area-fraction vs centre mode on the example area: close (boundary cells only)
+  T8  input checks: too many vertices, too small, empty -> clear errors; a self-intersecting shape is repaired, not refused
+  T9  summary sentences exist and never call the risk index a probability
+  T10 the whole grid vs the pipeline's domain-wide SMA figures (s15, s18)
+"""
+import os, sys, csv, json, time, math
+import numpy as np, psycopg2, psycopg2.extras
+from osgeo import gdal, ogr, osr
+gdal.UseExceptions(); ogr.UseExceptions(); osr.UseExceptions()
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+sys.path.insert(0, ROOT + '/infra/api'); import area_analysis as AA
+con = psycopg2.connect(service='rightwhale'); con.autocommit = True
+
+
+def q(sql, params=()):
+    with con.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as c:
+        c.execute(sql, params); return [dict(r) for r in c.fetchall()] if c.description else []
+
+
+RES = []
+def check(test, what, ok, detail):
+    RES.append([time.strftime('%Y-%m-%d %H:%M'), test, what, 'PASS' if ok else 'FAIL', detail])
+    print(f"{'PASS' if ok else 'FAIL'}  {test}  {what}: {detail}")
+
+
+def rel(a, b): return abs(a - b) / abs(b) if b else abs(a - b)
+def near(a, b, rtol=0.002, atol=0.051):            # the pipeline CSVs are rounded to 0.1: allow that, plus 0.2%
+    return abs(a - b) <= atol + rtol * abs(b)
+def worst_near(pairs, rtol=0.002, atol=0.051):
+    bad = [(a, b) for a, b in pairs if not near(a, b, rtol, atol)]
+    return (not bad), max(abs(a - b) for a, b in pairs), bad[:2]
+def csvrows(p): return list(csv.DictReader(open(ROOT + '/Data/processed/' + p)))
+def area_gj(aid): return q("SELECT ST_AsGeoJSON(geom) AS g FROM web.analysis_areas WHERE area_id = %s", (aid,))[0]['g']
+def box(x0, y0, x1, y1): return json.dumps({'type': 'Polygon', 'coordinates': [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]})
+
+
+EX = area_gj('example:action-area')
+# ---------------- T1
+t = time.time(); rc = AA.summarize(q, EX, centre=True, limit=False); print(f'(T1 run {time.time() - t:.1f} s)')
+ab = csvrows('action_area_monthly_abundance_2010_2019.csv')
+ok, d, bad = worst_near([(w['expected'], float(r['expected_animals_mean'])) for w, r in zip(rc['whales']['monthly'], ab)])
+check('T1', 'expected whales vs s02 (12 months)', ok, f'max abs diff {d:.3f} (CSV rounded to 0.1) {bad}')
+ok, d, bad = worst_near([(w['share_of_model_pct'], float(r['pct_of_model_total'])) for w, r in zip(rc['whales']['monthly'], ab)])
+check('T1', 'share of model total vs s02', ok, f'max abs diff {d:.3f} percentage points {bad}')
+ok, d, bad = worst_near([(w['range_correlated'][1], float(r['sum_of_cell_95pct'])) for w, r in zip(rc['whales']['monthly'], ab)])
+check('T1', 'summed 95th percentiles vs s02', ok, f'max abs diff {d:.3f} {bad}')
+r3 = csvrows('risk_index_monthly_action_area.csv')                  # s03: cell centres, like s02
+ok, d, bad = worst_near([(r['risk_annual_traffic'], float(m['risk_index_action_area'])) for r, m in zip(rc['risk']['monthly'], r3)])
+check('T1', 'risk (annual traffic), centre mode vs s03', ok, f'max abs diff {d:.3f} {bad}')
+# s15, s18b use area fractions (10 x 10 supersampled), so they are compared with the area-fraction mode
+rfr = AA.summarize(q, EX, limit=False)
+mt = csvrows('risk_monthly_traffic/risk_monthly_traffic_summary.csv')
+ok, d, bad = worst_near([(r['risk_annual_traffic'], float(m['risk_action_area_annual_traffic'])) for r, m in zip(rfr['risk']['monthly'], mt)], rtol=0.003)
+check('T1', 'risk (annual traffic), area-fraction mode vs s18b (10x10 supersampled fractions)', ok, f'max abs diff {d:.3f} {bad}')
+ok, d, bad = worst_near([(r['risk_monthly_traffic'], float(m['risk_action_area_monthly_traffic'])) for r, m in zip(rfr['risk']['monthly'], mt)], rtol=0.003)
+check('T1', 'risk (monthly traffic), area-fraction mode vs s18b', ok, f'max abs diff {d:.3f} {bad}')
+sm = csvrows('speedzones/sma_risk_coverage_monthly.csv')
+d = max(abs(r['pct_in_active_sma'] - float(s['pct_action_area_in_active_sma'])) for r, s in zip(rfr['risk']['monthly'], sm))
+check('T1', 'share of risk in active SMAs vs s15 (s15 multiplies area and zone cell fractions, an approximation at cells cut by both)',
+      d <= 1.0, f'max abs diff {d:.2f} percentage points')
+cu = csvrows('cumulative/cumulative_index_monthly.csv')
+d = max(rel(c['S_gear'], float(u['index_total_action_area']) * float(u['pct_fixed_gear']) / 100) for c, u in zip(rc['cumulative']['monthly'], cu))
+check('T1', 'whale x fixed-gear part of cumulative index vs s05 (same gear reference)', d < 0.01, f'max rel diff {100 * d:.3f}%')
+
+# ---------------- T2
+ext = q("SELECT ST_XMin(e) x0, ST_YMin(e) y0, ST_XMax(e) x1, ST_YMax(e) y1 FROM (SELECT ST_Extent(geom)::geometry e FROM grid.cell) s")[0]
+t = time.time(); rd = AA.summarize(q, box(ext['x0'] - 1, ext['y0'] - 1, ext['x1'] + 1, ext['y1'] + 1), limit=False); print(f'(T2 run {time.time() - t:.1f} s)')
+sh = [w['share_of_model_pct'] for w in rd['whales']['monthly']]
+check('T2', 'whole grid: share of modelled whales = 100%', all(abs(x - 100) < 0.01 for x in sh), f'min {min(sh)}, max {max(sh)}')
+
+sh = [r['share_of_domain_risk_pct'] for r in rd['risk']['monthly']]
+check('T2', 'whole grid: share of domain risk = 100%', all(abs(x - 100) < 0.01 for x in sh), f'min {min(sh)}, max {max(sh)}')
+
+# ---------------- T10  whole grid: exact independent reference (GDAL) for the SMA results; the pipeline's s15/s18 as notes
+s15 = csvrows('speedzones/sma_risk_coverage_monthly.csv'); s18 = csvrows('risk_speed/risk_speedweighted_monthly.csv')
+T10 = {}     # filled after T4 has set up the GDAL helpers
+def t10():
+    zones = q("SELECT zone_name, start_mmdd, end_mmdd, ST_AsText(ST_Transform(ST_MakeValid(geom), 910001)) AS t FROM regulatory.speed_zones_us_sma")
+    fz = {z['zone_name']: (z['start_mmdd'], z['end_mmdd'], raster_fraction(z['t'], sub=10)) for z in zones}
+    def rd_(p, b=1):
+        d_ = gdal.Open(p); a_ = d_.GetRasterBand(b).ReadAsArray().astype(np.float64); d_ = None
+        a_[(a_ < -1e30) | (a_ == -9999) | ~np.isfinite(a_) | (a_ < 0)] = 0; return a_
+    dep = gdal.Open(ROOT + '/Data/processed/covariates/cov_depth_m_5km.tif'); dp = dep.GetRasterBand(1).ReadAsArray().astype(np.float64); dep = None
+    inm = np.zeros((H, W), bool)
+    for m in range(1, 13):
+        dd_ = gdal.Open(DUKE.format(era='2010-2019', eraf='2010_2019', stat='density', m=m)); x = dd_.GetRasterBand(1).ReadAsArray(); dd_ = None
+        inm |= np.isfinite(x) & (x > -1e30)
+    ocean = (np.isfinite(dp) & (dp < 0)) | inm
+    out = []
+    for m in range(1, 13):
+        ra = rd_(ROOT + f'/Data/processed/risk/risk_index_month{m:02d}.tif') * ocean
+        rs = rd_(ROOT + f'/Data/processed/risk_speed/risk_speedweighted_month{m:02d}.tif') * ocean
+        sp = gdal.Open(ROOT + f'/Data/processed/ais_speed/ais_speed_2025_{m:02d}.tif')
+        B = {sp.GetRasterBand(k).GetDescription(): sp.GetRasterBand(k).ReadAsArray().astype(np.float64) for k in range(1, sp.RasterCount + 1)}; sp = None
+        big, fast = np.nan_to_num(B['seg_ge65ft']) * ocean, np.nan_to_num(B['seg_ge65ft_over10kn']) * ocean
+        af = {k: AA.active_fraction(st, en, m) for k, (st, en, _) in fz.items()}
+        full = {k: 1.0 if af[k] == 1.0 else 0.0 for k in af}          # speeds: fully active months only
+        sb = sum(full[k] * (big * f).sum() for k, (_, _, f) in fz.items())
+        out.append((100 * sum(af[k] * (ra * f).sum() for k, (_, _, f) in fz.items()) / ra.sum(),
+                    100 * sum(af[k] * (rs * f).sum() for k, (_, _, f) in fz.items()) / rs.sum(),
+                    100 * sum(full[k] * (fast * f).sum() for k, (_, _, f) in fz.items()) / sb if sb > 500 else None))
+    return out
+
+# ---------------- T3
+rl = AA.summarize(q, box(-78.5, 40.5, -77.5, 41.2))       # central Pennsylvania
+check('T3', 'land shape: no ocean cells, no grid results', rl['area']['n_cells'] == 0 and rl['whales'] is None and rl['area']['touches_grid'],
+      f"cells {rl['area']['n_cells']}, touches grid {rl['area']['touches_grid']}, summary: {rl['summary'][0][:60]}")
+
+# ---------------- T4  independent GDAL calculation
+CCB = area_gj('sma:cape-cod-bay')
+rs = AA.summarize(q, CCB, limit=False)          # catalog shape: the drawn-shape vertex limit does not apply
+H, W = 518, 408; GT = (-337000.0, 5000.0, 0.0, 1519000.0, 0.0, -5000.0); SUB = 20
+wkt = q("SELECT srtext FROM spatial_ref_sys WHERE srid = 910001")[0]['srtext']
+srs = osr.SpatialReference(); srs.ImportFromWkt(wkt)
+drv = ogr.GetDriverByName('Memory'); ds = drv.CreateDataSource('x'); lyr = ds.CreateLayer('a', srs=srs)
+g = ogr.CreateGeometryFromWkt(q("SELECT ST_AsText(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 910001)) AS t", (CCB,))[0]['t'])
+f = ogr.Feature(lyr.GetLayerDefn()); f.SetGeometry(g); lyr.CreateFeature(f)
+mem = gdal.GetDriverByName('MEM').Create('', W * SUB, H * SUB, 1, gdal.GDT_Byte)
+mem.SetGeoTransform((GT[0], GT[1] / SUB, 0, GT[3], 0, GT[5] / SUB)); mem.SetProjection(wkt)
+gdal.RasterizeLayer(mem, [1], lyr, burn_values=[1])
+frac = mem.ReadAsArray().astype(np.float64).reshape(H, SUB, W, SUB).mean(axis=(1, 3))
+DUKE = ROOT + '/Data/raw/duke_narw/Rasters/{era}/NARW_v12.2_{eraf}_{stat}_month{m:02d}.img'
+worst = 0
+for m in range(1, 13):
+    dds = gdal.Open(DUKE.format(era='2010-2019', eraf='2010_2019', stat='density', m=m))      # keep the dataset open while reading
+    dd = dds.GetRasterBand(1).ReadAsArray().astype(np.float64); dds = None
+    dd[(dd < -1e30) | ~np.isfinite(dd)] = 0
+    ref = (dd * frac).sum() * 0.25
+    got = rs['whales']['monthly'][m - 1]['expected']
+    if ref > 1: worst = max(worst, rel(got, ref))
+check('T4', 'Cape Cod Bay SMA expected whales vs GDAL rasterized fractions (months > 1 whale)', worst < 0.01, f'max rel diff {100 * worst:.3f}%')
+
+# ---------------- T4b  share of risk in active SMAs vs an independent GDAL calculation of the exact (area ∩ zone) fractions
+def raster_fraction(wkt_cm, sub=20):
+    ds_ = ogr.GetDriverByName('Memory').CreateDataSource('y'); ly = ds_.CreateLayer('z', srs=srs)
+    ft = ogr.Feature(ly.GetLayerDefn()); ft.SetGeometry(ogr.CreateGeometryFromWkt(wkt_cm)); ly.CreateFeature(ft)
+    mm = gdal.GetDriverByName('MEM').Create('', W * sub, H * sub, 1, gdal.GDT_Byte)
+    mm.SetGeoTransform((GT[0], GT[1] / sub, 0, GT[3], 0, GT[5] / sub)); mm.SetProjection(wkt)
+    gdal.RasterizeLayer(mm, [1], ly, burn_values=[1])
+    return mm.ReadAsArray().astype(np.float64).reshape(H, sub, W, sub).mean(axis=(1, 3))
+fa = raster_fraction(q("SELECT ST_AsText(ST_Transform(ST_Segmentize(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 0.02), 910001)) AS t", (EX,))[0]['t'])
+zf = {z['zone_name']: (z['start_mmdd'], z['end_mmdd'], raster_fraction(z['t'])) for z in q(
+    """SELECT zone_name, start_mmdd, end_mmdd, ST_AsText(ST_Transform(ST_Intersection(ST_Segmentize(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 0.02),
+              ST_MakeValid(geom)), 910001)) AS t FROM regulatory.speed_zones_us_sma WHERE ST_Intersects(geom, ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326))""", (EX, EX))}
+worst = 0
+for m in range(1, 13):
+    rr = gdal.Open(ROOT + f'/Data/processed/risk/risk_index_month{m:02d}.tif'); ra = rr.GetRasterBand(1).ReadAsArray().astype(np.float64); rr = None
+    ra[(ra < -1e30) | ~np.isfinite(ra) | (ra < 0)] = 0
+    ins = sum(AA.active_fraction(st, en, m) * (ra * fz).sum() for st, en, fz in zf.values())
+    ref = 100 * ins / (ra * fa).sum()
+    worst = max(worst, abs(ref - rfr['risk']['monthly'][m - 1]['pct_in_active_sma']))
+check('T4b', 'share of risk in active SMAs vs GDAL rasterized exact (area ∩ zone) fractions', worst <= 0.2, f'max abs diff {worst:.2f} percentage points')
+
+# ---------------- T10 (runs here: needs the GDAL helpers from T4)
+ref = t10()
+d1 = max(abs(r['pct_in_active_sma'] - x[0]) for r, x in zip(rd['risk']['monthly'], ref))
+d2 = max(abs(r['pct_speed_weighted_in_active_sma'] - x[1]) for r, x in zip(rd['risk']['monthly'], ref))
+pr = [(v['pct_ge65ft_over_10kn_in_active_sma'], x[2]) for v, x in zip(rd['vessels']['monthly'], ref) if x[2] is not None and v['pct_ge65ft_over_10kn_in_active_sma'] is not None]
+d3 = max(abs(a_ - b_) for a_, b_ in pr)
+check('T10', 'whole grid: risk in active SMAs vs GDAL exact reference', d1 <= 0.3, f'max abs diff {d1:.2f} percentage points')
+check('T10', 'whole grid: speed-weighted risk in active SMAs vs GDAL exact reference', d2 <= 0.3, f'max abs diff {d2:.2f} percentage points')
+check('T10', 'whole grid: >= 65 ft segments over 10 kn inside active SMAs vs GDAL exact reference', d3 <= 0.5, f'max abs diff {d3:.2f} percentage points over {len(pr)} months')
+def note(test, what, detail):
+    RES.append([time.strftime('%Y-%m-%d %H:%M'), test, what, 'NOTE', detail]); print(f'NOTE  {test}  {what}: {detail}')
+note('T10', 'whole grid vs s15 risk in active SMAs (s15: max of zone fractions)', f"max abs diff {max(abs(r['pct_in_active_sma'] - float(x['pct_in_active_sma'])) for r, x in zip(rd['risk']['monthly'], s15)):.2f} pp")
+note('T10', 'whole grid vs s18 speed-weighted risk in active SMAs', f"max abs diff {max(abs(r['pct_speed_weighted_in_active_sma'] - float(x['pct_speedweighted_risk_in_active_sma'])) for r, x in zip(rd['risk']['monthly'], s18)):.2f} pp")
+nn = [(v['pct_ge65ft_over_10kn_in_active_sma'], float(x['pct_ge65ft_segments_over_10kn_inside_active_sma'])) for v, x in zip(rd['vessels']['monthly'], s18) if v['pct_ge65ft_over_10kn_in_active_sma'] is not None]
+note('T10', 'whole grid vs s18 >= 65 ft segments over 10 kn in active SMAs (s18: only cells > 50% inside and active, so half-month zones drop out)',
+     f'max abs diff {max(abs(a_ - b_) for a_, b_ in nn):.2f} pp')
+
+# ---------------- T5
+DFO = area_gj('dfo:potential-feeding-habitat-as-digitized-1')
+ro = AA.summarize(q, DFO, limit=False)
+check('T5', 'off-grid area: overlap and sightings reported, grid results empty',
+      ro['whales'] is None and isinstance(ro['overlap'], list) and ro['sightings']['totals'] is not None,
+      f"on_grid {ro['area']['on_grid']}, overlap rows {len(ro['overlap'])}, sightings {ro['sightings']['totals']}")
+
+# ---------------- T6 additivity
+rw_, re_ = AA.summarize(q, box(-71.3, 40.4, -69.9, 42.8)), AA.summarize(q, box(-69.9, 40.4, -68.5, 42.8))
+rf = AA.summarize(q, EX)                                    # the catalog geometry (used by T7)
+rb_ = AA.summarize(q, box(-71.3, 40.4, -68.5, 42.8))        # the same box, built like the halves
+worst = 0
+for i in range(12):
+    for sec, key in (('whales', 'expected'), ('risk', 'risk_annual_traffic')):
+        a_, b_, c_ = rw_[sec]['monthly'][i][key] or 0, re_[sec]['monthly'][i][key] or 0, rb_[sec]['monthly'][i][key] or 0
+        if c_: worst = max(worst, rel(a_ + b_, c_))
+    for key in ('S_vessel', 'S_wind'):
+        a_, b_, c_ = rw_['cumulative']['monthly'][i][key] or 0, re_['cumulative']['monthly'][i][key] or 0, rb_['cumulative']['monthly'][i][key] or 0
+        if c_ > 0.01: worst = max(worst, rel(a_ + b_, c_))
+check('T6', 'two halves sum to the whole box (whales, risk, cumulative parts)', worst < 0.002, f'max rel diff {100 * worst:.3f}%')
+
+# ---------------- T7
+d = max(rel(a['expected'], b['expected']) for a, b in zip(rf['whales']['monthly'], rc['whales']['monthly']) if b['expected'] > 1)
+check('T7', 'area-fraction vs centre mode, example area (expected whales)', d < 0.03, f'max rel diff {100 * d:.2f}% (boundary cells only)')
+
+# ---------------- T8
+def err(gj):
+    try: AA.summarize(q, gj); return None
+    except AA.AreaError as e: return str(e)
+many = json.dumps({'type': 'Polygon', 'coordinates': [[[-70 + 0.5 * math.cos(2 * math.pi * k / 600), 41 + 0.3 * math.sin(2 * math.pi * k / 600)] for k in range(600)] + [[-69.5, 41]]]})
+e1, e2 = err(many), err(box(-70, 41, -69.995, 41.004))
+check('T8', 'too many vertices -> error', e1 is not None and 'vertices' in e1, e1 or 'no error')
+check('T8', 'too small -> error', e2 is not None and 'km' in e2, e2 or 'no error')
+bow = json.dumps({'type': 'Polygon', 'coordinates': [[[-70.5, 41.0], [-69.5, 41.6], [-69.5, 41.0], [-70.5, 41.6], [-70.5, 41.0]]]})
+try:
+    rb = AA.summarize(q, bow); ok = rb['area']['area_km2'] > 0
+    check('T8', 'self-intersecting (bow-tie) shape repaired, not refused', ok, f"area {rb['area']['area_km2']} km2")
+except Exception as e:
+    check('T8', 'self-intersecting (bow-tie) shape repaired, not refused', False, repr(e)[:120])
+
+# ---------------- T9
+bad = [s for r in (rc, rd, rl, rs, ro, rf) for s in r['summary'] if 'probabilit' in s.lower() and 'not a probability' not in s.lower()]
+check('T9', 'summary sentences present; risk never called a probability', all(r['summary'] for r in (rc, rs, ro)) and not bad, f'{len(bad)} offending sentences')
+
+with open(ROOT + '/Data/_verify/area_analysis_tests.csv', 'a', newline='') as fh: csv.writer(fh).writerows(RES)
+n_fail = sum(r[3] == 'FAIL' for r in RES)
+print(f'{len(RES)} checks, {n_fail} failed')
+sys.exit(1 if n_fail else 0)

@@ -113,7 +113,7 @@ SELECT row_number() OVER ()::int AS gid, * FROM (
   SELECT CASE WHEN version = 'isobath-refined' THEN 'dfo2' ELSE 'dfo' END, category || ' (DFO 2025, ' || version || ')', web.label_point(geom)
   FROM science.dfo_2025_important_habitat_digitized
   UNION ALL
-  SELECT 'aa', 'Action area (mock)', web.label_point(geom) FROM science.action_area
+  SELECT 'aa', 'Example project area (mock)', web.label_point(geom) FROM science.action_area
   UNION ALL
   SELECT 'tss', 'Boston TSS ' || scheme, web.label_point(geom) FROM regulatory.boston_tss_corridors
   UNION ALL
@@ -148,3 +148,58 @@ SELECT row_number() OVER ()::int AS gid, name || ' ' || type AS name, kind, geom
   UNION ALL
   SELECT name, type, 'area', ST_Multi(ST_Boundary(geom)) FROM reference.ref_undersea_features_gebco_polygons) u;
 ALTER TABLE web.undersea_shapes ADD PRIMARY KEY (gid); CREATE INDEX ON web.undersea_shapes USING gist (geom);
+
+-- ---------------- area analysis: catalog of ready-made areas (Documents/AREA_ANALYSIS.md) ----------------
+CREATE OR REPLACE FUNCTION web.slug(t text) RETURNS text LANGUAGE sql IMMUTABLE AS
+$$ SELECT trim(BOTH '-' FROM lower(regexp_replace(coalesce(t, ''), '[^A-Za-z0-9]+', '-', 'g'))) $$;
+CREATE OR REPLACE FUNCTION web.polys(g geometry) RETURNS geometry LANGUAGE sql IMMUTABLE AS
+$$ SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(g), 3)) $$;
+
+DROP TABLE IF EXISTS web.analysis_areas;
+CREATE TABLE web.analysis_areas AS
+SELECT * FROM (
+  SELECT 'example:action-area' AS area_id, 'example' AS kind, 'Example project area (mock Section 7 action area)' AS name,
+         'Example' AS grp, 0 AS ord, web.polys(geom) AS geom FROM science.action_area
+  UNION ALL
+  SELECT 'sma:' || web.slug(zone_name), 'sma', zone_name || ' SMA (' || start_mmdd || ' to ' || end_mmdd || ')', 'U.S. Seasonal Management Areas', 1, web.polys(geom)
+  FROM regulatory.speed_zones_us_sma
+  UNION ALL
+  SELECT 'ch:' || web.slug(unit), 'ch', CASE WHEN country = 'USA' THEN 'Critical habitat ' || unit ELSE 'Critical habitat (Canada): ' || replace(unit, ' (Bassin)', '') END,
+         'Critical habitat', 2, web.polys(geom) FROM regulatory.narw_critical_habitat_us_ca
+  UNION ALL
+  SELECT 'windstate:' || web.slug(st), 'windstate', 'All wind leases off ' || st, 'Wind leases, by state', 3, web.polys(ST_Union(ST_MakeValid(geom)))
+  FROM (SELECT geom, CASE replace(trim(state), 'Massachussets', 'Massachusetts')     -- BOEM spelling and format variants
+                       WHEN 'NY/NJ' THEN 'New York / New Jersey' WHEN 'Delaware/Maryland' THEN 'Delaware / Maryland'
+                       ELSE replace(trim(state), 'Massachussets', 'Massachusetts') END AS st
+        FROM regulatory.wind_leases_boem WHERE state IS NOT NULL AND ST_Intersects(geom, ST_MakeEnvelope(-82, 24, -60, 47, 4326))) w GROUP BY st
+  UNION ALL
+  SELECT 'wind:' || web.slug(lease_number), 'wind', coalesce(nullif(max(project_name_1), '') || ' (' || lease_number || ')', lease_number || ' (' || max(company) || ')'),
+         'Wind leases', 4, web.polys(ST_Union(ST_MakeValid(geom))) FROM regulatory.wind_leases_boem    -- some leases have several rows
+  WHERE ST_Intersects(geom, ST_MakeEnvelope(-82, 24, -60, 47, 4326)) GROUP BY lease_number
+  UNION ALL
+  SELECT 'region:' || web.slug(region), 'region', region, 'Temperature analysis regions', 5, web.polys(geom) FROM science.temperature_regions
+  UNION ALL
+  SELECT 'ca:' || web.slug(zone_name), 'ca', 'Canada 2026: ' || zone_name, 'Canadian speed zones (2026, unofficial)', 6, web.polys(geom)
+  FROM regulatory.speed_zones_ca_tc_2026
+  UNION ALL
+  SELECT 'dfo:' || web.slug(category || ' ' || version) || '-' || row_number() OVER (PARTITION BY category, version ORDER BY fid), 'dfo',
+         category || ' (DFO 2025, ' || version || ') ' || row_number() OVER (PARTITION BY category, version ORDER BY fid), 'DFO 2025 habitat (unofficial)', 7, web.polys(geom)
+  FROM science.dfo_2025_important_habitat_digitized
+) a WHERE geom IS NOT NULL AND NOT ST_IsEmpty(geom);
+ALTER TABLE web.analysis_areas ADD PRIMARY KEY (area_id);
+ALTER TABLE web.analysis_areas ALTER COLUMN geom TYPE geometry(MultiPolygon, 4326);
+ALTER TABLE web.analysis_areas ADD COLUMN area_km2 real;
+UPDATE web.analysis_areas SET area_km2 = ST_Area(geom::geography) / 1e6;
+CREATE INDEX ON web.analysis_areas USING gist (geom);
+
+-- management areas dissolved and cut into small pieces (CetMap_NA), so the area analysis can intersect them quickly;
+-- pieces of one key do not overlap, so areas of intersections can be summed
+DROP TABLE IF EXISTS web.mgmt_pieces;
+CREATE TABLE web.mgmt_pieces AS
+WITH src AS (
+  SELECT 'ch' AS key, ST_Union(ST_MakeValid(geom)) AS g FROM regulatory.narw_critical_habitat_us_ca
+  UNION ALL SELECT 'sma', ST_Union(ST_MakeValid(geom)) FROM regulatory.speed_zones_us_sma
+  UNION ALL SELECT 'wind', ST_Union(ST_MakeValid(geom)) FROM regulatory.wind_leases_boem WHERE ST_Intersects(geom, ST_MakeEnvelope(-82, 24, -60, 47, 4326))
+  UNION ALL SELECT 'sma:' || zone_name, ST_Union(ST_MakeValid(geom)) FROM regulatory.speed_zones_us_sma GROUP BY zone_name)
+SELECT key, ST_Subdivide(ST_Transform(ST_CollectionExtract(ST_MakeValid(g), 3), 910001), 128)::geometry(Polygon, 910001) AS geom_cm FROM src;
+CREATE INDEX ON web.mgmt_pieces USING gist (geom_cm); CREATE INDEX ON web.mgmt_pieces (key);

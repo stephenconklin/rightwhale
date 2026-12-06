@@ -41,13 +41,13 @@ import os, time, traceback
 
 PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
 STEPS = ['s00_setup', 's01_download_sources', 's01b_check_data_updates', 's01c_noaa_services', 's02_action_area_density', 's03_ais_risk',
-         's04_boston_tss', 's05_fishing_cumulative', 's06_bathymetry', 's07a_dfo_ais_points', 's07c_dfo_ais_raster', 's07_critical_habitat',
+         's04_boston_tss', 's05_fishing_cumulative', 's05c_stressors_rangewide', 's06_bathymetry', 's07a_dfo_ais_points', 's07c_dfo_ais_raster', 's07_critical_habitat',
          's08_reference_layers', 's09_dfo_2025_habitat', 's10_temperature_eras', 's11_density_change',
          's14_speed_zones', 's15_speed_zone_coverage', 's16_speed_zone_canada', 's18_risk_speed_weighted', 's18b_risk_monthly_traffic',
          's19_uncertainty_ranges', 's20_temperature_trend', 's21_emolt_check', 's40a_obis_targetgroup', 's40b_inat_sightings', 's40_sdm', 's22_export_figures', 's23_iso_metadata',
-         's12_export_styles', 's13_build_project', 's30_load_postgis', 's31_cogs', 's32_db_views', 's33_project_postgis', 's34_dashboard_db']
+         's12_export_styles', 's13_build_project', 's30_load_postgis', 's31_cogs', 's32_db_views', 's33_project_postgis', 's34_dashboard_db', 's35_area_catalog']
 # s07b (DFO AIS sampler) and s17 (AIS track speeds) are long downloads run separately in the background; see their docstrings.
-NO_COMPARE = {'s40a_obis_targetgroup', 's40b_inat_sightings', 's34_dashboard_db', 's33_project_postgis', 's32_db_views', 's30_load_postgis', 's31_cogs', 's01c_noaa_services', 's01b_check_data_updates', 's22_export_figures', 's23_iso_metadata', 's00_setup', 's01_download_sources', 's07a_dfo_ais_points', 's12_export_styles', 's13_build_project'}   # checked by other means
+NO_COMPARE = {'s35_area_catalog', 's40a_obis_targetgroup', 's40b_inat_sightings', 's34_dashboard_db', 's33_project_postgis', 's32_db_views', 's30_load_postgis', 's31_cogs', 's01c_noaa_services', 's01b_check_data_updates', 's22_export_figures', 's23_iso_metadata', 's00_setup', 's01_download_sources', 's07a_dfo_ais_points', 's12_export_styles', 's13_build_project'}   # checked by other means
 
 
 def _inventory(ver_dir, gpkg):
@@ -77,9 +77,10 @@ def run(steps=None, verify=False, results=None, params=None, quiet=False):
     if verify: os.environ['RW_VERIFY'] = '1'
     else: os.environ.pop('RW_VERIFY', None)
     sel = [s for s in STEPS if steps is None or any(s.startswith(p) for p in steps)]
-    # s30 reloads tables with DROP ... CASCADE, which removes the views and label tables that s32/s34 build: always rebuild them after s30
+    # s30 reloads tables with DROP ... CASCADE, which removes the views and label tables that s32/s34 build: always rebuild them after s30,
+    # and recompute the area catalog (s35), whose numbers come from the reloaded grid
     if 's30_load_postgis' in sel and not verify:
-        sel += [d for d in ('s32_db_views', 's34_dashboard_db') if d not in sel]
+        sel += [d for d in ('s32_db_views', 's34_dashboard_db', 's35_area_catalog') if d not in sel]
         sel = [s for s in STEPS if s in sel]
     PROJ = os.path.dirname(os.path.dirname(PIPE))
     VER = PROJ + '/Data/_verify/processed'; VGPKG = VER + '/rightwhale.gpkg'

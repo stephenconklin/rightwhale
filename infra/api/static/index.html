@@ -7,6 +7,8 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="/static/area_render.js"></script>
+<script src="/static/area.js"></script>
 <style>
   :root { --ink:#1d2a33; --muted:#5b6b75; --line:#d5dde2; --accent:#0b5d8c; --bg:#f6f8f9; }
   * { box-sizing: border-box; }
@@ -43,6 +45,25 @@
   details.ovg > .chk { margin-left:18px; }
   details.ovg > .chk.sub { margin-left:26px; padding-left:8px; border-left:2px solid #c9c4b8; }
   .tag.img { background:#e3f2fd; color:#1565c0; }
+  body.wide { grid-template-columns: 620px 1fr; }
+  .areabox { border:1px solid #f0c36d; background:#fffaf0; border-radius:6px; padding:8px 10px 6px; margin-bottom:8px; }
+  .areabox h3 { margin:0 0 6px; }
+  .btnrow { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 2px; }
+  .abtn, .btnrow button, .btnrow a { font:12px inherit; padding:4px 8px; border:1px solid var(--line); border-radius:4px; background:#fff; cursor:pointer; color:var(--ink); text-decoration:none; }
+  .btnrow button.on { background:#ffe0b2; border-color:#ff8f00; }
+  #a-status .abtn { display:block; width:100%; text-align:left; margin:3px 0; }
+  .ar-head h2 { font-size:17px; margin:2px 0 2px; }
+  .ar-section { margin:14px 0 6px; }
+  .ar-section h3 { font-size:14px; border-bottom:1px solid var(--line); padding-bottom:3px; }
+  .ar-chart h4 { font-size:12px; margin:10px 0 2px; }
+  .ar-note { color:var(--muted); font-size:11.5px; margin:3px 0; }
+  .ar-summary { padding-left:18px; margin:6px 0; }
+  .ar-summary li { margin:4px 0; }
+  .ar-small { padding-left:18px; font-size:11.5px; color:var(--muted); }
+  .ar-table { border-collapse:collapse; width:100%; font-size:12px; margin:6px 0; }
+  .ar-table th, .ar-table td { border-bottom:1px solid #eceff1; padding:3px 6px 3px 0; text-align:left; vertical-align:top; }
+  .ar-table th { color:var(--muted); font-weight:600; }
+  .ar-kv td:first-child { color:var(--muted); width:46%; }
 </style>
 </head>
 <body>
@@ -51,9 +72,20 @@
     <h1>North Atlantic right whale — vessel-strike risk</h1>
     <p>Practice analysis by Stephen Conklin (Conklin Geospatial). Relative indices, not strike probabilities. <span id="vintage"></span></p>
   </header>
-  <nav><button data-tab="map" class="on">Map</button><button data-tab="charts">Charts</button><button data-tab="scenario">Scenario</button><button data-tab="about">About</button></nav>
+  <nav><button data-tab="map" class="on">Map</button><button data-tab="area">Area results</button><button data-tab="charts">Charts</button><button data-tab="scenario">Scenario</button><button data-tab="about">About</button></nav>
 
   <section id="tab-map" class="on">
+    <div class="areabox">
+      <h3>Analyze an area</h3>
+      <select id="area-sel"><option value="">Choose a ready-made area…</option></select>
+      <div class="btnrow"><button id="a-pick" data-mode="pick">Pick on map</button><button id="a-rect" data-mode="rect">Draw rectangle</button><button id="a-poly" data-mode="poly">Draw polygon</button><button id="a-clear">Clear</button></div>
+      <div class="note" id="a-status"></div>
+      <div id="a-card" style="display:none">
+        <b id="a-name"></b>
+        <p class="note" id="a-summary"></p>
+        <div class="btnrow"><button id="a-open">Full results</button><a id="a-report" target="_blank" rel="noopener">Report (PDF)</a><a id="a-zip" href="#">Data (zip)</a></div>
+      </div>
+    </div>
     <label for="layer">Grid layer (5 km)</label>
     <select id="layer"></select>
     <label for="period">Period</label>
@@ -68,10 +100,14 @@
     <p class="note">Click a grid cell for its values across months.</p>
   </section>
 
+  <section id="tab-area">
+    <div class="btnrow"><a id="ar-report2" href="#">Printable report (PDF)</a><a id="ar-zip2" href="#">Download data (zip)</a></div>
+    <p class="note" id="area-empty">Choose a ready-made area, pick one on the map, or draw a rectangle or polygon on the Map tab. Results appear here: expected whales, relative strike risk, vessel traffic and speed, the cumulative index, overlap with management areas, sightings and ocean conditions, each with what it means and what it does not.</p>
+    <div id="area-results"></div>
+  </section>
+
   <section id="tab-charts">
-    <h3>Action area, by month</h3>
-    <p class="note">Expected whales (Duke 2010–2019) and relative risk with annual vs monthly vessel traffic (2025 AIS).</p>
-    <canvas id="c-aa" height="220"></canvas>
+    <p class="note">Area-by-area results (including the example project area) are on the Area results tab.</p>
     <h3>Risk inside active U.S. Seasonal Management Areas</h3>
     <p class="note">Share of modeled relative risk inside zones that are active that month; speed-weighted uses the lethality of observed vessel speeds.</p>
     <canvas id="c-sma" height="200"></canvas>
@@ -87,7 +123,7 @@
 
   <section id="tab-scenario">
     <h3>Cumulative-index weights</h3>
-    <p class="note">Index = expected whales × (w<sub>vessel</sub>·vessel traffic + w<sub>gear</sub>·fixed fishing gear + w<sub>wind</sub>·wind leases), stressors rescaled 0–1, summed over the action area. Pipeline default 1, 1, 0.3.</p>
+    <p class="note">Index = expected whales × (w<sub>vessel</sub>·vessel traffic + w<sub>gear</sub>·fixed fishing gear + w<sub>wind</sub>·wind leases), stressors scaled 0–1 against fixed range-wide references, summed over the area chosen on the Map tab. Default weights 1, 1, 0.3 (stated assumptions).</p>
     <label>Vessel traffic <span id="wv-v">1</span></label><input id="wv" type="range" min="0" max="3" step="0.1" value="1">
     <label>Fixed fishing gear <span id="wg-v">1</span></label><input id="wg" type="range" min="0" max="3" step="0.1" value="1">
     <label>Wind leases <span id="ww-v">0.3</span></label><input id="ww" type="range" min="0" max="3" step="0.1" value="0.3">
@@ -189,7 +225,7 @@ const OVERLAYS = [
   ['ch', 'Critical habitat (U.S. + Canada)', 'narw_critical_habitat_us_ca', 'line', {'line-color':'#c62828','line-width':1.6,'line-dasharray':[3,2]}, true],
   ['sma', 'U.S. Seasonal Management Areas', 'speed_zones_us_sma', 'line', {'line-color':'#1565c0','line-width':1.4}, true],
   ['ca', 'Canada 2026 Gulf of St. Lawrence zones', 'speed_zones_ca_tc_2026', 'line', {'line-color':'#6a1b9a','line-width':1.2}, false, true],
-  ['aa', 'Action area (mock)', 'action_area', 'line', {'line-color':'#111','line-width':2}, true],
+  ['aa', 'Example project area (mock Section 7 action area)', 'action_area', 'line', {'line-color':'#111','line-width':1.5,'line-dasharray':[4,2]}, false],
   ['tss', 'Boston TSS corridors (pre-2007 vs current)', 'boston_tss_corridors', 'line', {'line-color':'#00695c','line-width':1.5}, false, true],
   ['dfo', 'DFO 2025 important habitat (as digitized)', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#ef6c00','line-width':1.2}, false, true,
     ['==', ['get', 'version'], 'as digitized']],
@@ -271,6 +307,7 @@ map.on('load', async () => {
     box.appendChild(d);
   }
   buildGroups();
+  await AreaUI.init();
   if (new URLSearchParams(location.search).has('debug')) {     // ?debug=1: rendered label counts and map errors in <body data-debug>
     const errs = []; map.on('error', e => errs.push(String(e.error && e.error.message || e.error).slice(0, 160)));
     setInterval(() => { const c = {}; map.getStyle().layers.filter(l => l.type === 'symbol').forEach(l => c[l.id] = map.queryRenderedFeatures({ layers: [l.id] }).length);
@@ -279,6 +316,7 @@ map.on('load', async () => {
   await initLayers();
   map.on('click', onCellClick);
   map.on('click', 'inat', e => {                       // iNaturalist attribution: date, observer, licence, link
+    if (window.AREA_MODE && AREA_MODE()) return;
     const div = document.createElement('div'); div.style.fontSize = '12px';
     e.features.slice(0, 5).forEach(f => {
       const p = f.properties, a = document.createElement('a'), row = document.createElement('div');
@@ -299,7 +337,7 @@ map.on('load', async () => {
     ca: p => `${p.zone_name}: ${p.rule || ''} ${p.start_mmdd || ''}–${p.end_mmdd || ''}`,
   };
   for (const [lid, fmt] of Object.entries(POPUP)) {
-    map.on('click', lid, e => { const d = document.createElement('div'); d.style.fontSize = '12px';
+    map.on('click', lid, e => { if (window.AREA_MODE && AREA_MODE()) return; const d = document.createElement('div'); d.style.fontSize = '12px';
       [...new Set(e.features.map(f => fmt(f.properties)))].slice(0, 4).forEach(t => { const r = document.createElement('div'); r.textContent = t; d.appendChild(r); });
       new maplibregl.Popup({ maxWidth: '340px' }).setLngLat(e.lngLat).setDOMContent(d).addTo(map); });
   }
@@ -454,6 +492,7 @@ async function applyLayer() {
   document.getElementById('layernote').textContent = `${st.n.toLocaleString()} cells; range ${fmt(st.min)} to ${fmt(st.max)}.` + (kind === 'seq' ? ' Classes are quantiles of non-zero cells; zero cells transparent.' : ' Diverging scale centred on 0.');
 }
 async function onCellClick(e) {
+  if (window.AREA_MODE && AREA_MODE()) return;                // drawing or picking an area
   // a click on a feature with its own popup (iNaturalist, wind, DMA, zones, shipping) does not also open the cell popup
   const own = ['inat', 'wind', 'dma', 'prop', 'ship', 'sma', 'ca'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
   if (own.length && map.queryRenderedFeatures(e.point, { layers: own }).length) return;
@@ -468,8 +507,8 @@ async function onCellClick(e) {
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
+  document.body.classList.toggle('wide', b.dataset.tab === 'area'); setTimeout(() => map.resize(), 50);
   if (b.dataset.tab === 'charts') drawCharts();
-  if (b.dataset.tab === 'scenario') drawScenario();
   if (b.dataset.tab === 'about') drawRuns();
 });
 const ML = ['J','F','M','A','M','J','J','A','S','O','N','D'];
@@ -478,12 +517,6 @@ function mk(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Ch
 let chartsDone = false;
 async function drawCharts() {
   if (chartsDone) return; chartsDone = true;
-  const aa = await api('/api/action_area');
-  mk('c-aa', { type: 'line', data: { labels: ML, datasets: [
-      { label: 'Expected whales', data: aa.map(r => r.expected_whales), yAxisID: 'y1', borderColor: '#0b5d8c', backgroundColor: '#0b5d8c' },
-      { label: 'Risk, annual traffic', data: aa.map(r => r.risk_annual_traffic), yAxisID: 'y', borderColor: '#d84315', backgroundColor: '#d84315' },
-      { label: 'Risk, monthly traffic', data: aa.map(r => r.risk_monthly_traffic), yAxisID: 'y', borderColor: '#ef9a9a', backgroundColor: '#ef9a9a', borderDash: [5, 3] } ] },
-    options: { interaction: { mode: 'index', intersect: false }, scales: { y: { title: { display: true, text: 'relative risk' } }, y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'whales' } } } } });
   const sm = await api('/api/sma_coverage');
   mk('c-sma', { type: 'bar', data: { labels: ML, datasets: [
       { label: '% of risk in active SMAs', data: sm.map(r => r.pct_in_active_sma), backgroundColor: '#90caf9' },
@@ -508,22 +541,6 @@ async function drawCharts() {
       scales: { x: { type: 'linear' }, y: { min: 0, max: 1, title: { display: true, text: 'suitability' } } } } });
   }
 }
-
-let base = null;
-async function drawScenario() {
-  const w = ['wv', 'wg', 'ww'].map(k => +document.getElementById(k).value);
-  ['wv', 'wg', 'ww'].forEach((k, i) => document.getElementById(k + '-v').textContent = w[i]);
-  if (!base) base = await api('/api/cumulative?wv=1&wg=1&ww=0.3');
-  const sc = await api(`/api/cumulative?wv=${w[0]}&wg=${w[1]}&ww=${w[2]}`);
-  mk('c-cum', { type: 'bar', data: { labels: ML, datasets: [
-      { label: 'Default weights (1, 1, 0.3)', data: base.map(r => r.index_total), backgroundColor: '#cfd8dc' },
-      { label: 'Your weights', data: sc.map(r => r.index_total), backgroundColor: '#00897b' } ] },
-    options: { scales: { y: { title: { display: true, text: 'index, action area' } } } } });
-  const t0 = base.reduce((a, r) => a + r.index_total, 0), t1 = sc.reduce((a, r) => a + r.index_total, 0);
-  const peak = sc.reduce((a, r) => r.index_total > a.index_total ? r : a, sc[0]);
-  document.getElementById('cum-note').textContent = `Annual total ${t1.toFixed(0)} (${t0 ? ((t1 / t0 - 1) * 100).toFixed(0) : 0}% vs default); peak month ${ML[peak.month - 1]}. Weights change magnitude far more than timing: the seasonal pattern comes from whale density.`;
-}
-['wv', 'wg', 'ww'].forEach(k => document.getElementById(k).addEventListener('change', drawScenario));
 
 async function drawRuns() {
   const r = await api('/api/runs');
