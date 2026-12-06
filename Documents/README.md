@@ -60,7 +60,9 @@ The first-pass steps were originally run interactively. They are now scripts, an
 | s02_action_area_density.py | Action area; monthly expected whales | action_area, action_area_monthly_abundance_2010_2019.csv |
 | s03_ais_risk.py | AIS to 5 km; monthly and annual relative risk | ais_2025_mean_transits_5km.tif, risk/ |
 | s04_boston_tss.py | Georeferences chart 13267 (2004), digitizes the pre-2007 TSS, exposure comparison | boston_tss_*, chart_13267_2004_* |
-| s05_fishing_cumulative.py | Fishing footprints, stressors 0–1, cumulative index, sensitivity | cumulative/ |
+| s05a_fishing_regionwide.py | NOAA Fishing Footprints (pot, gillnet landings) for all U.S. waters Maine–North Carolina: identify sampling, 3 layers per request, image presence filter, cached/resumable | cumulative/fishing_*.tif, fishing_gear_coverage_domain.tif; Data/raw/fishing_footprints/ |
+| s05_fishing_cumulative.py | Stressors 0–1, cumulative index and sensitivity for the action area | cumulative/ |
+| s05c_stressors_rangewide.py | Stressors scaled against fixed range-wide references; range-wide cumulative index map | cumulative/stressor_*_rangewide_0to1.tif, cumulative_index_rangewide_* |
 | s06_bathymetry.py | GEBCO 2026 derivatives, basemaps, 5 km covariates, contours | covariates/, ref_depth_contours |
 | s07a_dfo_ais_points.py / s07b_dfo_ais_sample.py | DFO AIS 2025 sample points; resumable sampler (/usr/bin/python3, background) | Data/raw/dfo_ais/ |
 | s07_critical_habitat.py | U.S. + Canada critical habitat; monthly whales/traffic/exposure; sightings by era | narw_critical_habitat_us_ca, critical_habitat_*.csv |
@@ -80,11 +82,22 @@ The first-pass steps were originally run interactively. They are now scripts, an
 | s01c_noaa_services.py | NOAA OPR layers: proposed seasonal speed zones (2022), current DMA/Slow Zone snapshot, NEFSC aerial survey design, speed-zone vessel metrics 2008-2026 | Data/raw/noaa_services/, speedzones/noaa_speedzone_*.csv |
 | s07c_dfo_ais_raster.py | DFO monthly vessel-density GeoTIFFs averaged to 5 km (replaces point sampling) | dfo_ais/ |
 | s18b_risk_monthly_traffic.py | Relative risk with monthly traffic (monthly share of AIS track segments) | risk_monthly_traffic/ |
-| s30_load_postgis.py ... s33_project_postgis.py | PostGIS load, COGs, analysis views, PostGIS copy of the project (see DATABASE.md) | database `rightwhale`, Data/cogs/, RightWhaleMap_postgis.qgz |
+| s30_load_postgis.py ... s33_project_postgis.py | PostGIS load, COGs, analysis views, PostGIS copy of the project (see DATABASE.md). `run_all` adds s32, s34 and s35 whenever s30 runs | database `rightwhale`, Data/cogs/, RightWhaleMap_postgis.qgz |
+| s34_dashboard_db.py | Applies sql/03_dashboard.sql (web tables, labels, ready-made areas, shipping corridors, tile function), grants, checks | `web` schema |
+| s35_area_catalog.py | Precomputes the area analysis for all ready-made areas (AREA_ANALYSIS.md) | results.area_catalog |
+| s40a_obis_targetgroup.py / s40b_inat_sightings.py / s40_sdm.py | SDM v1: target-group background pull, iNaturalist pull, model fit and validation (SDM.md) | sdm/ |
 | s22_export_figures.py | Exports every layout (PDF 300 dpi, PNG 200 dpi); in verify mode compares with Exports/figures | Exports/figures/ |
 | s23_iso_metadata.py | ISO 19115-2 record from the result CSVs | Documents/metadata/ |
 | s12_export_styles.py | QML for every layer, layout templates, manifest | RightWhaleMap/styles/ |
 | s13_build_project.py | Rebuilds the project from styles/ into a new file and checks it | RightWhaleMap_rebuilt.qgz |
+
+### Tests (`Scripts/tests/`)
+| Script | What it does |
+|---|---|
+| run_area_checks.sh | Area-analysis engine tests → s35 → API rebuild → API tests (zsh) |
+| test_area_analysis.py / test_area_api.py | Engine checks T1–T12 against the pipeline and independent GDAL/SQL references; API checks A1–A11. Results in Data/_verify/area_analysis_tests.csv |
+| py.sh | Runs a script with QGIS's Python (`py.sh script.py`) |
+| gear_chain.sh | Rebuild after new gear data: s05/s05a/s05c, s30, s31, Martin restart, area checks |
 
 ### Running the pipeline from Terminal
 QGIS does not need to be open, and there is no time limit:
@@ -160,3 +173,4 @@ See METHODS.md section 1.
 - 2026-12-05: Dashboard additions (first pass): Duke uncertainty (CV) layers, significance fading for temperature change/trend, temperature regions, model footprint, GEBCO feature lines/areas, both DFO habitat versions, the 2004 chart and DFO Fig. 33 as images, SDM response curves on the Charts tab.
 - 2026-12-05: Area analysis on the dashboard: pick one of 88 ready-made areas or draw a rectangle/polygon and get monthly whales (with uncertainty), relative strike risk, vessel speeds, regulatory overlap, cumulative index, sightings and environment, with summary sentences, a printable report and a data zip. Exact area-fraction cell weights; checked against the pipeline and an independent GDAL reference (AREA_ANALYSIS.md).
 - 2026-12-05: Fixed-gear landings (NOAA Fishing Footprints 2020–24) sampled for all U.S. waters Maine–North Carolina (s05a: 53,580 points in ~30 min, checked against the example area). Every area now gets gear results where data exist; Canadian and U.S. Southeast waters are reported as no data. New range-wide cumulative index map. Data request 4 (NEFSC rasters) drafted.
+- 2026-12-06: Dashboard fixes (Scenario default area, map position in links, group chevrons, cyan selection outline); 16 shipping approach corridors and the Boston TSS before/after as ready-made areas, with a narrow-area caveat; full pipeline verification passed (VERIFICATION.md); roadmap rewritten for the presentation phase.

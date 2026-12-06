@@ -88,3 +88,6 @@
 | 2026-12-06 | Overlay groups (Steve) | no sign whether a group is open or closed | chevron indicator and layer counts | fixed | Steve / Claude |
 | 2026-12-06 | Shipping approach corridors: membership | first build left the three main Boston lanes (fids 87, 97, 98) out: they run diagonally and their reference point fell outside the Boston envelope; caught by the new unassigned-pieces check | envelope extended to 40.75 N (still excludes the Nantucket lanes at 40.5 N); 0 unassigned | fixed | Claude |
 | 2026-12-06 | Shipping approach corridors: geometry | corridor area vs cells x 25 km2; Boston whales vs independent cell sum | exact (0.000000); 0.007% | ok | Claude |
+| 2026-12-06 | Full pipeline verification | rw.sh --verify, all steps, 605 s | 277 file PASS, s30 381 PASS, 0 DIFF/FAIL; 2 known CLOSE; live gear spot checks 0 differ (VERIFICATION.md) | ok | Claude |
+| 2026-12-06 | Source check (s01) | the new EEZ source (D15f) was not in the download/check list | added (WFS download, clip, feature count 2); checked | fixed | Claude |
+| 2026-12-06 | Docs housekeeping | ROADMAP, NEXT_SESSION, VERIFICATION 'Pending', DASHBOARD tab summary, DATABASE size, README script list were out of date | updated; ROADMAP also in the claude.ai Project | fixed | Claude |

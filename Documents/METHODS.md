@@ -52,6 +52,10 @@ Record every processing step as it happens: date, tool/algorithm, inputs, parame
 - In-situ check (eMOLT bottom sensors on fishing gear, 2018-2026): GLORYS reproduces the post-2023 cooling in the deep Gulf of Maine but understates it (observed -2.0 C vs GLORYS -1.5 C in WY2026 relative to 2011-2020); GLORYS runs ~0.6 C warm there. eMOLT is mostly inshore lobster gear; tows deeper than 100 m are the relevant subset.
 - Temperature region boxes were not recorded in the first run; they are now fixed in Scripts/temperature_trend.py and saved as rightwhale.gpkg:temperature_regions. Re-computed era means match the first run within 0.1 C for the Gulf of Maine deep basins (7.40/8.99 vs 7.35/8.95).
 
+- Area analysis (2026-12-05): any area is summarised on the 5 km grid with exact area fractions. Grid values are cell averages, so an area narrower than a cell (a single shipping lane) understates traffic concentrated inside it; the results flag such areas, and shipping approach corridors use whole cells. Ranks compare only the ready-made areas on the grid.
+- Fixed gear region-wide (2026-12-05): Fishing Footprints come from U.S. Vessel Trip Reports and cover U.S. waters Maine to North Carolina only. Canadian fixed gear (e.g. Gulf of St. Lawrence snow crab) and U.S. Southeast gear are unknown, not zero, and are left out of the cumulative index there. The range-wide gear reference (99th percentile over cells with landings) differs from the action-area reference in s05.
+- Shipping approach corridors (2026-12-06) include whales and traffic near the lanes as well as in them (all cells the lanes cross); compare corridors by values per 1,000 km², since they differ in size.
+
 ## 3. Processing steps
 <!-- YYYY-MM-DD | step | tool | inputs | parameters | outputs -->
 2026-12-04 | Set project CRS | QGIS | Duke raster WKT | user CRS "CetMap_NA (Duke MGEL Albers Equal Area)" | project CRS

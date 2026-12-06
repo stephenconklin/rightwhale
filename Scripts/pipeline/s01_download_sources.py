@@ -49,6 +49,9 @@ SRC = [
      'https://naciscdn.org/naturalearth/10m/cultural/ne_10m_populated_places_simple.zip', 'zipdir', None, ''),
     ('D15e', 'reference/ne_10m_admin_1_states_provinces/ne_10m_admin_1_states_provinces.shp',
      'https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_1_states_provinces.zip', 'zipdir', None, 'state/province polygons, for map labels'),
+    ('D15f', F('eez'), 'EEZ', 'eez', 2,
+     'Marine Regions EEZ polygons (WFS MarineRegions:eez, mrgid 8456 U.S. contiguous and 8493 Canada), clipped to 84-40 W, 20-62 N; '
+     'coverage domain for the region-wide fixed gear (s05a); CC-BY 4.0'),
     ('D16', 'reference/cb_2024_us_state_500k/cb_2024_us_state_500k.shp', 'https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip', 'zipdir', None, ''),
     ('D17', 'reference/us_eez_maritime_boundaries.geojson',
      AG('https://maritimeboundaries.noaa.gov/arcgis/rest/services/MaritimeBoundaries/US_Maritime_Limits_Boundaries/MapServer/3', geometry=BB_ATL,
@@ -73,11 +76,16 @@ SRC = [
 ]
 
 
+EEZ_WFS = ('https://geo.vliz.be/geoserver/MarineRegions/wfs?service=WFS&version=1.0.0&request=GetFeature&typeName=MarineRegions:eez'
+           '&outputFormat=application/json&CQL_FILTER=mrgid%20IN%20(8456,8493)')
+
+
 def responds(url):
-    if url in ('MANUAL', 'OBIS', 'CMEMS', 'NEFSC'):
+    if url in ('MANUAL', 'OBIS', 'CMEMS', 'NEFSC', 'EEZ'):
         probe = {'OBIS': 'https://api.obis.org/v3/occurrence?scientificname=Eubalaena%20glacialis&size=1',
                  'CMEMS': 'https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_PHY_001_030',
-                 'NEFSC': 'https://comet.nefsc.noaa.gov/erddap/griddap/duPontavice_bottom_temp.html'}.get(url)
+                 'NEFSC': 'https://comet.nefsc.noaa.gov/erddap/griddap/duPontavice_bottom_temp.html',
+                 'EEZ': EEZ_WFS + '&propertyName=mrgid,geoname'}.get(url)
         if not probe: return 'manual'
         url = probe
     r = subprocess.run(['curl', '-sS', '-g', '-L', '-o', '/dev/null', '-r', '0-1023', '--max-time', '45', '-w', '%{http_code}', url], capture_output=True, text=True)
@@ -87,7 +95,7 @@ def responds(url):
 def local_info(rel, kind):
     p = RAW + '/' + rel
     if not os.path.exists(p): return 'missing', None
-    if kind == 'geojson':
+    if kind in ('geojson', 'eez'):
         try: return 'present', len(json.load(open(p))['features'])
         except Exception: return 'present', None
     if kind == 'obis': return 'present', sum(1 for _ in open(p)) - 1
@@ -99,6 +107,12 @@ def fetch(sid, rel, url, kind):
     p = RAW + '/' + rel
     if kind in ('manual', 'cmems', 'nefsc'):
         log(sid, 'not fetched by this script:', [s for s in SRC if s[0] == sid][0][5]); return
+    if kind == 'eez':                                  # whole polygons are large (~32 MB); keep the NW Atlantic part
+        tmp = p + '.full.geojson'
+        curl(EEZ_WFS + '&propertyName=mrgid,geoname,sovereign1,the_geom', out=tmp, timeout=600)
+        gdal.VectorTranslate(p, tmp, format='GeoJSON', clipSrc=[-84, 20, -40, 62], layerName='eez', makeValid=True)
+        os.replace(tmp, PROJ + '/Data/_to_delete/' + os.path.basename(tmp)) if os.path.isdir(PROJ + '/Data/_to_delete') else None
+        log(sid, 'downloaded', rel); return
     if kind == 'geojson':
         j = json.loads(curl(url, timeout=300)); os.makedirs(os.path.dirname(p), exist_ok=True); json.dump(j, open(p, 'w'))
     elif kind == 'obis':

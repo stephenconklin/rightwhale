@@ -24,15 +24,17 @@ Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<varia
 The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells made tiles of up to 1.4 MB there, and as vector cells from zoom 7. Clicking the map at any zoom shows the cell's values across months (`/api/cell_at`).
 
 ## Tabs
-- **Map:**
-  - 17 grid layers: density (two eras), relative risk (annual and monthly traffic), speed-weighted risk, cumulative index, U.S. and Canadian traffic, monthly traffic share, density change, bottom-temperature change, trend and recent change, depth.
-  - Period picker.
-  - Colour classes: quantiles of non-zero values above 0.1% of the maximum, or a diverging scale centred on 0.
-  - Overlays: critical habitat, SMAs, Canada 2026 zones, action area, Boston TSS corridors, DFO 2025 habitat, OBIS sightings. Hand-made layers carry an **unofficial** tag.
+- **Map** (current state, 2026-12-06; the sections below record how it grew):
+  - **Area box:** pick, click or draw an area (see "Area analysis").
+  - **58 grid layers** in groups: whale density, uncertainty (CV), relative risk, vessel traffic and speed, cumulative index (range-wide and example-area), fixed-gear landings and coverage, temperature (with significance fading), bathymetry, SDM v1.
+  - Period picker; colour classes are quantiles of non-zero values above 0.1% of the maximum, or a diverging scale centred on 0.
+  - **27 overlays in five collapsible groups** (with open/closed chevrons and counts), including two source images. Hand-made layers carry an **unofficial** tag.
+  - Labels for states/provinces, places, seafloor features and overlay polygons.
 - **Charts:**
   - (The action-area chart moved to the **Area results** tab; see "Area analysis" below.)
   - Share of risk inside active SMAs: plain and speed-weighted.
   - Speed-zone compliance 2008–2026 for any SMA (NOAA metrics).
+  - SDM v1 response curves.
 - **Scenario:** sliders for the cumulative-index stressor weights, applied to the selected area (default: the example area) and compared with the default weights.
 - **Area results:** see "Area analysis" below.
 - **About:** caveats and the database load history.

@@ -131,6 +131,18 @@ These scripts were written as scripts from the start, so their outputs are scrip
 
 They have no verification mode and always write to `Data/processed` and `Documents`. README.md gives the run order.
 
+## Full verification run, 2026-12-06
+`Scripts/pipeline/rw.sh --verify` (every step, 605 s; log `Data/_verify/full_verify_2026-12-06.log`):
+- **File comparisons s02–s40:** 277 PASS, 0 DIFF, 0 FAIL.
+- **s05a fixed gear:** rebuilt from the cache identical to Data/processed; live spot check of 40 cells (half without a gear pixel) against the NOAA service: 0 differ. s05's own spot check: 0 differ.
+- **s30 database:** 381 PASS (317 grid layers, 97 variables; database 1.95 GB).
+- **s31 COGs:** 278 up to date.
+- **s32 views:** 1 CLOSE (risk in the action area, 0.51%: exact polygon fractions vs the pipeline's 10 × 10 supersampling; known).
+- **s33 PostGIS project:** 24 PASS, 1 CLOSE (Fig 2 render, 0.17% of pixels; known).
+- **s22 figures:** all five exported and compared. The "ERROR 6: PNG driver does not support update access" lines are GDAL notices from QGIS writing PNG metadata; the exports succeed.
+- **s01 sources:** all present and responding, including D15f (Marine Regions EEZ), added to the check the same day. **s01b updates:** all automated sources current.
+- **Area analysis** (separate, `Scripts/tests/run_area_checks.sh`, 2026-12-06): engine 33/33, API 11/11.
+
 ## Pending
-- **DFO AIS re-sample (s07b).** The DFO MapServer does not respond from this network. When it does, run `/usr/bin/python3 Scripts/pipeline/s07b_dfo_ais_sample.py` in the background (it is resumable), then `run(['s07_'], verify=True)` to re-check the DFO traffic and exposure columns.
-- **Promotion.** `Data/processed` still holds the first-pass outputs that the figures and documents cite. Running `run()` in real mode would replace them with the script versions. The changes would be the small ones above, plus the Southern New England and Labrador/Newfoundland values in the regional temperature tables, so those numbers would need updating in the write-up.
+- **DFO AIS point sampling (s07b)** is no longer needed: Canadian traffic now comes from DFO's monthly GeoTIFFs (s07c, gap G2 closed 2026-12-05).
+- **Promotion:** done 2026-12-05 (Data/processed holds the script outputs; first pass kept in Data/_verify/firstpass_snapshot).

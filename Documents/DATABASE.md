@@ -44,7 +44,7 @@ python3 setup_db.py              # first time only: writes .env (random password
 
 - **Projections:** custom SRIDs 910001 (CetMap_NA, the Duke model's Albers) and 910002 (range LAEA).
 - **Vintage:** the current tag is `ais2025_duke12.2_glorys2026-09_obis2026-12-04`, built from `rw_config.py`. Grid values are kept for every vintage, so later refreshes can be compared. Vector and result tables hold the current version and carry `vintage` and `run_id` columns.
-- **Size design:** the first design stored text keys on every value row; that load reached 7.8 GB and was stopped. Using integer layer IDs, 4-byte values and model-domain cells only, the database is about 0.8 GB.
+- **Size design:** the first design stored text keys on every value row; that load reached 7.8 GB and was stopped. Using integer layer IDs, 4-byte values and model-domain cells only, the database was about 0.8 GB at first; with the Duke uncertainty layers, SDM, gear and area tables it is 1.95 GB (2026-12-06).
 
 ## Area analysis tables (`sql/03_dashboard.sql`, s35)
 | Object | Holds |
@@ -79,7 +79,7 @@ SELECT name, round(risk_annual_per_1000km2::numeric,1) FROM results.area_catalog
 SELECT run_id, started, vintage, git_commit, status, notes FROM catalog.runs ORDER BY run_id;
 ```
 
-## Checks (2026-12-05)
+## Checks (2026-12-06 full verification: s30 381/381 PASS, 317 grid layers, 97 variables, 1.95 GB; s31 278 COGs; s32 1 known CLOSE. Details below are from 2026-12-05.)
 - s30: 276/276 PASS.
 - s31: 204 COGs, all valid and value-identical to their sources.
 - s32: the views reproduce the pipeline within 0.5% (exact polygon fractions vs the pipeline's 10 × 10 supersampling):
