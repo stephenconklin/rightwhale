@@ -1,8 +1,10 @@
 // Area analysis on the dashboard: choose a ready-made area, pick one on the map, or draw a rectangle / polygon;
 // results open in the "Area results" tab (rendered by area_render.js); report and data-bundle links; shareable URL.
-// Uses globals from index.html: map, api, O, mk, ML.
+// Uses globals from index.html: map, api, O, mk, ML, charts, HASH0.
 (function () {
-  const S = { mode: null, pts: [], start: null, res: null, sel: null, last: 0 };    // sel: {id} or {geometry, name}; last: when a mode ended
+  const S = { mode: null, pts: [], start: null, res: null, sel: null, last: 0, keepView: false, def: null };   // sel: {id} or {geometry, name}; last: when a mode ended
+  // keepView: the page was opened with a map position (#zoom/lat/lon) as well as an area, so the first selection does not move the map
+  // def: the example area's results, shown on the Scenario tab when no area is chosen
   const $ = id => document.getElementById(id);
   const EMPTY = { type: 'FeatureCollection', features: [] };
 
@@ -123,7 +125,7 @@
         if (!r.ok) throw new Error(res.detail || ('error ' + r.status));
       }
       S.res = res; showSel(res.geometry);
-      map.fitBounds(bboxOf(res.geometry), { padding: 60, maxZoom: 9, duration: 600 });
+      if (S.keepView) S.keepView = false; else map.fitBounds(bboxOf(res.geometry), { padding: 60, maxZoom: 9, duration: 600 });
       $('a-name').textContent = res.area.name;
       $('a-summary').textContent = res.summary.slice(0, 2).join(' ');
       $('a-report').href = '/report?' + linkParams();
@@ -151,10 +153,23 @@
 
   // ---------- Scenario tab: cumulative index of the selected area with the user's weights
   const weights = () => ({ vessel: +$('wv').value, gear: +$('wg').value, wind: +$('ww').value });
-  function drawScenarioArea() {
+  const DEFAULT_AREA = 'example:action-area';
+  async function drawScenarioArea() {
     const w = weights(); ['wv', 'wg', 'ww'].forEach(k => $(k + '-v').textContent = $(k).value);
-    const res = S.res;
-    if (!res || !res.cumulative) { $('cum-note').textContent = 'Choose or draw an area on the Map tab (an area on the 5 km grid) to see its cumulative index.'; return; }
+    let res = S.res, note = '';
+    if (!res) {                                       // no area chosen: show the example project area
+      if (!S.def) {
+        $('cum-note').textContent = 'Loading the example project area…';
+        try { S.def = await (await fetch(O + '/api/area?id=' + encodeURIComponent(DEFAULT_AREA))).json(); }
+        catch (e) { $('cum-note').textContent = 'Could not load the example area: ' + e.message; return; }
+        if (S.res) return drawScenarioArea();         // an area was chosen while loading
+      }
+      res = S.def; note = ' No area is chosen on the Map tab, so this shows the example project area; choose or draw an area to see its index.';
+    }
+    if (!res.cumulative) {
+      if (charts['c-cum']) { charts['c-cum'].destroy(); delete charts['c-cum']; }
+      $('cum-note').textContent = `${res.area.name} has no cells on the 5 km analysis grid, so there is no cumulative index. Choose or draw an area on the grid.`; return;
+    }
     const cm = res.cumulative.monthly, idx = (x, k) => (x.S_vessel || 0) * k.vessel + (x.S_gear || 0) * k.gear + (x.S_wind || 0) * k.wind;
     const d0 = res.cumulative.weights_default;
     mk('c-cum', { type: 'bar', data: { labels: ML, datasets: [
@@ -164,8 +179,9 @@
     const t0 = cm.reduce((a, x) => a + idx(x, d0), 0), t1 = cm.reduce((a, x) => a + idx(x, w), 0);
     const pk = cm.reduce((b, x, i) => idx(x, w) > idx(cm[b], w) ? i : b, 0);
     $('cum-note').textContent = `${res.area.name}: annual total ${t1.toFixed(1)} (${t0 ? ((t1 / t0 - 1) * 100).toFixed(0) : 0}% vs default); peak month ${AreaRender.MN[pk]}.` +
-      (res.gear.coverage_pct > 0 ? '' : ' Fixed-gear data are not available for this area, so the gear weight has no effect.');
-    if ($('area-results').childElementCount) AreaRender.renderArea($('area-results'), res, { weights: w });
+      (res.gear.coverage_pct >= 99.5 ? '' : res.gear.coverage_pct > 0 ? ` Fixed-gear data cover ${res.gear.coverage_pct.toFixed(0)}% of the area; the gear weight applies to that part only.`
+        : ' There are no fixed-gear data for this area (Canadian or southeastern U.S. waters), so the gear weight has no effect.') + note;
+    if (S.res && $('area-results').childElementCount) AreaRender.renderArea($('area-results'), S.res, { weights: w });
   }
 
   // ---------- start
@@ -190,8 +206,10 @@
     ['wv', 'wg', 'ww'].forEach(k => $(k).addEventListener('input', drawScenarioArea));
     document.querySelector('nav button[data-tab="scenario"]').addEventListener('click', () => setTimeout(drawScenarioArea, 0));
     const p = new URLSearchParams(location.search);
+    S.keepView = /^#[\d.]+\/[-\d.]+\/[-\d.]+/.test(HASH0) && (p.has('area') || p.has('g'));
     if (p.get('area')) select({ id: p.get('area') });
     else if (p.get('g')) { try { select({ geometry: decodeGeom(p.get('g')), name: 'Drawn area' }); } catch (e) { status('The shape in the link could not be read.', true); } }
+    else if (document.querySelector('nav button[data-tab="scenario"]').classList.contains('on')) drawScenarioArea();   // opened with ?tab=scenario
   }
   window.AreaUI = { init, drawScenarioArea };
 })();

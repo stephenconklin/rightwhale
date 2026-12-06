@@ -42,6 +42,12 @@
   details.ovg { margin:2px 0 4px; }
   details.ovg > summary { cursor:pointer; font-size:13px; font-weight:600; padding:4px 0; display:flex; align-items:center; gap:6px; }
   details.ovg > summary .cnt { color:#888; font-weight:400; }
+  details.ovg > summary::-webkit-details-marker { display:none; }
+  /* expand/collapse indicator: a chevron that points right when collapsed and down when open (works for nested groups too) */
+  details.ovg > summary::before { content:''; flex:none; width:0; height:0; border-style:solid; border-width:5px 0 5px 7px;
+    border-color:transparent transparent transparent #5f6b73; transition:transform .15s ease; margin:0 2px 0 1px; }
+  details.ovg[open] > summary::before { transform:rotate(90deg); }
+  details.ovg > summary:hover::before { border-left-color:#1565c0; }
   details.ovg > .chk { margin-left:18px; }
   details.ovg > .chk.sub { margin-left:26px; padding-left:8px; border-left:2px solid #c9c4b8; }
   .tag.img { background:#e3f2fd; color:#1565c0; }
@@ -254,6 +260,7 @@ const OVERLAYS = [
      'circle-color': '#00897b', 'circle-opacity': 0.12, 'circle-stroke-color': '#00695c', 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.6}, false],
 ];
 
+const HASH0 = location.hash;   // the map position in the link, read before the map writes its own (area.js keeps it when an area is also given)
 const map = new maplibregl.Map({
   container: 'map', center: [-66, 42.5], zoom: 4.6, hash: true,
   style: { version: 8, glyphs: location.origin + '/static/fonts/{fontstack}/{range}.pbf',   // served locally (from demotiles.maplibre.org; OFL/Apache fonts)
@@ -416,7 +423,8 @@ function buildGroups() {
       const im = SOURCE_IMG[id] && row(SOURCE_IMG[id]); if (im) { im.classList.add('sub'); det.appendChild(im); }
     }
     const boxes = () => [...det.querySelectorAll('.chk input')];
-    const upd = () => { const on = boxes().filter(c => c.checked).length; cnt.textContent = on ? `· ${on} on` : '';
+    sum.title = 'Show or hide the layers in this group';
+    const upd = () => { const on = boxes().filter(c => c.checked).length, n = boxes().length; cnt.textContent = on ? `· ${on} of ${n} on` : `· ${n} layer${n === 1 ? '' : 's'}`;
       all.checked = mains.length > 0 && mains.every(c => c.checked); all.indeterminate = !all.checked && mains.some(c => c.checked); };
     all.onchange = () => { mains.forEach(c => { if (c.checked !== all.checked) { c.checked = all.checked; c.dispatchEvent(new Event('change')); } }); upd(); };
     det.addEventListener('change', e => { if (e.target !== all) upd(); });

@@ -160,3 +160,8 @@ Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALY
 - The three landings layers now cover all U.S. waters from Maine to North Carolina (step 05a), not just the example area. Canadian and southeastern U.S. cells show no value (unknown).
 - New grid layers (Cumulative index group): **range-wide cumulative index** (monthly and annual, fixed references), the three **range-wide stressors**, and **fixed-gear data coverage**. The example area's own-scaling index stays, labelled "example area only".
 - Area results: gear landings in the summary, coverage stated whenever an area is only partly covered, and "no fixed-gear data … that does not mean there is no gear" where none applies.
+
+## Fixes 2026-12-06
+- **Scenario tab with no area chosen:** it now shows the example project area (and says so) instead of an empty chart. An area with no grid cells (e.g. the Canadian Gulf of St. Lawrence zones) gets a note instead of a chart. Opening `/?tab=scenario` draws it straight away.
+- **Map position in links:** `#zoom/lat/lon` was already applied and kept up to date. The headless test browser had made it look broken. Real bug: a link with an area (`?area=` or `?g=`) zoomed to the area and ignored its map position. Now the link's position wins when it has one (read before the map writes its own: `HASH0`), and the map still zooms to the area when it does not.
+- **Overlay groups:** a chevron shows whether each group is closed (points right) or open (points down); it applies to nested groups too. The heading shows "· n layers" when none is on, or "· k of n on".
