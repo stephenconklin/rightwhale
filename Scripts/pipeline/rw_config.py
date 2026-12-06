@@ -23,6 +23,8 @@ WIND_PULL = '2026-12-04'
 
 # NOAA NMFS Fishing Footprints: landings period
 FISHING_YEARS = '2020_2024'
+FISHING_SAMPLE = '2026-12-05'   # date of the region-wide identify sampling (s05a); cached in Data/raw/fishing_footprints
+EEZ_PULL = '2026-12-05'         # Marine Regions EEZ polygons, U.S. and Canada (WFS MarineRegions:eez), clipped to the NW Atlantic
 
 # DFO / Transport Canada NW Atlantic AIS vessel density (s07a/s07b/s07); MapServer layer ids for Jan..Dec
 DFO_AIS_YEAR = 2025
@@ -66,6 +68,8 @@ def F(key):
         'inat': f'inaturalist/inat_eubalaena_glacialis_research_{INAT_PULL}.csv',
         'wind': f'wind/boem_wind_lease_outlines_{WIND_PULL}.geojson',
         'fishing': 'cumulative/fishing_{name}_landings_lbs_' + FISHING_YEARS + '.tif',
+        'fishing_cache': f'fishing_footprints/identify_{FISHING_YEARS}_sampled_{FISHING_SAMPLE}.csv',
+        'eez': f'reference/eez_us_canada_marineregions_{EEZ_PULL}.geojson',
         'dfo_points': f'dfo_ais/dfo_ais_{DFO_AIS_YEAR}_points.csv',
         'dfo_samples': f'dfo_ais/dfo_ais_{DFO_AIS_YEAR}_identify_samples.csv',
         'glorys_era': 'glorys/glorys12_{var}_monthly_' + GLORYS_ERA_FILE + '.nc',

@@ -6,10 +6,16 @@ any other area's (decided 2026-12-05, Documents/AREA_ANALYSIS.md). Step 05's act
 
   vessel traffic  D = log1p(mean AIS transits) / 99th percentile of log1p over all Duke model cells (any month), capped at 1
   wind lease      D = fraction of the 5 km cell inside a BOEM lease outline (10 x 10 supersampled); no rescaling needed
-  fixed gear      D = mean over the three gear types of log1p(landings) / 99th percentile of log1p over the SAMPLED cells;
-                  landings exist only where step 05 sampled the NOAA Fishing Footprints service (the action area), so this
-                  layer is NoData elsewhere and the area analysis reports gear coverage
-Outputs: cumulative/stressor_{vessel_traffic,wind_lease,fixed_gear}_rangewide_0to1.tif, cumulative/stressor_rangewide_references.csv"""
+  fixed gear      D = mean over the three gear types of log1p(landings) / 99th percentile of log1p over the cells WITH
+                  landings of that gear, capped at 1. Landings come from step 05a (NOAA Fishing Footprints, U.S. waters from
+                  Maine to North Carolina); outside that coverage domain the layer is NoData (unknown, not zero) and the
+                  area analysis reports gear coverage. (Until 2026-12-05 the reference was the 99th percentile over the
+                  2,197 action-area cells, zeros included, because only those had been sampled.)
+Range-wide cumulative index (map layer): I[m] = E[m] x (1 x D_vessel + 1 x D_gear + 0.3 x D_wind) on every Duke model cell,
+  E = expected whales per cell (Duke 2010-2019 density x 25 km2 / 100); D_gear counts as 0 outside the gear coverage domain
+  (cumulative/fishing_gear_coverage_domain.tif), so the index there leaves gear out.
+Outputs: cumulative/stressor_{vessel_traffic,wind_lease,fixed_gear}_rangewide_0to1.tif, cumulative/stressor_rangewide_references.csv,
+  cumulative/cumulative_index_rangewide_month01-12.tif, cumulative/cumulative_index_rangewide_annual.tif"""
 PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
 exec(open(PIPE + '/rw_common.py').read())
 OUTD = PROC + '/cumulative/'; os.makedirs(OUTD, exist_ok=True)
@@ -36,17 +42,28 @@ D_w = np.where(ocean, m10.ReadAsArray().astype(np.float64).reshape(H, 10, W, 10)
 gl, refs = [], []
 for name in GEAR:
     a = read(IN + '/' + F('fishing').format(name=name))
-    sampled = np.isfinite(a)
-    g = np.log1p(np.where(sampled, a, np.nan))
-    p = float(np.nanpercentile(g[sampled], 99))
-    gl.append(np.clip(g / p, 0, 1)); refs.append((name, p, int(sampled.sum())))
-D_g = np.mean(gl, axis=0)                       # NaN where not sampled
+    covered = np.isfinite(a) & model
+    g = np.log1p(np.where(covered, a, np.nan))
+    pos = covered & (a > 0)
+    p = float(np.percentile(g[pos], 99))
+    gl.append(np.clip(g / p, 0, 1)); refs.append((name, p, int(pos.sum())))
+D_g = np.mean(gl, axis=0)                       # NaN outside the coverage domain
 
 for nm, arr in (('vessel_traffic', D_v), ('wind_lease', D_w), ('fixed_gear', D_g)):
     write_tif(f'{OUTD}stressor_{nm}_rangewide_0to1.tif', arr)
 rows = [['vessel_traffic', 'log1p(mean AIS transits per 100 m cell)', round(p_v, 6), int(model.sum()), 'Duke model cells, any month']]
-rows += [[f'fixed_gear:{n}', 'log1p(landings lbs per 500 m cell, 2020-2024 mean)', round(p, 6), k, 'cells sampled by step 05'] for n, p, k in refs]
+rows += [[f'fixed_gear:{n}', 'log1p(landings lbs per 500 m cell, 2020-2024 mean)', round(p, 6), k, 'cells with landings, coverage domain (step 05a)'] for n, p, k in refs]
 rows += [['wind_lease', 'fraction of cell inside a BOEM lease', 1.0, int(ocean.sum()), 'no rescaling']]
 write_csv(OUTD + 'stressor_rangewide_references.csv', ['stressor', 'x', 'p99_reference', 'n_cells', 'reference_cells'], rows)
 log(f'range-wide references: vessel p99 {p_v:.4f} over {model.sum()} cells; gear', [(n, round(p, 4), k) for n, p, k in refs],
     f'| wind cells > 0: {(D_w > 0).sum()} | gear cells: {np.isfinite(D_g).sum()}')
+
+# range-wide cumulative index (fixed references; gear left out where not covered)
+Dg0 = np.nan_to_num(D_g); tot = np.zeros((H, W)); cnt = np.zeros((H, W), bool)
+for m in range(1, 13):
+    E = duke('density', '2010-2019', m) * CELL_KM2 / 100.0
+    I = np.where(model & np.isfinite(E), np.nan_to_num(E) * (np.nan_to_num(D_v) + Dg0 + 0.3 * np.nan_to_num(D_w)), np.nan)
+    write_tif(f'{OUTD}cumulative_index_rangewide_month{m:02d}.tif', I)
+    tot += np.nan_to_num(I); cnt |= np.isfinite(I)
+write_tif(f'{OUTD}cumulative_index_rangewide_annual.tif', np.where(cnt, tot, np.nan))
+log(f'range-wide cumulative index: annual total {tot.sum():.1f}; share from cells with gear data {100 * tot[np.isfinite(D_g)].sum() / tot.sum():.1f}%')

@@ -408,10 +408,19 @@ def sentences(r):
             out.append(s_ + '.')
     g = r.get('gear')
     if g is not None:
-        if g['coverage_pct']:
-            out.append(f"Fixed-gear landings data cover {g['coverage_pct']:.0f}% of the area (sampled only around the example project area so far).")
+        cov = g['coverage_pct'] or 0
+        if cov > 0:
+            L = g['landings_lbs_per_year']
+            tot = sum(v or 0 for v in L.values())
+            s_ = (f"Fixed-gear landings (NOAA Fishing Footprints, 2020–2024 average) were about {tot:,.0f} lbs a year in this area: "
+                  f"lobster pots {L['lob'] or 0:,.0f}, other pots {L['pot'] or 0:,.0f}, sink gillnets {L['gill'] or 0:,.0f}")
+            if cov < 99.5:
+                s_ += (f"; these data cover {cov:.0f}% of the area, and the rest (Canadian or southeastern U.S. waters) has no gear data, "
+                       "so gear is left out of the cumulative index there")
+            out.append(s_ + '.')
         else:
-            out.append('Fixed-gear (pot and gillnet) data are not available for this area yet, so the cumulative index here leaves gear out.')
+            out.append('There are no fixed-gear data for this area (the Fishing Footprints cover U.S. waters from Maine to North Carolina), '
+                       'so the cumulative index here leaves gear out; that does not mean there is no gear.')
     t = (r.get('sightings') or {}).get('totals')
     if t and sum(t.values()):
         out.append(f"Sighting records: {t['survey_other']:,} survey and other records, {t['inaturalist']:,} iNaturalist (locations generalised), "
@@ -429,7 +438,7 @@ CAVEATS = [
     "Relative strike risk = expected whales x vessel transits. It ranks places and months; it is not a probability of a strike or a death.",
     "Vessel traffic is 2025 AIS: U.S. waters from MarineCadastre transit counts, Canadian waters from DFO vessels per day (a different metric, reported separately). Small craft without AIS are missing.",
     "The cumulative index uses stated weights (vessels 1, fixed gear 1, wind 0.3) and stressors scaled 0–1 against fixed range-wide references; it ranks combined pressure, it is not an impact estimate.",
-    "Fixed-gear landings (NOAA Fishing Footprints, 2020–2024) are a proxy for gear presence and are available only where sampled; lobster effort is under-reported before 2024.",
+    "Fixed-gear landings (NOAA Fishing Footprints, 2020–2024, from U.S. Vessel Trip Reports) are a proxy for gear presence, not a count of lines in the water. They cover U.S. waters from Maine to North Carolina; Canadian gear (e.g. Gulf of St. Lawrence snow crab) and U.S. Southeast gear are not included. Lobster effort is under-reported before 2024. Values were read from NOAA's map service at 4 points per 5 km cell.",
     "Sightings are not effort-corrected. iNaturalist locations are obscured by about 28 km; acoustic records are daily detections at a hydrophone.",
     "Temperatures are from the GLORYS12 reanalysis (a model); significance shares do not correct for testing many cells.",
     "Areas are summarised on the 5 km grid: cells cut by the boundary count by the fraction inside; land is excluded.",

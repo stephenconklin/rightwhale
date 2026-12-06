@@ -106,7 +106,8 @@ The rules for the wording:
 | Engine | `infra/api/area_analysis.py` | One module shared by the API and the pipeline: geometry checks, cell weights, all results, summary sentences, caveats, sources, zip contents |
 | Ready-made areas | `sql/03_dashboard.sql`: `web.analysis_areas`, 88 areas: example 1, U.S. SMAs 10, critical habitat units 4, Canada 2026 zones 10, wind leases 39, wind leases by state 12, temperature regions 8, DFO 2025 habitat 4 | `web.mgmt_pieces`: critical habitat, SMA and wind-lease shapes cut into 7,254 pieces of ≤ 128 vertices for fast clipping |
 | Precomputed results | `Scripts/pipeline/s35_area_catalog.py` → `results.area_catalog` (one JSON per ready-made area; ~90 s for 88) | s35 re-computes the example area and checks it equals the stored result |
-| Fixed stressor references | `Scripts/pipeline/s05c_stressors_rangewide.py` → `stressor_*_rangewide_0to1.tif`, `stressor_rangewide_references.csv` | 99th percentile over the whole grid (vessel: 45,219 cells; gear: the 2,197 sampled cells). `s05` and its outputs are unchanged |
+| Fixed-gear landings, region-wide | `Scripts/pipeline/s05a_fishing_regionwide.py` → `fishing_*_landings_lbs_2020_2024.tif` (now region-wide), `fishing_gear_coverage_domain.tif` | see "Fixed gear" below |
+| Fixed stressor references | `Scripts/pipeline/s05c_stressors_rangewide.py` → `stressor_*_rangewide_0to1.tif`, `stressor_rangewide_references.csv`, `cumulative_index_rangewide_month*.tif` (map layer) | vessel: 99th percentile of log1p(transits) over all 45,219 model cells; gear: 99th percentile of log1p(landings) over the cells with landings of that gear. `s05` and its outputs are unchanged |
 | Duke uncertainty grids | `s30_load_postgis.py` | se, p05, p95 for 2010–2019 loaded as grid layers |
 | API | `infra/api/app.py` | `GET /api/areas`, `GET /api/area_at?lon=&lat=`, `GET /api/area?id=`, `POST /api/area`, `GET/POST /api/area/bundle`, `GET /report`. Read-only role, 40 s statement limit, 200 kB request limit, names sanitised; bad shapes → 400 with a plain message, time-out → 408 |
 | Front end | `static/area.js` (picker, pick-on-map, rectangle, polygon, URL state), `static/area_render.js` (results panel, shared with the report), `static/report.html` (printable report) | |
@@ -125,9 +126,21 @@ The rules for the wording:
 - **Share of risk inside active SMAs** pro-rates each zone by its active days in the month (e.g. a zone active 1–15 May counts at 15/31).
 - **Off-grid areas** (e.g. most of the DFO habitat areas in Canada outside the Duke model) are not an error: the results give overlap and sightings and say the grid results are empty.
 - **Rank** compares the area's annual relative risk per 1,000 km² of ocean with the ready-made areas that are on the grid (75 of 88); 1 = highest. It is not a ranking of all possible areas.
-- **Fixed-gear data** (Fishing Footprints) were sampled only for the 2,197 cells around the example area. Results give the share of the area that has gear data. Gear and the cumulative index are incomplete elsewhere (open question: sample the whole region, roughly 7.5 hours of requests to the Northeast Ocean Data server).
+- **Fixed-gear data** were first sampled only for the 2,197 example-area cells. Since 2026-12-05 they cover the whole U.S. Northeast/Mid-Atlantic (step 05a; next subsection). Results give the share of the area with gear data; where there is none, gear is left out of the cumulative index and the summary says that this does not mean there is no gear.
+- **Gear reference changed** with the region-wide data: the 99th percentile of log1p(landings) over cells with landings of that gear (previously over the 2,197 example-area cells, zeros included). Gear stressor values, and so the cumulative index, changed for every area.
 - **Rounding:** results are stored at 4 significant figures.
 - **Minimum area:** 1 km², not 25 km².
+
+### Fixed gear (step 05a)
+- **Source:** NOAA NMFS Fishing Footprints, 2020–2024 average landings per 500 m cell (Pot – Lobster, Pot – Other, Gillnet – Sink), from the Northeast Ocean Data map service. There is no bulk download or raster query, so values are read one point at a time with `identify`.
+- **Coverage domain (23,794 of 45,219 model cells):** cells whose centre is in the U.S. EEZ (Marine Regions), or in neither EEZ but nearer the U.S. one, north of 33.85° N (the North Carolina–South Carolina line). The data come from Greater Atlantic Region Vessel Trip Reports, so Canadian and U.S. Southeast waters are unknown, not zero. The "nearer" rule matters: the EEZ polygons start at the baselines, so Cape Cod Bay, Massachusetts Bay, Buzzards Bay and Narragansett Bay (internal waters) are in neither polygon.
+- **Sampling:** 4 points per cell (as step 05), all three layers in one request. A rendered image of the three layers (8,192 × 7,022 px, 0.0017° per pixel, dilated by one pixel) marks the 12,389 cells that contain any gear; the others are 0 without requests. 53,580 points in about 30 minutes (22–33 requests/s, 8 connections), instead of ~540,000 requests one layer at a time.
+- **Results:** landings in 9,624 cells (lobster pots), 7,718 (other pots), 3,031 (sink gillnets).
+- **Checks:**
+  - All 2,197 example-area cells equal step 05's values (sampled a day earlier, one layer per request): max difference 0.0004 lbs.
+  - Every example-area cell with landings is marked by the image (the step stops if one is not).
+  - 1,006 unmarked cells had been sampled point by point anyway (see QA_LOG): none has landings.
+  - Verification mode re-requests random cells, marked and unmarked, from the live service; test T11 checks the area results against the rasters.
 
 ### Pipeline steps use different cell methods
 The checks found that the existing pipeline steps don't all count cells the same way. The engine uses exact fractions throughout. The differences are small and recorded here rather than changed in the pipeline:
@@ -142,7 +155,7 @@ The checks found that the existing pipeline steps don't all count cells the same
 `Scripts/tests/run_area_checks.sh` runs the engine tests, s35, rebuilds the API and runs the API tests. Results: `Data/_verify/area_analysis_tests.csv` and `.log`.
 | Test | Check | Result |
 |---|---|---|
-| T1 | example area vs pipeline (s02, s03, s05, s15, s18b): whales, shares, 95th percentiles, risk, SMA share, gear part of cumulative index | all within rounding (≤ 0.05 whales; ≤ 0.7 pp; ≤ 0.4%) |
+| T1 | example area vs pipeline (s02, s03, s15, s18b): whales, shares, 95th percentiles, risk, SMA share; gear part of the cumulative index vs a numpy sum over s05's cells | all within rounding (≤ 0.05 whales; ≤ 0.7 pp; gear 0.016%) |
 | T2 | whole grid = 100% of modelled whales and of risk | 100.0% every month |
 | T3 | shape on land | no ocean cells, no grid results, clear sentence |
 | T4, T4b | Cape Cod Bay SMA vs an independent GDAL rasterisation of exact fractions | whales 0.023%; SMA risk share 0.04 pp |
@@ -152,6 +165,7 @@ The checks found that the existing pipeline steps don't all count cells the same
 | T8 | too many vertices; too small; bow-tie shape | clear errors; bow-tie repaired |
 | T9 | summary sentences: present; "probability" never used for the risk index | 0 offending sentences |
 | T10 | whole grid SMA shares vs GDAL exact reference (risk, speed-weighted risk, vessels > 10 kn); vs s15/s18 as notes | ≤ 0.07 pp; notes as in section 8 |
+| T11 | fixed gear: whole-grid landings = raster sums; Roseway Basin (Canada) has no gear data and says so; example area fully covered | sums exact (0.000%); grid coverage 52.6% of ocean area; Roseway 0%; example area 100% |
 | A1–A11 | API: list, precomputed area, area at a point, drawn area, errors (400), name sanitising, zip contents (7 files, 12 monthly rows), drawn-shape zip, report page, drawn ready-made area vs stored | all pass; drawn vs stored 0.07% |
 
 Browser checks (built-in browser, 2026-12-05): picker, pick-on-map (4 choices at one point), rectangle, polygon (double-click, Enter, first point, Backspace, Esc), Area results tab, Scenario tab using the selected area, report for a ready-made area and for a drawn area (8 charts, no page errors), zip download for a drawn area.

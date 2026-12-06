@@ -105,9 +105,12 @@ These are places where the data we wanted was not available, could not be downlo
 ### G8. Fishing gear: no vertical-line data, no bulk download (low–medium)
 - **Problem:**
   - Entanglement risk depends on vertical lines in the water, which are not public.
-  - NOAA Fishing Footprints (landings) are available only through a MapServer (8,788 `identify` requests) and are confidentiality-filtered.
+  - NOAA Fishing Footprints (landings) are available only through a MapServer (identify requests, one point at a time) and are confidentiality-filtered.
+  - They cover U.S. Vessel Trip Reports (Maine to North Carolina). Canadian fixed gear (e.g. Gulf of St. Lawrence snow crab, a major entanglement concern) and U.S. Southeast gear have no equivalent here.
+- **Progress (2026-12-05):** region-wide sampling done (s05a): a rendered map image marks cells with any gear, and one identify request returns all three gear types, so 53,580 requests (about 30 minutes) replaced ~540,000; coverage domain is U.S. waters (including internal waters) north of 33.85° N. No public bulk download of the 2020–2024 rasters was found (only the 2007–2012 revenue rasters on NEFSC FTP). Data request 4 drafted.
 - **To close:**
-  - Check whether Northeast Ocean Data or InPort offers the footprints as downloadable rasters.
+  - Send data request 4 (NEFSC Social Sciences Branch: the 2020–2024 rasters as GeoTIFF).
+  - Canadian gear: DFO fishing-effort or landings grids for the Gulf of St. Lawrence and Scotian Shelf, if any are public.
   - Look for the NOAA/GARFO vertical-line model outputs from the Atlantic Large Whale Take Reduction Team (Decision Support Tool), which may be available on request.
 
 ### G9. NOAA shoreline could not be downloaded (low)

@@ -8,7 +8,9 @@ Stressors, each on action-area cells only: D = log1p(x) / 99th percentile of log
   cell inside a BOEM lease (10 x 10 supersampled).
 Cumulative index (Halpern et al. 2015 form, one receptor): I[m] = E[m] x (1 x D_vessel + 1 x D_gear + 0.3 x D_wind),
 E = expected whales per cell (Duke 2010-2019). Annual = sum of months. Sensitivity: drop each stressor, and equal weights.
-FORCE_FISHING = True re-downloads the fishing layers; otherwise existing rasters are reused and, in verification mode,
+Since 2026-12-05 the fishing rasters are region-wide (step 05a samples the same service the same way, three layers per
+request); this step still uses only the action-area cells, so its outputs are unchanged.
+FORCE_FISHING = True re-downloads the fishing layers (action area only); otherwise existing rasters are reused and, in verification mode,
 spot-checked against the live service at SPOT_CELLS random cells.
 Outputs: cumulative/fishing_*_landings_lbs_2020_2024.tif, stressor_*_0to1.tif, cumulative_index_month01-12.tif,
 cumulative_index_annual.tif, cumulative_index_monthly.csv, cumulative_index_sensitivity.csv"""

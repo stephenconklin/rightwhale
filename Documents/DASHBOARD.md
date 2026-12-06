@@ -155,3 +155,8 @@ Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALY
 
 - **Code:** `infra/api/area_analysis.py` (engine, shared with s35), `static/area.js` (choosing and drawing), `static/area_render.js` (results, used by the tab and the report), `static/report.html`.
 - **Rebuild after changing any of these:** `docker compose --profile dashboard up -d --build api` (static files are copied into the image). JavaScript and HTML are served no-cache.
+
+## Fixed gear everywhere in U.S. waters (2026-12-05, late)
+- The three landings layers now cover all U.S. waters from Maine to North Carolina (step 05a), not just the example area. Canadian and southeastern U.S. cells show no value (unknown).
+- New grid layers (Cumulative index group): **range-wide cumulative index** (monthly and annual, fixed references), the three **range-wide stressors**, and **fixed-gear data coverage**. The example area's own-scaling index stays, labelled "example area only".
+- Area results: gear landings in the summary, coverage stated whenever an area is only partly covered, and "no fixed-gear data … that does not mean there is no gear" where none applies.

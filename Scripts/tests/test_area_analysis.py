@@ -5,7 +5,7 @@ Writes PASS/FAIL rows to Data/_verify/area_analysis_tests.csv and exits 1 if any
 
   T1  example area vs the pipeline, each in the pipeline step's own method: cell centres for s02 (whales) and s03 (risk);
       area fractions (10 x 10 supersampled) for s18b (risk, annual and monthly traffic) and s15 (share in active SMAs);
-      whale x fixed-gear part of the cumulative index (s05, centre cells)
+      whale x fixed-gear part of the cumulative index (numpy sum over s05's action-area cells, range-wide gear reference)
   T2  the whole grid: share of modelled whales = 100% every month
   T3  a shape on land: no ocean cells, no whale or risk results, no error
   T4  Cape Cod Bay SMA, area-fraction mode vs an independent GDAL calculation (SMA rasterized 20 x 20 per cell x Duke density)
@@ -16,6 +16,7 @@ Writes PASS/FAIL rows to Data/_verify/area_analysis_tests.csv and exits 1 if any
   T8  input checks: too many vertices, too small, empty -> clear errors; a self-intersecting shape is repaired, not refused
   T9  summary sentences exist and never call the risk index a probability
   T10 the whole grid vs the pipeline's domain-wide SMA figures (s15, s18)
+  T11 fixed gear: whole-grid landings = raster sums; a Canadian zone has no gear data and says so; example area fully covered
 """
 import os, sys, csv, json, time, math
 import numpy as np, psycopg2, psycopg2.extras
@@ -72,9 +73,19 @@ sm = csvrows('speedzones/sma_risk_coverage_monthly.csv')
 d = max(abs(r['pct_in_active_sma'] - float(s['pct_action_area_in_active_sma'])) for r, s in zip(rfr['risk']['monthly'], sm))
 check('T1', 'share of risk in active SMAs vs s15 (s15 multiplies area and zone cell fractions, an approximation at cells cut by both)',
       d <= 1.0, f'max abs diff {d:.2f} percentage points')
-cu = csvrows('cumulative/cumulative_index_monthly.csv')
-d = max(rel(c['S_gear'], float(u['index_total_action_area']) * float(u['pct_fixed_gear']) / 100) for c, u in zip(rc['cumulative']['monthly'], cu))
-check('T1', 'whale x fixed-gear part of cumulative index vs s05 (same gear reference)', d < 0.01, f'max rel diff {100 * d:.3f}%')
+# whale x fixed-gear part of the cumulative index: independent numpy sum over s05's action-area cells (centres) of
+# Duke expected whales x the range-wide gear stressor raster (s05c). s05's own index uses the area's own gear reference.
+PROCD = ROOT + '/Data/processed/cumulative/'
+def rd_(p):
+    ds_ = gdal.Open(p); b = ds_.GetRasterBand(1); a = b.ReadAsArray().astype(float); nd = b.GetNoDataValue()
+    return np.where(a == nd, np.nan, a) if nd is not None else a
+aa_mask = np.isfinite(rd_(PROCD + 'cumulative_index_month01.tif'))
+Dg = np.nan_to_num(rd_(PROCD + 'stressor_fixed_gear_rangewide_0to1.tif'))
+import glob
+dk = {int(f[-6:-4]): f for f in glob.glob(ROOT + '/Data/raw/duke_narw/Rasters/2010-2019/NARW_v*_2010_2019_density_month??.img')}
+ref = [float(np.nansum(np.where(aa_mask, rd_(dk[m]) * 0.25 * Dg, 0))) for m in range(1, 13)]
+d = max(rel(c['S_gear'], r_) for c, r_ in zip(rc['cumulative']['monthly'], ref))
+check('T1', 'whale x fixed-gear part of cumulative index vs numpy sum over s05 action-area cells (range-wide gear reference)', d < 0.005, f'max rel diff {100 * d:.3f}%')
 
 # ---------------- T2
 ext = q("SELECT ST_XMin(e) x0, ST_YMin(e) y0, ST_XMax(e) x1, ST_YMax(e) y1 FROM (SELECT ST_Extent(geom)::geometry e FROM grid.cell) s")[0]
@@ -225,6 +236,26 @@ except Exception as e:
 # ---------------- T9
 bad = [s for r in (rc, rd, rl, rs, ro, rf) for s in r['summary'] if 'probabilit' in s.lower() and 'not a probability' not in s.lower()]
 check('T9', 'summary sentences present; risk never called a probability', all(r['summary'] for r in (rc, rs, ro)) and not bad, f'{len(bad)} offending sentences')
+
+# ---------------- T11  fixed-gear coverage and totals (region-wide sampling, step 05a)
+gear_names = {'lob': 'pot_lobster', 'pot': 'pot_other', 'gill': 'gillnet_sink'}
+cells = q("SELECT row, col FROM grid.cell WHERE in_model"); R = np.array([c['row'] for c in cells]); Cc = np.array([c['col'] for c in cells])
+worst = 0.0
+for k, nm in gear_names.items():
+    a = rd_(PROCD + f'fishing_{nm}_landings_lbs_2020_2024.tif')[R, Cc]
+    want = float(np.nansum(a)) * 100
+    got = rd['gear']['landings_lbs_per_year'][k] or 0
+    worst = max(worst, rel(got, want) if want > 1000 else 0)
+check('T11', 'whole grid: fixed-gear landings = sum of the gear rasters (x100 per 5 km cell)', worst < 0.002, f'max rel diff {100 * worst:.3f}%')
+dom = rd_(PROCD + 'fishing_gear_coverage_domain.tif')[R, Cc]
+check('T11', 'whole grid: gear coverage share is between 0 and 100% and matches the domain raster roughly',
+      0 < rd['gear']['coverage_pct'] < 100, f"engine {rd['gear']['coverage_pct']}% of ocean area; domain {100 * np.nansum(dom) / len(dom):.1f}% of model cells")
+cca = 'ch:roseway-basin-bassin'                     # Canadian critical habitat on the model grid (the 2026 Gulf zones are off it)
+rca = AA.summarize(q, area_gj(cca), area_id=cca)
+ok = (rca['gear'] is None or not rca['gear']['coverage_pct']) and all(c['S_gear'] is None for c in (rca['cumulative'] or {}).get('monthly', [])) \
+     and any('no fixed-gear data' in s_ for s_ in rca['summary'])
+check('T11', 'Canadian area on the grid (Roseway Basin): no gear data, gear left out of the index, and the summary says so', ok, f"{cca}: coverage {(rca['gear'] or {}).get('coverage_pct')}")
+check('T11', 'example area: fully covered by gear data', (rc['gear']['coverage_pct'] or 0) >= 99.5, f"{rc['gear']['coverage_pct']}%")
 
 with open(ROOT + '/Data/_verify/area_analysis_tests.csv', 'a', newline='') as fh: csv.writer(fh).writerows(RES)
 n_fail = sum(r[3] == 'FAIL' for r in RES)

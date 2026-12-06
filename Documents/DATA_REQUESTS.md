@@ -66,9 +66,28 @@ Three requests close the most important gaps in DATA_GAPS.md (G3, G4, G5/G6). Ea
 
 ---
 
+## 4. NOAA NEFSC Social Sciences Branch: Fishing Footprints 2020–2024 rasters (G8)
+**To:** NEFSC Social Sciences Branch (contact via the Fishing Footprints page, apps-nefsc.fisheries.noaa.gov/read/socialsci/fishing-footprints/, or nefsc.info@noaa.gov)
+**Subject:** Request: Fishing Footprints 2020–2024 landings rasters (pot and gillnet) as GeoTIFF
+
+> Dear Social Sciences Branch team,
+>
+> I am working on a practice analysis of North Atlantic right whale exposure to vessel traffic and fixed fishing gear (a learning project, not a regulatory product). I use the Fishing Footprints 2020–2024 annual-average landings for Pot – Lobster, Pot – Other and Gillnet – Sink, currently read from the Northeast Ocean Data map service one point at a time.
+>
+> Would it be possible to receive these three layers (and, if convenient, the corresponding revenue layers) as GeoTIFF rasters at their native 500 m resolution, with the confidentiality filtering already applied as on the portal? The 2007–2012 revenue-intensity rasters on your FTP site were very helpful in the same way.
+>
+> I would cite DePiper (2014) and Benjamin et al. (2018) and any citation you specify, and follow any conditions of use.
+>
+> With thanks,
+> Stephen Conklin
+> [affiliation, email]
+
+---
+
 ## Tracking
 | # | Request | Sent | Reply | Outcome |
 |---|---|---|---|---|
 | 1 | NARWC sightings + effort | | | |
 | 2 | Transport Canada zone GIS + 2026 activations | | | |
 | 3 | DFO 2025 habitat polygons | | | |
+| 4 | NEFSC Fishing Footprints 2020–24 rasters | | | |

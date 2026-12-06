@@ -124,7 +124,7 @@
 
       // cumulative
       const sc = section(root, 'Cumulative index', `Expected whales × weighted stressors (0–1, fixed range-wide references). Weights: vessels ${W.vessel}, fixed gear ${W.gear}, wind ${W.wind} (stated assumptions).` +
-        (res.gear.coverage_pct > 0 ? '' : ' Fixed-gear data are not available here, so gear is left out.'));
+        (res.gear.coverage_pct >= 99.5 ? '' : res.gear.coverage_pct > 0 ? ` Fixed-gear data cover ${pct(res.gear.coverage_pct, 0)} of the area (U.S. waters, Maine to North Carolina); gear is left out elsewhere.` : ' There are no fixed-gear data here (Canadian or southeastern U.S. waters), so gear is left out; that does not mean there is no gear.'));
       chart(sc, 'Cumulative index by month, by stressor', null, { type: 'bar', data: { labels: MN, datasets: [
         { label: 'Vessel traffic', data: cu.monthly.map(x => (x.S_vessel || 0) * W.vessel), backgroundColor: C.vessel },
         { label: 'Fixed gear', data: cu.monthly.map(x => (x.S_gear || 0) * W.gear), backgroundColor: C.gear },

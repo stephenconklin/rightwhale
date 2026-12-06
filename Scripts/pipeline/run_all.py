@@ -41,7 +41,7 @@ import os, time, traceback
 
 PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
 STEPS = ['s00_setup', 's01_download_sources', 's01b_check_data_updates', 's01c_noaa_services', 's02_action_area_density', 's03_ais_risk',
-         's04_boston_tss', 's05_fishing_cumulative', 's05c_stressors_rangewide', 's06_bathymetry', 's07a_dfo_ais_points', 's07c_dfo_ais_raster', 's07_critical_habitat',
+         's04_boston_tss', 's05a_fishing_regionwide', 's05_fishing_cumulative', 's05c_stressors_rangewide', 's06_bathymetry', 's07a_dfo_ais_points', 's07c_dfo_ais_raster', 's07_critical_habitat',
          's08_reference_layers', 's09_dfo_2025_habitat', 's10_temperature_eras', 's11_density_change',
          's14_speed_zones', 's15_speed_zone_coverage', 's16_speed_zone_canada', 's18_risk_speed_weighted', 's18b_risk_monthly_traffic',
          's19_uncertainty_ranges', 's20_temperature_trend', 's21_emolt_check', 's40a_obis_targetgroup', 's40b_inat_sightings', 's40_sdm', 's22_export_figures', 's23_iso_metadata',
