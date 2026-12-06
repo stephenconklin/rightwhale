@@ -73,4 +73,5 @@ SELECT row_number() OVER (ORDER BY inat_id)::int AS gid, inat_id::bigint AS inat
        coalesce(public_positional_accuracy_m, 0)::real AS acc_m, (obscured::text = 'True') AS obscured,
        license_code AS license, observer_login AS observer, url, geom
 FROM obs.sightings_inat
-WHERE geom IS NOT NULL AND license_code IS NOT NULL AND observed_on IS NOT NULL;
+WHERE geom IS NOT NULL AND license_code IS NOT NULL AND observed_on IS NOT NULL
+  AND public_positional_accuracy_m <= 50000;   -- 10 records state 58-610 km (place = 'United States' etc.): no usable location

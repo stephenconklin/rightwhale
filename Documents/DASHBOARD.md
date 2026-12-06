@@ -58,6 +58,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 ## Community sightings (iNaturalist)
 - **Source:** `web.inat_sightings`, built from `obs.sightings_inat` (pulled by s40b).
 - **Licensing:** only Creative Commons-licensed observations are published; all-rights-reserved ones are left out.
+- **Coarse locations:** records whose stated accuracy is over 50 km (10, 58–610 km) or missing (2) are left out; 322 are shown.
 - **Display:** each circle uses the record's public positional accuracy (~28 km), because iNaturalist obscures locations of this Critically Endangered species. The positions must not be refined.
 - **Popup:** shows the date, observer, licence and a link to the observation, which gives the attribution CC-BY and CC-BY-NC require.
 - **Separation:** the OBIS overlay now shows survey records only (`source_group = survey/other`), so iNaturalist, Happywhale and acoustic records are not drawn twice or at false precision.
