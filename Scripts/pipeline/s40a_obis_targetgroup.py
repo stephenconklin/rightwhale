@@ -9,7 +9,7 @@ import urllib.parse
 FORCE = globals().get('FORCE', False)
 OUT = RAW + '/' + F('obis_tg')
 SPECIES = ['Megaptera novaeangliae', 'Balaenoptera physalus', 'Balaenoptera acutorostrata', 'Balaenoptera borealis']
-FIELDS = 'id,decimalLatitude,decimalLongitude,eventDate,date_year,month,scientificName,datasetName,basisOfRecord'
+FIELDS = 'id,decimalLatitude,decimalLongitude,eventDate,date_year,month,scientificName,datasetName,basisOfRecord,coordinateUncertaintyInMeters'
 GEOM = 'POLYGON((-82 24,-50 24,-50 52,-82 52,-82 24))'
 if os.path.exists(OUT) and not FORCE:
     log('target-group file exists:', OUT)

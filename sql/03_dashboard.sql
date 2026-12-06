@@ -59,5 +59,18 @@ SELECT row_number() OVER ()::int AS gid,
        coalesce(month::int,
                 CASE WHEN eventdate ~ '^[0-9]{4}-[0-9]{2}' THEN substr(eventdate, 6, 2)::int
                      WHEN eventdate ~ '^[0-9]{1,2}/' THEN split_part(eventdate, '/', 1)::int END) AS month,
-       geom
+       geom,
+       source_group,                                   -- 'survey/other', 'iNaturalist', 'Happywhale', 'SanctSound acoustic'
+       coordinateuncertaintyinmeters::real AS unc_m
 FROM obs.sightings_obis WHERE geom IS NOT NULL;
+
+-- community sightings: iNaturalist research grade, Creative Commons-licensed records only (attribution shown in the map
+-- popup). Locations are iNaturalist's public, obscured positions (~28 km); acc_m is drawn as a circle, never refined.
+DROP VIEW IF EXISTS web.inat_sightings;
+CREATE VIEW web.inat_sightings AS
+SELECT row_number() OVER (ORDER BY inat_id)::int AS gid, inat_id::bigint AS inat_id, observed_on,
+       substr(observed_on, 1, 4)::int AS year, substr(observed_on, 6, 2)::int AS month,
+       coalesce(public_positional_accuracy_m, 0)::real AS acc_m, (obscured::text = 'True') AS obscured,
+       license_code AS license, observer_login AS observer, url, geom
+FROM obs.sightings_inat
+WHERE geom IS NOT NULL AND license_code IS NOT NULL AND observed_on IS NOT NULL;

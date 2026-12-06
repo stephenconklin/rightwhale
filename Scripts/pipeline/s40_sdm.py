@@ -11,6 +11,8 @@ Data (all on the Duke 5 km grid, CetMap_NA):
               SST 2010-2020 (GLORYS12, the season of the record: DJF, MAM, JJA, SON)
 Validation:
   * spatial block cross-validation: 100 km blocks (20 x 20 cells) in 5 folds; AUC of held-out presences vs held-out background
+  * coordinate uncertainty: records with coordinateUncertaintyInMeters > MAX_UNC (5 km, the grid size) dropped - mostly
+    iNaturalist records, whose public locations are obscured to ~28 km; sdm_sensitivity_inat.csv compares with keeping them
   * temporal test: model trained on 2010-2019, AUC of 2020-2026 presences vs 2020-2026 target-group records
   * benchmark: Spearman correlation of predicted suitability with Duke 2010-2019 density (season mean) over the Duke model
     domain, where the Duke model has values - an independent, effort-corrected density model
@@ -22,6 +24,10 @@ import re, csv, numpy as np, pandas as pd
 from scipy import optimize, stats
 SEASONS = {'winter_DJF': (12, 1, 2), 'spring_MAM': (3, 4, 5), 'summer_JJA': (6, 7, 8), 'fall_SON': (9, 10, 11)}
 TRAIN = (2010, 2019); TEST = (2020, 2026); LAM = globals().get('LAM', 1e-3); SEED = 42
+MAX_UNC = globals().get('MAX_UNC', 5000)   # m; records with a larger stated coordinate uncertainty are dropped (mostly
+                                         # iNaturalist, obscured to ~28 km for this Critically Endangered species). None = keep all
+DROPPED = []
+SANCTSOUND = '7a4427f6-67ee-4cc1-b95f-3045523420a1'   # NOAA SanctSound daily acoustic detections (uncertainty = detection range)
 OUTD = PROC + '/sdm/'; os.makedirs(OUTD, exist_ok=True)
 rng = np.random.default_rng(SEED)
 
@@ -68,10 +74,21 @@ def to_cells(df):
     return r, c, inside
 
 
-def records(path, years):
+def records(path, years, max_unc='default'):
+    max_unc = MAX_UNC if max_unc == 'default' else max_unc
     df = pd.read_csv(path, low_memory=False).dropna(subset=['decimalLatitude', 'decimalLongitude'])
     df['year'], df['mon'] = parse_dates(df)
     df = df[(df['year'] >= years[0]) & (df['year'] <= years[1]) & df['mon'].between(1, 12)].copy()
+    if max_unc is not None:
+        if 'coordinateUncertaintyInMeters' not in df: raise RuntimeError(f'{path}: no coordinateUncertaintyInMeters column (re-run s40a)')
+        unc = pd.to_numeric(df['coordinateUncertaintyInMeters'], errors='coerce')
+        bad = unc > max_unc
+        inat = df['datasetName'].astype(str).str.contains('iNaturalist', na=False)
+        ds = df['datasetName'].astype(str)
+        DROPPED.append([os.path.basename(path), f'{years[0]}-{years[1]}', int(bad.sum()), int((bad & inat).sum()),
+                        int((bad & ds.str.startswith('Happywhale')).sum()), int((bad & (df.get('dataset_id', pd.Series('', index=df.index)).astype(str) == SANCTSOUND)).sum()),
+                        int((inat & ~bad).sum())])
+        df = df[~bad]
     df['season'] = df['mon'].astype(int).map({m: s for s, ms in SEASONS.items() for m in ms})
     r, c, inside = to_cells(df); df['r'], df['c'] = r, c; df = df[inside]
     keep = np.array([STACK[s][1][rr, cc] for s, rr, cc in zip(df['season'], df['r'], df['c'])], bool)
@@ -175,3 +192,36 @@ summ = [[lab, s, int((df['season'] == s).sum())] for lab, df in (('presence_2010
         ('presence_2020_2026', pres_test), ('targetgroup_2020_2026', tg_test)) for s in SEASONS]
 write_csv(OUTD + 'sdm_points_summary.csv', ['set', 'season', 'cells'], summ)
 log('presence cells', len(pres), 'target-group cells', len(tg), 'test presence', len(pres_test), 'test tg', len(tg_test))
+write_csv(OUTD + 'sdm_uncertainty_filter.csv', ['file', 'years', 'records_dropped', 'of_which_inaturalist', 'of_which_happywhale', 'of_which_sanctsound_acoustic', 'inaturalist_kept'], DROPPED)
+log('dropped for coordinate uncertainty >', MAX_UNC, 'm:', DROPPED)
+
+# ---------------- sensitivity: keep the coarse (mostly iNaturalist) records ----------------
+def evaluate(p_tr, b_tr, p_te, b_te):
+    """Spatial-block CV AUC and temporal AUC for one presence/background set (same procedure as above)."""
+    Xp_, Xb_ = X_of(p_tr), X_of(b_tr); b_, mu_, sd_ = fit(Xp_, Xb_)
+    blk = lambda df: ((df['r'].values // 20) * 1000 + df['c'].values // 20)
+    ub = np.unique(np.r_[blk(p_tr), blk(b_tr)]); fold_of = dict(zip(ub, np.random.default_rng(SEED).integers(0, 5, len(ub))))
+    fp = np.array([fold_of[k] for k in blk(p_tr)]); fb = np.array([fold_of[k] for k in blk(b_tr)])
+    a = [auc(predict(*fit(Xp_[fp != k], Xb_[fb != k]), Xp_[fp == k]), predict(*fit(Xp_[fp != k], Xb_[fb != k]), Xb_[fb == k])) for k in range(5)]
+    return round(float(np.nanmean(a)), 3), round(auc(predict(b_, mu_, sd_, X_of(p_te)), predict(b_, mu_, sd_, X_of(b_te))), 3)
+
+
+rows_s = []
+if MAX_UNC is not None:
+    noinat = lambda df: df[~df['datasetName'].astype(str).str.contains('iNaturalist', na=False)]
+    allr = lambda path, yrs: records(RAW + '/' + F(path), yrs, None)
+    TR = {'filtered (<= 5 km)': (pres, tg),
+          'all records': (allr('obis', TRAIN), allr('obis_tg', TRAIN)),
+          'filtered, no iNaturalist in background': (pres, noinat(tg))}
+    TE = {'filtered (<= 5 km)': (pres_test, tg_test),
+          'all records': (allr('obis', TEST), allr('obis_tg', TEST)),
+          'filtered, no iNaturalist anywhere': (noinat(pres_test), noinat(tg_test))}
+    for trl, (p_tr, b_tr) in TR.items():
+        cv = None
+        for tel, (p_te, b_te) in TE.items():
+            if trl == 'filtered, no iNaturalist in background' and tel == 'all records': continue
+            c_, t_ = evaluate(p_tr, b_tr, p_te, b_te); cv = c_
+            rows_s.append([trl, tel, len(p_tr), len(b_tr), len(p_te), len(b_te), c_, t_])
+    write_csv(OUTD + 'sdm_sensitivity_inat.csv', ['training_set', 'test_set', 'n_presence_train', 'n_background_train', 'n_presence_test',
+              'n_background_test', 'auc_spatial_cv_mean', 'auc_temporal_2020_2026'], rows_s)
+    for r in rows_s: log('sensitivity', r)

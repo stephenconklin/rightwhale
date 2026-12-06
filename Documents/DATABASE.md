@@ -37,7 +37,7 @@ Run them with `Scripts/pipeline/rw.sh --steps s30 s31 s32 s33` (they also run at
 | `reference` | land, boundaries, states, EEZ, contours, labels |
 | `regulatory` | critical habitat (U.S. + Canada), U.S. SMAs, Canada 2026 zones, Boston TSS corridors |
 | `science` | action area, DFO 2025 habitat (unofficial), Duke JJA footprint, temperature regions |
-| `obs` | `sightings_obis` (24,148), `emolt_tows` (points, EPSG:4326) |
+| `obs` | `sightings_obis` (24,148; `source_group` = survey/other, iNaturalist, Happywhale, SanctSound acoustic; `coordinateuncertaintyinmeters` kept), `sightings_inat` (405 iNaturalist research-grade, obscured locations; 322 also in OBIS), `emolt_tows` (points, EPSG:4326) |
 | `grid` | `cell` (Duke 408 × 518 grid, 5 km, CetMap SRID 910001 + WGS84; `in_model` marks the ~45,000 cells the whale model covers); `layer` (one row per raster layer: variable × period × vintage, with cell count and sum); `cell_value` (layer_id, cell_id, value, model-domain cells only); view `v_cell_value` |
 | `results` | each CSV from `Data/processed` as a table, e.g. `results.risk_index_monthly_action_area` |
 

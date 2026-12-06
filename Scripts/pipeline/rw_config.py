@@ -15,7 +15,8 @@ OBIS_PULL = '2026-12-04'
 OBIS_RECORDS = 24148
 
 # OBIS target-group (other baleen whales) pull date, for the SDM background (s40a)
-OBIS_TG_PULL = '2026-12-05'
+OBIS_TG_PULL = '2026-12-05b'   # 'b': re-pull with coordinateUncertaintyInMeters (iNaturalist filter); first pull 2026-12-05 kept
+INAT_PULL = '2026-12-05'        # iNaturalist research-grade right whale observations (s40b), dashboard layer
 
 # BOEM wind lease outlines pull date
 WIND_PULL = '2026-12-04'
@@ -62,6 +63,7 @@ def F(key):
         'ais_5km': f'ais_{AIS_YEAR}_mean_transits_5km.tif',
         'obis': f'obis/obis_eubalaena_glacialis_{OBIS_PULL}.csv',
         'obis_tg': f'obis/obis_targetgroup_baleen_{OBIS_TG_PULL}.csv',
+        'inat': f'inaturalist/inat_eubalaena_glacialis_research_{INAT_PULL}.csv',
         'wind': f'wind/boem_wind_lease_outlines_{WIND_PULL}.geojson',
         'fishing': 'cumulative/fishing_{name}_landings_lbs_' + FISHING_YEARS + '.tif',
         'dfo_points': f'dfo_ais/dfo_ais_{DFO_AIS_YEAR}_points.csv',

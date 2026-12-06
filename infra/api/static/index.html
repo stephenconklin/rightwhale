@@ -95,7 +95,8 @@
       <li>Layers marked <span class="tag">unofficial</span> were digitized or typed by hand from published documents (DFO 2025 important habitat, pre-2007 Boston lanes, Canada 2026 zones).</li>
       <li>Monthly traffic spreads the annual transit count by each cell's monthly share of AIS track segments.</li>
       <li>Sightings (OBIS) reflect survey effort as well as whales.</li>
-      <li>SDM v1 (species distribution model) is a learning exercise: a presence–background model of OBIS sightings 2010–2019 with depth, slope, distance to the shelf break and seasonal temperature. With target-group background (other baleen whales from the same surveys) it compares right whales with other whales, not with all ocean. Spatial-CV AUC 0.68 (target-group) vs 0.95 (random, inflated by survey effort); see Documents/SDM.md.</li>
+      <li>Community sightings come from iNaturalist (research grade, Creative Commons-licensed records only; observer and licence in the map popup). iNaturalist obscures locations of this Critically Endangered species to about 28 km, drawn as circles. They show where people looked, not survey effort, and are not used by the risk layers; the SDM drops all records with location uncertainty above 5 km (iNaturalist, Happywhale, acoustic detections).</li>
+      <li>SDM v1 (species distribution model) is a learning exercise: a presence–background model of OBIS sightings 2010–2019 with depth, slope, distance to the shelf break and seasonal temperature. With target-group background (other baleen whales from the same surveys) it compares right whales with other whales, not with all ocean. Spatial-CV AUC 0.69 (target-group) vs 0.95 (random, inflated by survey effort); see Documents/SDM.md.</li>
     </ul>
     <h3>Data loads</h3>
     <div id="runs" class="note"></div>
@@ -139,14 +140,19 @@ const MONTHS = ['01','02','03','04','05','06','07','08','09','10','11','12'];
 const MNAME = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'May','06':'Jun','07':'Jul','08':'Aug','09':'Sep','10':'Oct','11':'Nov','12':'Dec','annual':'Annual','all':'—'};
 
 const OVERLAYS = [
-  // [id, label, martin source, type, paint, visible, unofficial]
+  // [id, label, martin source, type, paint, visible, unofficial, filter]
   ['ch', 'Critical habitat (U.S. + Canada)', 'narw_critical_habitat_us_ca', 'line', {'line-color':'#c62828','line-width':1.6,'line-dasharray':[3,2]}, true],
   ['sma', 'U.S. Seasonal Management Areas', 'speed_zones_us_sma', 'line', {'line-color':'#1565c0','line-width':1.4}, true],
   ['ca', 'Canada 2026 Gulf of St. Lawrence zones', 'speed_zones_ca_tc_2026', 'line', {'line-color':'#6a1b9a','line-width':1.2}, false, true],
   ['aa', 'Action area (mock)', 'action_area', 'line', {'line-color':'#111','line-width':2}, true],
   ['tss', 'Boston TSS corridors (pre-2007 vs current)', 'boston_tss_corridors', 'line', {'line-color':'#00695c','line-width':1.5}, false, true],
   ['dfo', 'DFO 2025 important habitat', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#ef6c00','line-width':1.2}, false, true],
-  ['obs', 'OBIS sightings', 'sightings', 'circle', {'circle-radius':2,'circle-color':'#333','circle-opacity':0.5}, false],
+  ['obs', 'OBIS sightings (survey records)', 'sightings', 'circle', {'circle-radius':2,'circle-color':'#333','circle-opacity':0.5}, false, false,
+    ['==', ['get', 'source_group'], 'survey/other']],
+  // iNaturalist: the circle is the published location uncertainty (~28 km; locations are obscured for this endangered species)
+  ['inat', 'Community sightings (iNaturalist, location generalised ~28 km)', 'inat_sightings', 'circle',
+    {'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 0, ['/', ['get', 'acc_m'], 58156], 12, ['/', ['get', 'acc_m'], 14.2]],
+     'circle-color': '#00897b', 'circle-opacity': 0.12, 'circle-stroke-color': '#00695c', 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.6}, false],
 ];
 
 const map = new maplibregl.Map({
@@ -173,9 +179,11 @@ map.on('load', async () => {
   map.addLayer({ id: 'grid', type: 'fill', source: 'grid', 'source-layer': 'cells', minzoom: 7, paint: { 'fill-color': '#ccc', 'fill-opacity': 0.8 } });
   map.addLayer({ id: 'land', type: 'fill', source: 'land', 'source-layer': 'ref_land_ne10m', paint: { 'fill-color': '#e8e4da', 'fill-outline-color': '#b9b3a6' } });
   const box = document.getElementById('overlays');
-  for (const [id, label, src, type, paint, vis, unoff] of OVERLAYS) {
+  const OV0 = (new URLSearchParams(location.search).get('ov') || '').split(',');   // deep link: ?ov=inat,obs
+  for (let [id, label, src, type, paint, vis, unoff, filter] of OVERLAYS) {
+    vis = vis || OV0.includes(id);
     map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12 });
-    map.addLayer({ id, type, source: id, 'source-layer': src, paint, layout: { visibility: vis ? 'visible' : 'none' } });
+    map.addLayer({ id, type, source: id, 'source-layer': src, paint, layout: { visibility: vis ? 'visible' : 'none' }, ...(filter ? { filter } : {}) });
     const d = document.createElement('div'); d.className = 'chk';
     d.innerHTML = `<input type="checkbox" id="ov-${id}" ${vis ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${label}${unoff ? '<span class="tag">unofficial</span>' : ''}</label>`;
     d.querySelector('input').onchange = e => map.setLayoutProperty(id, 'visibility', e.target.checked ? 'visible' : 'none');
@@ -183,6 +191,19 @@ map.on('load', async () => {
   }
   await initLayers();
   map.on('click', onCellClick);
+  map.on('click', 'inat', e => {                       // iNaturalist attribution: date, observer, licence, link
+    const div = document.createElement('div'); div.style.fontSize = '12px';
+    e.features.slice(0, 5).forEach(f => {
+      const p = f.properties, a = document.createElement('a'), row = document.createElement('div');
+      a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'iNaturalist ' + p.inat_id;
+      row.append(`${p.observed_on} · ${p.observer} · ${String(p.license).toUpperCase()} · `, a); div.appendChild(row);
+    });
+    const n = document.createElement('div'); n.style.color = '#666';
+    n.textContent = 'Location obscured by iNaturalist (~' + Math.round(e.features[0].properties.acc_m / 1000) + ' km); research grade.';
+    div.appendChild(n); new maplibregl.Popup({ maxWidth: '340px' }).setLngLat(e.lngLat).setDOMContent(div).addTo(map);
+  });
+  map.on('mouseenter', 'inat', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'inat', () => map.getCanvas().style.cursor = '');
   map.on('mouseenter', 'grid', () => map.getCanvas().style.cursor = 'pointer');
   map.on('mouseleave', 'grid', () => map.getCanvas().style.cursor = '');
 });

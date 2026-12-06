@@ -91,7 +91,12 @@ obs = pd.read_csv(RAW + '/' + F('obis'), low_memory=False)
 obs = obs.rename(columns=lambda c: pg_ident(c))
 emolt = pd.read_csv(RAW + '/' + F('emolt'), skiprows=[1])   # line 2 is the ERDDAP units row
 emolt = emolt.rename(columns=lambda c: pg_ident(c))
-for df, tbl, lon, lat in ((obs, 'obs.sightings_obis', 'decimallongitude', 'decimallatitude'), (emolt, 'obs.emolt_tows', 'longitude', 'latitude')):
+inat = pd.read_csv(RAW + '/' + F('inat'))            # iNaturalist research grade (s40b); public locations obscured ~28 km
+obs['source_group'] = np.where(obs['datasetname'].astype(str).str.contains('iNaturalist', na=False), 'iNaturalist',
+                      np.where(obs['datasetname'].astype(str).str.startswith('Happywhale'), 'Happywhale',
+                      np.where(obs['dataset_id'].astype(str) == '7a4427f6-67ee-4cc1-b95f-3045523420a1', 'SanctSound acoustic', 'survey/other')))
+for df, tbl, lon, lat in ((obs, 'obs.sightings_obis', 'decimallongitude', 'decimallatitude'), (emolt, 'obs.emolt_tows', 'longitude', 'latitude'),
+                          (inat, 'obs.sightings_inat', 'longitude', 'latitude')):
     if not VERIFY:
         create_from_df(df, tbl)
         cur.execute(f'ALTER TABLE {tbl} ADD COLUMN geom geometry(Point, 4326), ADD COLUMN vintage text DEFAULT %s, ADD COLUMN run_id int DEFAULT %s', (VINTAGE, RUN))
@@ -99,6 +104,12 @@ for df, tbl, lon, lat in ((obs, 'obs.sightings_obis', 'decimallongitude', 'decim
         cur.execute(f'CREATE INDEX ON {tbl} USING gist (geom)'); con.commit()
     cur.execute(f'SELECT count(*) FROM {tbl}'); n = cur.fetchone()[0]
     chk('table:' + tbl, n == len(df), f'rows {n} vs {len(df)} in the file')
+# cross-check: iNaturalist observations already present in the OBIS download (same date, same obscured coordinates)
+cur.execute("""SELECT count(*) FROM obs.sightings_inat i WHERE EXISTS (SELECT 1 FROM obs.sightings_obis o
+               WHERE o.source_group = 'iNaturalist' AND left(o.eventdate, 10) = i.observed_on AND ST_DWithin(o.geom, i.geom, 0.001))""")
+n_match = cur.fetchone()[0]; cur.execute("SELECT count(*) FROM obs.sightings_obis WHERE source_group = 'iNaturalist'"); n_obis_inat = cur.fetchone()[0]
+log('iNaturalist observations also in OBIS:', n_match, 'of', len(inat), '| OBIS records tagged iNaturalist:', n_obis_inat)
+chk('crosscheck:inat_in_obis', n_match >= 0.9 * n_obis_inat, f'{n_match} matched vs {n_obis_inat} iNaturalist records in OBIS')
 
 # ---------------- 3. result tables ----------------
 for root, _, fs in os.walk(SRC):

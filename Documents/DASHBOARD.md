@@ -10,7 +10,7 @@ open http://localhost:8080                           # the dashboard
 docker compose --profile dashboard stop              # stop (data stays in the db volume)
 ngrok http 8080                                      # share a temporary public link (needs an ngrok account)
 ```
-Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<variable>` to open a grid layer (e.g. `/?layer=sdm__sdm_suitability_tg_summer_jja`). The map position is kept in the URL (`#zoom/lat/lon`).
+Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<variable>` to open a grid layer (e.g. `/?layer=sdm__sdm_suitability_tg_summer_jja`), and `/?ov=inat,obs` to switch overlays on. The map position is kept in the URL (`#zoom/lat/lon`).
 
 ## Architecture
 | Service | Image | Role |
@@ -54,3 +54,10 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 - **HTTPS:** on a server, put Caddy on a real domain (it obtains TLS certificates automatically) and keep port 5433 closed.
 - **Content:** the OBIS layer shows individual sighting points (public data, CC BY/CC0 by dataset). NARWC data, if obtained, must only be shown aggregated (DATA_REQUESTS.md).
 - **Licences:** credit the sources on the page: Duke MGEL (CC BY 4.0), MarineCadastre, DFO (OGL-Canada), Copernicus Marine, GEBCO, NOAA.
+
+## Community sightings (iNaturalist)
+- **Source:** `web.inat_sightings`, built from `obs.sightings_inat` (pulled by s40b).
+- **Licensing:** only Creative Commons-licensed observations are published; all-rights-reserved ones are left out.
+- **Display:** each circle uses the record's public positional accuracy (~28 km), because iNaturalist obscures locations of this Critically Endangered species. The positions must not be refined.
+- **Popup:** shows the date, observer, licence and a link to the observation, which gives the attribution CC-BY and CC-BY-NC require.
+- **Separation:** the OBIS overlay now shows survey records only (`source_group = survey/other`), so iNaturalist, Happywhale and acoustic records are not drawn twice or at false precision.
