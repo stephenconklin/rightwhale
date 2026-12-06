@@ -16,6 +16,7 @@ Writes PASS/FAIL rows to Data/_verify/area_analysis_tests.csv and exits 1 if any
   T8  input checks: too many vertices, too small, empty -> clear errors; a self-intersecting shape is repaired, not refused
   T9  summary sentences exist and never call the risk index a probability
   T10 the whole grid vs the pipeline's domain-wide SMA figures (s15, s18)
+  T12 shipping approach corridors: whole cells, whales vs an independent cell sum; a single lane gets the narrow-area caveat
   T11 fixed gear: whole-grid landings = raster sums; a Canadian zone has no gear data and says so; example area fully covered
 """
 import os, sys, csv, json, time, math
@@ -256,6 +257,25 @@ ok = (rca['gear'] is None or not rca['gear']['coverage_pct']) and all(c['S_gear'
      and any('no fixed-gear data' in s_ for s_ in rca['summary'])
 check('T11', 'Canadian area on the grid (Roseway Basin): no gear data, gear left out of the index, and the summary says so', ok, f"{cca}: coverage {(rca['gear'] or {}).get('coverage_pct')}")
 check('T11', 'example area: fully covered by gear data', (rc['gear']['coverage_pct'] or 0) >= 99.5, f"{rc['gear']['coverage_pct']}%")
+
+# ---------------- T12  shipping approach corridors (whole cells) and the narrow-area caveat
+cg = area_gj('port:boston')
+rp = AA.summarize(q, cg, name='Boston', area_id='port:boston', kind='port', limit=False)
+ref = q("""WITH d AS (SELECT layer_id FROM grid.layer WHERE variable = %s AND period = '04' ORDER BY vintage DESC LIMIT 1),
+               cc AS (SELECT c.cell_id FROM web.port_lanes p JOIN grid.cell c ON c.geom_cm && ST_Transform(p.geom, 910001)
+                       AND ST_Relate(c.geom_cm, ST_Transform(p.geom, 910001), '2********') WHERE p.slug = 'boston')
+            SELECT count(*) AS n, sum(v.value) * 0.25 AS e FROM cc JOIN grid.cell_value v ON v.cell_id = cc.cell_id
+            WHERE v.layer_id = (SELECT layer_id FROM d)""", (AA.V['dens'],))[0]
+apr = next(x for x in rp['whales']['monthly'] if x['month'] == '04')['expected']
+d = rel(apr, float(ref['e']))
+check('T12', 'Boston corridor: April whales = sum over the corridor cells (independent SQL)', d < 0.002, f"engine {apr}, cells {float(ref['e']):.2f} ({ref['n']} model cells), rel diff {100 * d:.3f}%")
+check('T12', 'Boston corridor: whole cells (no partly covered cells), no narrow-area caveat',
+      (rp['area']['partial_cell_share_pct'] or 0) < 1 and not rp['area']['narrow'] and any('approach corridor' in s_ for s_ in rp['summary']),
+      f"partial share {rp['area']['partial_cell_share_pct']}%")
+lane = q("SELECT ST_AsGeoJSON(ST_GeometryN(geom, 1)) AS g FROM regulatory.shipping_regs_enc WHERE inform = 'Boston Harbor traffic lane inbound'")[0]['g']
+rl2 = AA.summarize(q, lane, name='Boston inbound lane', limit=False)
+check('T12', 'single traffic lane drawn as an area: narrow-area caveat shown', rl2['area']['narrow'] and any('only partly covers' in s_ for s_ in rl2['summary']),
+      f"partial share {rl2['area']['partial_cell_share_pct']}%")
 
 with open(ROOT + '/Data/_verify/area_analysis_tests.csv', 'a', newline='') as fh: csv.writer(fh).writerows(RES)
 n_fail = sum(r[3] == 'FAIL' for r in RES)

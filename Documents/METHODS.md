@@ -148,3 +148,6 @@ Any area (ready-made or drawn) is summarised on the 5 km grid with exact area-fr
 
 ### Fixed gear, region-wide (2026-12-05)
 Step 05a reads NOAA Fishing Footprints 2020–2024 landings (lobster pots, other pots, sink gillnets) for every Duke model cell in U.S. waters north of 33.85° N (23,794 cells; internal waters included by assigning cells outside both EEZ polygons to the nearer EEZ), with the same 4-point identify sampling as step 05 and all three layers per request. Cells with no gear pixel in a rendered image of the layers are set to 0. Outside the domain (Canada, U.S. Southeast) gear is NoData. The range-wide gear stressor (s05c) is scaled by the 99th percentile of log1p(landings) over cells with landings of each gear. s05c also writes a range-wide cumulative index map, with gear left out where it is NoData (3.8% of the annual index comes from such cells). Checks: AREA_ANALYSIS.md, "Fixed gear (step 05a)".
+
+### Shipping approach corridors (2026-12-06)
+Port routing measures (NOAA ENC traffic lanes, separation zones, precautionary areas, recommended routes, safety fairways) are grouped by port, and each corridor is the set of whole 5 km cells they cross, because the lanes are narrower than the grid and cell averages would understate traffic inside a lane-shaped area. Definitions and checks: AREA_ANALYSIS.md.

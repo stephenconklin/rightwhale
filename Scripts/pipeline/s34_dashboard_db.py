@@ -31,6 +31,14 @@ n = cur.fetchone()[0] or 0
 res.append(['PASS' if n > 1000 else 'FAIL', 'cell_tiles z7 Cape Cod Bay', f'{n} bytes'])
 cur.execute("SELECT count(*), round(avg(pct_dist_over_10kn)::numeric, 1) FROM results.v_sma_compliance"); n2, avg = cur.fetchone()
 res.append(['PASS' if n2 > 100 else 'FAIL', 'v_sma_compliance', f'{n2} zone-seasons; mean share of >=65 ft distance above 10 kn {avg}%'])
+# shipping approach corridors: every east-coast routing piece used, every corridor built and whole-cell
+cur.execute("SELECT count(*), string_agg(fid::text || ' ' || themelayer, '; ') FROM web.v_port_lanes_unassigned"); nu, which = cur.fetchone()
+res.append(['PASS' if nu == 0 else 'FAIL', 'port corridors: east-coast routing pieces not in any corridor', f'{nu} {which or ""}'])
+cur.execute("SELECT count(*), count(c.slug), string_agg(d.slug, ', ') FILTER (WHERE c.slug IS NULL) FROM web.port_corridor_def d LEFT JOIN web.port_corridors c USING (slug)")
+nd, nc, miss = cur.fetchone()
+res.append(['PASS' if nd == nc else 'FAIL', 'port corridors built', f'{nc} of {nd}; missing: {miss or "none"}'])
+cur.execute("SELECT max(abs(ST_Area(ST_Transform(geom, 910001)) / 25e6 - n_cells) / n_cells) FROM web.port_corridors"); dv = cur.fetchone()[0]
+res.append(['PASS' if dv < 0.001 else 'FAIL', 'port corridors: area = whole cells x 25 km2', f'max relative difference {dv:.6f}'])
 for st, o, d in res: print(f'{st:5s} {o}: {d}')
 with open(PROJ + '/Data/_verify/verification_results.csv', 'a', newline='') as fh:
     csv.writer(fh).writerows([[time.strftime('%Y-%m-%d %H:%M'), 's34', o, st, d] for st, o, d in res])

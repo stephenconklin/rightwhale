@@ -175,6 +175,10 @@ def overlap(q, gj, table, label_sql, where='TRUE', extra_sql="NULL"):
 
 
 # ---------------------------------------------------------------- main
+PARTIAL_F = 0.98          # a cell counts as 'partly covered' below 98% inside the area
+NARROW_PCT = 50.0         # narrow-area caveat when more than half of the area is in partly covered cells
+
+
 def summarize(q, gj, name='Drawn area', area_id=None, kind='drawn', limit=True, centre=False):
     if isinstance(gj, dict): gj = json.dumps(gj)
     vintage = q('SELECT max(vintage) AS v FROM grid.layer')[0]['v']
@@ -182,9 +186,13 @@ def summarize(q, gj, name='Drawn area', area_id=None, kind='drawn', limit=True, 
     cl = cells(q, gj, centre=centre)
     focean = sum(f for _, f in cl)
     ocean_km2 = focean * CELL_KM2
+    # share of the area that lies in cells it only partly covers: grid values are cell averages spread evenly over each
+    # cell, so a narrow area (a shipping lane) gets an even share of its cells' traffic even if the traffic is all inside it
+    partial = 100 * sum(f for _, f in cl if f < PARTIAL_F) / focean if focean else None
     res = {'area': {'id': area_id, 'name': name, 'kind': kind, 'area_km2': _r(geo['km2'], 1), 'ocean_km2': _r(ocean_km2, 1),
                     'n_cells': len(cl), 'vintage': vintage, 'centroid': [_r(geo['lon'], 4), _r(geo['lat'], 4)],
-                    'on_grid': bool(cl), 'touches_grid': bool(geo['on_grid'])}}
+                    'on_grid': bool(cl), 'touches_grid': bool(geo['on_grid']),
+                    'partial_cell_share_pct': _r(partial, 1), 'narrow': bool(partial is not None and partial > NARROW_PCT)}}
     if cl: grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre)
     else:
         for k in ('whales', 'risk', 'vessels', 'gear', 'cumulative', 'environment', 'sdm'): res[k] = None
@@ -421,6 +429,14 @@ def sentences(r):
         else:
             out.append('There are no fixed-gear data for this area (the Fishing Footprints cover U.S. waters from Maine to North Carolina), '
                        'so the cumulative index here leaves gear out; that does not mean there is no gear.')
+    if r['area'].get('kind') == 'port':
+        out.append('This shipping approach corridor is every 5 km grid cell that the routing measures (traffic lanes, separation zones, '
+                   'precautionary areas, recommended routes or fairways) cross, so it includes whales and vessels near the lanes as well as in them; '
+                   'the lanes themselves are drawn on the map.')
+    elif r['area'].get('narrow'):
+        out.append(f"{r['area']['partial_cell_share_pct']:.0f}% of this area lies in 5 km cells it only partly covers. Grid values are cell averages "
+                   "spread evenly over each cell, so if vessel traffic is concentrated inside the area (a shipping lane, for example), traffic and "
+                   "relative risk here are understated; a wider area or a shipping approach corridor avoids this.")
     t = (r.get('sightings') or {}).get('totals')
     if t and sum(t.values()):
         out.append(f"Sighting records: {t['survey_other']:,} survey and other records, {t['inaturalist']:,} iNaturalist (locations generalised), "
@@ -441,7 +457,7 @@ CAVEATS = [
     "Fixed-gear landings (NOAA Fishing Footprints, 2020–2024, from U.S. Vessel Trip Reports) are a proxy for gear presence, not a count of lines in the water. They cover U.S. waters from Maine to North Carolina; Canadian gear (e.g. Gulf of St. Lawrence snow crab) and U.S. Southeast gear are not included. Lobster effort is under-reported before 2024. Values were read from NOAA's map service at 4 points per 5 km cell.",
     "Sightings are not effort-corrected. iNaturalist locations are obscured by about 28 km; acoustic records are daily detections at a hydrophone.",
     "Temperatures are from the GLORYS12 reanalysis (a model); significance shares do not correct for testing many cells.",
-    "Areas are summarised on the 5 km grid: cells cut by the boundary count by the fraction inside; land is excluded.",
+    "Areas are summarised on the 5 km grid: cells cut by the boundary count by the fraction inside; land is excluded. Each cell's values are spread evenly over the cell, so for areas narrower than a few cells (a single shipping lane) traffic and risk can be understated; shipping approach corridors use whole cells for this reason.",
     "Practice analysis by Stephen Conklin (Conklin Geospatial). Not a regulatory product; not for navigation.",
 ]
 SOURCES = [

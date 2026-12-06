@@ -128,6 +128,11 @@
       if (S.keepView) S.keepView = false; else map.fitBounds(bboxOf(res.geometry), { padding: 60, maxZoom: 9, duration: 600 });
       $('a-name').textContent = res.area.name;
       $('a-summary').textContent = res.summary.slice(0, 2).join(' ');
+      const ovOn = id => { const c = $('ov-' + id); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); const d = c && c.closest('details'); if (d) d.open = true; } };
+      if (res.area.kind === 'port') {               // show the lanes inside the stepped analysis outline
+        ovOn('ship');
+        $('a-summary').textContent = 'Orange outline: the analysis area (whole 5 km cells the lanes cross); brown lines: the lanes. ' + $('a-summary').textContent;
+      } else if (res.area.kind === 'tss') ovOn('tss');
       $('a-report').href = '/report?' + linkParams();
       $('a-card').style.display = ''; status('');
       AreaRender.renderArea($('area-results'), res, { weights: weights() });

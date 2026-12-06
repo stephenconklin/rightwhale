@@ -155,6 +155,73 @@ $$ SELECT trim(BOTH '-' FROM lower(regexp_replace(coalesce(t, ''), '[^A-Za-z0-9]
 CREATE OR REPLACE FUNCTION web.polys(g geometry) RETURNS geometry LANGUAGE sql IMMUTABLE AS
 $$ SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(g), 3)) $$;
 
+-- ---------------------------------------------------------------------------------------------------------------
+-- Shipping approach corridors (2026-12-06). Individual lanes are narrower than the 5 km grid (traffic lanes ~2.9 km,
+-- separation zones ~1.7 km), so each port's routing measures (traffic lanes, separation zones, precautionary areas,
+-- recommended routes; fairways for the Nantucket-Ambrose route) are grouped, and the analysis area is EVERY 5 km CELL
+-- the group crosses (whole cells, so a cell's average traffic and whales count in full). Membership: pieces whose
+-- centroid lies in the corridor's envelope, plus precautionary areas within 500 m of a member (the junction areas,
+-- e.g. south-east of Nantucket where the Boston and Nantucket-Ambrose lanes meet, count for both).
+DROP TABLE IF EXISTS web.port_corridor_def CASCADE;
+CREATE TABLE web.port_corridor_def (slug text PRIMARY KEY, name text NOT NULL, ord int NOT NULL, env geometry(MultiPolygon, 4326) NOT NULL,
+                                    themes text[] NOT NULL);
+INSERT INTO web.port_corridor_def (slug, name, ord, env, themes)
+SELECT slug, name, ord, ST_Multi(env), themes FROM (VALUES
+  ('mount-desert',  'Mount Desert Island / Frenchman Bay recommended routes, Maine', 1,  ST_MakeEnvelope(-68.40, 43.90, -67.80, 44.40, 4326), '{Recommended Routes}'::text[]),
+  ('penobscot-bay', 'Penobscot Bay recommended route, Maine',                        2,  ST_MakeEnvelope(-69.20, 43.90, -68.80, 44.30, 4326), '{Recommended Routes}'),
+  ('sheepscot',     'Sheepscot River recommended route, Maine',                      3,  ST_MakeEnvelope(-69.80, 43.70, -69.60, 43.95, 4326), '{Recommended Routes}'),
+  ('portland-me',   'Portland, Maine approaches (TSS)',                              4,  ST_MakeEnvelope(-70.60, 43.00, -69.30, 43.90, 4326), '{L}'),
+  ('boston',        'Boston approaches (TSS, 2007-)',                                5,  ST_MakeEnvelope(-71.00, 40.75, -68.90, 42.60, 4326), '{L}'),
+  ('narragansett-buzzards', 'Narragansett Bay and Buzzards Bay approaches (TSS)',    6,  ST_MakeEnvelope(-72.20, 40.95, -70.60, 41.70, 4326), '{L,Recommended Routes}'),
+  ('nantucket-ambrose', 'Nantucket to Ambrose route (TSS lanes and safety fairways)', 7,
+       ST_Collect(ARRAY[ST_MakeEnvelope(-70.30, 40.30, -69.20, 40.70, 4326), ST_MakeEnvelope(-73.40, 40.36, -73.00, 40.56, 4326),
+                        ST_MakeEnvelope(-73.20, 40.20, -70.10, 40.70, 4326)]), '{L,Shipping Fairways Lanes and Zones}'),
+  ('western-lis',   'Western Long Island Sound recommended route',                   8,  ST_MakeEnvelope(-73.90, 40.75, -73.50, 41.00, 4326), '{Recommended Routes}'),
+  ('new-york-nj',   'New York / New Jersey approaches (Ambrose TSS)',                9,  ST_MakeEnvelope(-74.10, 39.70, -73.00, 40.70, 4326), '{L}'),
+  ('delaware-bay',  'Delaware Bay approaches (TSS)',                                 10, ST_MakeEnvelope(-75.30, 38.30, -74.30, 39.00, 4326), '{L}'),
+  ('chesapeake-bay','Chesapeake Bay approaches (TSS)',                               11, ST_MakeEnvelope(-76.20, 36.60, -75.30, 37.20, 4326), '{L}'),
+  ('cape-fear',     'Cape Fear River approaches, Wilmington NC (TSS)',               12, ST_MakeEnvelope(-78.60, 33.30, -77.70, 34.00, 4326), '{L}'),
+  ('brunswick-ga',  'Brunswick (St. Simons Sound) approaches, Georgia',              13, ST_MakeEnvelope(-81.50, 30.80, -80.60, 31.30, 4326), '{L}'),
+  ('jacksonville',  'Jacksonville (St. Johns River) approaches, Florida',            14, ST_MakeEnvelope(-81.50, 30.20, -80.60, 30.70, 4326), '{L}'),
+  ('port-everglades','Port Everglades precautionary area, Florida',                  15, ST_MakeEnvelope(-80.20, 26.00, -80.00, 26.20, 4326), '{L}'),
+  ('miami',         'Miami precautionary area, Florida',                             16, ST_MakeEnvelope(-80.20, 25.70, -80.00, 25.85, 4326), '{L}')
+) v(slug, name, ord, env, themes);
+-- 'L' = traffic separation schemes, traffic lanes and precautionary areas; the Gulf of Mexico fairway (off the grid) is left out
+DROP TABLE IF EXISTS web.port_lanes CASCADE;
+CREATE TABLE web.port_lanes AS
+WITH lanes AS (SELECT fid, themelayer, geom FROM regulatory.shipping_regs_enc
+               WHERE themelayer IN ('Traffic Separation Schemes', 'Traffic Separation Schemes/Traffic Lanes', 'Precautionary Areas',
+                                    'Recommended Routes', 'Shipping Fairways Lanes and Zones')),
+core AS (SELECT d.slug, l.fid, l.geom FROM web.port_corridor_def d JOIN lanes l
+           ON ST_Within(ST_PointOnSurface(l.geom), d.env)
+          AND l.themelayer = ANY (CASE WHEN 'L' = ANY (d.themes)
+                                       THEN array_remove(d.themes, 'L') || ARRAY['Traffic Separation Schemes', 'Traffic Separation Schemes/Traffic Lanes', 'Precautionary Areas']
+                                       ELSE d.themes END)),
+junction AS (SELECT DISTINCT c.slug, l.fid, l.geom FROM core c JOIN lanes l
+               ON l.themelayer = 'Precautionary Areas' AND ST_DWithin(l.geom::geography, c.geom::geography, 500)
+             WHERE NOT EXISTS (SELECT 1 FROM core c2 WHERE c2.slug = c.slug AND c2.fid = l.fid))
+SELECT slug, count(*) AS n_pieces, array_agg(fid ORDER BY fid) AS fids, ST_Multi(ST_Union(ST_MakeValid(geom))) AS geom
+FROM (SELECT * FROM core UNION ALL SELECT * FROM junction) m GROUP BY slug;
+CREATE INDEX ON web.port_lanes USING gist (geom);
+-- the corridor: whole grid cells the lanes cross (interiors overlap; touching an edge is not enough)
+DROP TABLE IF EXISTS web.port_corridors CASCADE;
+CREATE TABLE web.port_corridors AS
+SELECT p.slug, d.name, d.ord, count(*) AS n_cells,
+       ST_Multi(ST_Transform(ST_Segmentize(ST_Union(c.geom_cm), 500), 4326)) AS geom
+FROM web.port_lanes p JOIN web.port_corridor_def d USING (slug)
+JOIN grid.cell c ON c.geom_cm && ST_Transform(p.geom, 910001)
+               AND ST_Relate(c.geom_cm, ST_Transform(p.geom, 910001), '2********')
+GROUP BY p.slug, d.name, d.ord;
+CREATE INDEX ON web.port_corridors USING gist (geom);
+-- routing pieces on the east coast (west of -82 is the Gulf) that no corridor uses: should be none (checked in s34)
+CREATE OR REPLACE VIEW web.v_port_lanes_unassigned AS
+SELECT l.fid, l.themelayer, coalesce(l.inform, l.objnam) AS info, ST_AsText(ST_PointOnSurface(l.geom)) AS pt
+FROM regulatory.shipping_regs_enc l
+WHERE l.themelayer IN ('Traffic Separation Schemes', 'Traffic Separation Schemes/Traffic Lanes', 'Precautionary Areas',
+                       'Recommended Routes', 'Shipping Fairways Lanes and Zones')
+  AND ST_X(ST_PointOnSurface(l.geom)) > -82
+  AND NOT EXISTS (SELECT 1 FROM web.port_lanes p WHERE l.fid = ANY (p.fids));
+
 DROP TABLE IF EXISTS web.analysis_areas;
 CREATE TABLE web.analysis_areas AS
 SELECT * FROM (
@@ -181,6 +248,11 @@ SELECT * FROM (
   UNION ALL
   SELECT 'ca:' || web.slug(zone_name), 'ca', 'Canada 2026: ' || zone_name, 'Canadian speed zones (2026, unofficial)', 6, web.polys(geom)
   FROM regulatory.speed_zones_ca_tc_2026
+  UNION ALL
+  SELECT 'port:' || slug, 'port', name, 'Shipping approach corridors (all 5 km cells the lanes cross)', 8, geom FROM web.port_corridors
+  UNION ALL
+  SELECT 'tss:' || web.slug(scheme), 'tss', 'Boston TSS corridor, ' || scheme || ' (2.5 nmi each side of the centreline)', 'Boston TSS corridors, before and after 2007', 9,
+         web.polys(geom) FROM regulatory.boston_tss_corridors
   UNION ALL
   SELECT 'dfo:' || web.slug(category || ' ' || version) || '-' || row_number() OVER (PARTITION BY category, version ORDER BY fid), 'dfo',
          category || ' (DFO 2025, ' || version || ') ' || row_number() OVER (PARTITION BY category, version ORDER BY fid), 'DFO 2025 habitat (unofficial)', 7, web.polys(geom)

@@ -9,7 +9,7 @@ Sections 1–5 define every number (definition, units, uncertainty, "what it is 
 ## 1. Choosing an area
 | Way | Areas |
 |---|---|
-| Pick from a list | example project area; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); temperature analysis regions; DFO 2025 habitat areas (unofficial) |
+| Pick from a list | example project area; shipping approach corridors (16 ports) and the Boston TSS corridors before/after 2007; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); temperature analysis regions; DFO 2025 habitat areas (unofficial) |
 | Click a shape on the map | any of the above while its overlay is on |
 | Draw | polygon or rectangle on the map |
 | Share | the area goes in the link (`?area=sma:cape-cod-bay`, or the drawn shape) |
@@ -142,6 +142,14 @@ The rules for the wording:
   - 1,006 unmarked cells had been sampled point by point anyway (see QA_LOG): none has landings.
   - Verification mode re-requests random cells, marked and unmarked, from the live service; test T11 checks the area results against the rasters.
 
+### Shipping approach corridors (2026-12-06)
+- **Why:** traffic lanes are ~2.9 km wide, separation zones ~1.7 km, recommended routes ~0.7 km (median, NOAA ENC), all narrower than a 5 km cell. Grid values are cell averages spread evenly over the cell, so a lane drawn as an area would get only its area share of the cell's traffic, although the traffic is concentrated in the lane.
+- **What:** for each port (16 from Maine to Miami; the Gulf of Mexico fairway is off the grid), the traffic lanes, separation zones, precautionary areas, recommended routes and (Nantucket–Ambrose) safety fairways are grouped, and the analysis area is **every 5 km cell they cross** (interiors overlapping). Precautionary areas where two systems meet count for both (south-east of Nantucket: Boston and Nantucket–Ambrose; off Ambrose: New York and Nantucket–Ambrose).
+- **Shown as:** the stepped cell outline (the area the numbers describe), with the lanes switched on inside it. A smooth outline would not match the numbers.
+- **Checks:** s34 fails if any east-coast routing piece is in no corridor (a first version missed the three main Boston lanes, which run diagonally out of their box) and checks each corridor's area equals its cells × 25 km²; test T12.
+- **Also:** the two Boston TSS corridors (pre-2007 and current, 2.5 nmi each side of the centreline) are ready-made areas for the before/after comparison. Annual relative risk per 1,000 km²: pre-2007 256.8, current 165.6.
+- **Narrow-area caveat:** any area (drawn ones too) with more than half of its ocean area in cells it covers by less than 98% gets a sentence saying traffic and risk may be understated (`partial_cell_share_pct`, `narrow` in the results).
+
 ### Pipeline steps use different cell methods
 The checks found that the existing pipeline steps don't all count cells the same way. The engine uses exact fractions throughout. The differences are small and recorded here rather than changed in the pipeline:
 | Step | Method | Effect |
@@ -165,6 +173,7 @@ The checks found that the existing pipeline steps don't all count cells the same
 | T8 | too many vertices; too small; bow-tie shape | clear errors; bow-tie repaired |
 | T9 | summary sentences: present; "probability" never used for the risk index | 0 offending sentences |
 | T10 | whole grid SMA shares vs GDAL exact reference (risk, speed-weighted risk, vessels > 10 kn); vs s15/s18 as notes | ≤ 0.07 pp; notes as in section 8 |
+| T12 | shipping approach corridors: Boston corridor whales vs an independent SQL sum over its cells; whole cells; a single lane drawn as an area gets the narrow-area caveat | 0.007%; 0% partly covered; lane 100% partly covered, caveat shown |
 | T11 | fixed gear: whole-grid landings = raster sums; Roseway Basin (Canada) has no gear data and says so; example area fully covered | sums exact (0.000%); grid coverage 52.6% of ocean area; Roseway 0%; example area 100% |
 | A1–A11 | API: list, precomputed area, area at a point, drawn area, errors (400), name sanitising, zip contents (7 files, 12 monthly rows), drawn-shape zip, report page, drawn ready-made area vs stored | all pass; drawn vs stored 0.07% |
 
