@@ -1,10 +1,11 @@
 # Roadmap: North Atlantic Right Whale Exposure Explorer (RightWhale project)
 
-Updated 2026-12-06. Phases 0–5 are done; the work now turns from building to presenting. The detailed plans for the finished phases are in git history (this file before 2026-12-06).
+Updated 2026-12-07. Phases 0–5 are done; the work now turns from building to presenting. The detailed plans for the finished phases are in git history (this file before 2026-12-06).
 
 ## Decisions (standing)
 - **Purpose:** a practice analysis for a job presentation and portfolio; not a regulatory product. **Presentation date:** not yet set.
 - **Dashboard:** live stack (PostGIS + Martin + TiTiler + FastAPI + Caddy) in one Docker Compose file; runs on the Mac (OrbStack), can move unchanged to Jetstream2 or a small server.
+- **Hosting:** Oracle Cloud Always Free Arm VM `rightwhale` (us-ashburn-1, 2 OCPU / 12 GB, Ubuntu 24.04 arm64, reserved IP 129.159.176.123, 150 GB data volume at /srv/rightwhale), built 2026-12-07; rebuild scripts in `infra/oci/`; details in HOSTING_OCI.md.
 - **Data stores:** PostGIS for vectors, observations, results and the 5 km grid; rasters as COGs on disk, catalogued; raw downloads kept as received. The pipeline writes files first, then loads PostGIS.
 - **Versioning:** every data version is in `Scripts/pipeline/rw_config.py`; grid values keep every vintage.
 - **Code:** private GitHub repo (stephenconklin/rightwhale), signed commits; data stays out of git.
@@ -30,7 +31,7 @@ Updated 2026-12-06. Phases 0–5 are done; the work now turns from building to p
    - Gulf of Maine bottom-water cooling since 2023 (GLORYS, confirmed by eMOLT).
 2. **Demo script (5 min) and a screen recording** of the dashboard (safe offline).
 3. **Refresh figures 1–5** where newer results change them (s22 re-export).
-4. **Public hosting (optional):** security pass (done 2026-12-06, CODE_REVIEW_FINDINGS.md section 4: read-only transactions and a least-privilege role, request and rate limits, TiTiler locked down, CSP; no access control by decision; on a server add HTTPS and expose no admin ports), licence check (iNaturalist per-record licences, Duke model terms, Copernicus attribution), then Jetstream2 or a small server behind Cloudflare. Until then: local, or ngrok for a live demo.
+4. **Public hosting (optional):** security pass (done 2026-12-06, CODE_REVIEW_FINDINGS.md section 4: read-only transactions and a least-privilege role, request and rate limits, TiTiler locked down, CSP; no access control by decision; on a server add HTTPS and expose no admin ports), licence check (iNaturalist per-record licences, Duke model terms, Copernicus attribution), then a server behind Cloudflare. **Server ready 2026-12-07** (Oracle Cloud, HOSTING_OCI.md: Docker + Compose, ports 80/443 open, storage on the data volume, rebuild scripts in `infra/oci/`). Remaining: pull/build the Compose images on the server (arm64), copy the code and COGs, restore PostGIS (`pg_dump`/`pg_restore`), Caddy on a domain with HTTPS, Cloudflare, restrict SSH. Until then: local, or ngrok for a live demo.
 
 Decisions needed from Steve: presentation date and audience (hiring panel, technical GIS staff, general).
 
@@ -57,6 +58,6 @@ Drafts are in DATA_REQUESTS.md; add your affiliation and email before sending.
 ## Risks
 - **Presentation date unknown:** keep the dashboard demo-ready after every change (checks above).
 - **Effort bias** in sightings and the SDM: it must stay visible in the dashboard and the talk.
-- **Hosting:** licences and security before anything goes public.
+- **Hosting:** licences and security before anything goes public. OCI Always Free: idle instances can be reclaimed after 7 days and A1 capacity is often short (Pay As You Go avoids both; HOSTING_OCI.md).
 - **External requests are slow:** send them early.
 - **Duplicate truth:** files vs PostGIS; load only from the pipeline.
