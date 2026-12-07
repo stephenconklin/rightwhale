@@ -66,10 +66,10 @@
       const ov = g => res.overlap.filter(o => o.group === g).reduce((t, o) => t + (o.pct_of_area || 0), 0);
       const kv = [
         ['Peak month, expected whales', pm ? `${MN[+pk - 1]}: ${sig(pm.expected)} (rough range ${sig(pm.range_correlated[0])}–${sig(pm.range_correlated[1])})` : '–'],
-        ['Annual mean, expected whales', sig(w.annual_mean)],
+        ['Average month, expected whales (mean of 12 months)', sig(w.annual_mean)],
         ['Peak month, share of modeled whales', pm ? pct(pm.share_of_model_pct) : '–'],
         ['Peak month, relative strike risk', rm ? `${MN[+rp - 1]}: ${sig(rm.risk_annual_traffic)} (index)` : '–'],
-        ['Risk inside active SMAs, peak month', rm ? pct(rm.pct_in_active_sma, 0) : '–'],
+        ['Share of risk inside active SMAs (peak-risk month)', rm ? pct(rm.pct_in_active_sma, 0) : '–'],
         ['Area in critical habitat / SMAs / wind leases', `${pct(ov('Critical habitat'))} / ${pct(ov('U.S. Seasonal Management Area'))} / ${pct(ov('Wind lease areas'))}`],
         ['Vessel transits per year, 2025 AIS (average 100 m cell)', `${sig(v.ais_mean_transits)} (U.S. AIS covers ${pct(v.ais_coverage_pct, 0)} of the area)`],
         ['Fixed-gear data coverage', pct(res.gear.coverage_pct, 0)],
@@ -94,7 +94,7 @@
         { label: 'In an SMA (any season)', data: ins.sma_any_season.map(x => x.expected), borderColor: C.sma, backgroundColor: C.sma },
         { label: 'In wind lease areas', data: ins.wind_leases.map(x => x.expected), borderColor: C.wind, backgroundColor: C.wind } ] },
         options: { scales: { y: { min: 0, title: { display: true, text: 'whales' } } } } });
-      table(sw, ['Month', 'Expected', 'Rough range', 'Share of model', 'Model covers', 'Mean CV'],
+      table(sw, ['Month', 'Expected', 'Rough range', 'Share of all modeled whales', 'Area with model values', 'Mean model CV (uncertainty)'],
         w.monthly.map((x, i) => [MN[i], sig(x.expected), x.range_correlated ? `${sig(x.range_correlated[0])}–${sig(x.range_correlated[1])}` : '–',
                                  pct(x.share_of_model_pct), pct(x.model_coverage_pct, 0), sig(x.cv_mean)]));
 
@@ -116,11 +116,11 @@
         (act.pct_ge65ft_over_10kn != null ? `: ${pct(act.pct_ge65ft_over_10kn)} of ${sig(act.segments_ge65ft)} segments above 10.5 kn.` : '.'));
       chart(sv, 'Large vessels (≥ 65 ft): track segments and share above 10.5 kn', null, { type: 'bar', data: { labels: MN, datasets: [
         { label: 'Segments ≥ 65 ft', data: v.monthly.map(x => x.segments_ge65ft), backgroundColor: '#bcaaa4', yAxisID: 'y' },
-        { type: 'line', label: '% above 10.5 kn (whole area)', data: v.monthly.map(x => x.pct_ge65ft_over_10kn), borderColor: C.risk, backgroundColor: C.risk, yAxisID: 'y1' },
-        { type: 'line', label: '% above 10.5 kn inside SMAs (months fully active)', data: v.monthly.map(x => x.pct_ge65ft_over_10kn_in_active_sma), borderColor: C.sma, backgroundColor: C.sma, borderDash: [4, 2], pointRadius: 4, pointStyle: 'rectRot', yAxisID: 'y1', spanGaps: false } ] },
+        { type: 'line', label: '% of ≥ 65 ft segments above 10.5 kn (whole area)', data: v.monthly.map(x => x.pct_ge65ft_over_10kn), borderColor: C.risk, backgroundColor: C.risk, yAxisID: 'y1' },
+        { type: 'line', label: '% of ≥ 65 ft segments above 10.5 kn inside SMAs (months fully active)', data: v.monthly.map(x => x.pct_ge65ft_over_10kn_in_active_sma), borderColor: C.sma, backgroundColor: C.sma, borderDash: [4, 2], pointRadius: 4, pointStyle: 'rectRot', yAxisID: 'y1', spanGaps: false } ] },
         options: { scales: { y: { min: 0, title: { display: true, text: 'segments' } }, y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '%' } } } } });
       if (v.monthly.some(x => x.dfo_coverage_pct > 0))
-        table(sv, ['Month', 'DFO / Transport Canada 2025: vessels per day (mean; a different metric from U.S. transits)', 'Covers'], v.monthly.map((x, i) => [MN[i], sig(x.dfo_vessels_per_day_mean), pct(x.dfo_coverage_pct, 0)]));
+        table(sv, ['Month', 'DFO / Transport Canada 2025: vessels per day (average 1 km cell; a different metric from U.S. transits)', 'Covers'], v.monthly.map((x, i) => [MN[i], sig(x.dfo_vessels_per_day_mean), pct(x.dfo_coverage_pct, 0)]));
 
       // cumulative
       const sc = section(root, 'Cumulative index', `Expected whales × weighted stressors (0–1, fixed range-wide references). Weights: vessels ${W.vessel}, fixed gear ${W.gear}, wind ${W.wind} (stated assumptions).` +
@@ -132,7 +132,7 @@
         options: { scales: { x: { stacked: true }, y: { stacked: true, min: 0, title: { display: true, text: 'index' } } } } });
       const lb = res.gear.landings_lbs_per_year;
       if (res.gear.coverage_pct > 0)
-        table(sc, ['Fixed-gear landings (2020–24 mean, estimated for the covered part)', 'lbs/yr'],
+        table(sc, ['Fixed-gear landings (2020–24 annual average, estimated for the covered part)', 'lbs/yr'],
           [['Lobster pots', sig(lb.lob)], ['Other pots', sig(lb.pot)], ['Sink gillnets', sig(lb.gill)]]);
     }
 

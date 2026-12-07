@@ -144,6 +144,14 @@ How the panel behaves:
 - **Default overlays (2026-12-07):** on at start: SMAs, DMA/Slow Zones, Canadian zones, critical habitat; ENC shipping layers, wind leases; OBIS sightings; DFO habitat (both versions), Duke footprint; place names, contours, seafloor features, EEZ. Off: 2022 proposed zones, Boston TSS corridors, iNaturalist, NEFSC survey lines (off from 2026-12-07 12:25), both source images. Set by the `visible` flag in `OVERLAYS` (`static/index.js`); `?ov=` adds layers on top.
 - The page is served with `Cache-Control: no-cache`, so browsers pick up dashboard updates on reload.
 
+## Label clarity pass (2026-12-07)
+Labels now say what each number is per (time base, spatial base, count vs percent), checked against how each value is computed:
+landings *per year, 2020–24 average (lbs, average 500 m cell)*; AIS transits *per year, 2025 (average 100 m cell)*; segment layers *count per 5 km cell per month*;
+*Lethality if struck, from vessel speed (mean over track segments)* (not a strike probability); *Share of the cell's 2025 traffic in this month*;
+Canadian AIS *vessels per day (average 1 km cell)*; distance to the 200 m isobath *negative = deeper than 200 m*; density change *2010–2019 minus 2003–2009 (per 100 km²)*;
+area results *Average month, expected whales (mean of 12 months)*, *Share of risk inside active SMAs (peak-risk month)*, *Share of all modeled whales*, *Area with model values*,
+*Mean model CV*, *% of ≥ 65 ft segments above 10.5 kn*; SDM legend note *Relative suitability (0–1): not a probability of presence*. Values unchanged.
+
 ## Month slider and sightings by month (2026-12-07)
 - **Month slider** (under Period): Jan–Dec with ▶ Play. It sets the month of a monthly grid layer (whale density, risk, traffic, cumulative index) and of the OBIS sightings; the Period menu and the slider stay in step, a monthly layer opens on the slider's month, and the link carries `?month=MM`. Play steps a month about every 2.5 s, loops, and waits for each month's tiles instead of flashing blank; the next month's raster tiles are fetched during the pause (below zoom 7), and class statistics and COG lookups are asked once per page.
 - **Grid layer color scale** (monthly grid layers only; the sightings keep their month colors): *same for every month* (default; classes from all 12 months pooled, `/api/layer_stats?…&pool=months`, so a color means the same value in every month and September looks pale) or *fitted to this month* (classes per month, as before: detail within a month, but colors do not compare across months). Was a tick box until 2026-12-07 afternoon; its effect was hard to see, so it became a labeled choice.

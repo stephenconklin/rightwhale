@@ -568,7 +568,7 @@ whales_in_sma                expected whales in the part of the area inside a U.
 whales_in_wind_leases        expected whales in the part of the area inside BOEM wind lease outlines
 risk_annual_traffic          relative strike risk = sum of expected whales x AIS transits per year (2025, average 100 m cell); an index, not a probability
 risk_monthly_traffic         as above with each cell's traffic scaled to its month's share of 2025 track segments
-risk_speed_weighted          as above x mean P(lethal) of observed vessel speeds (Vanderlaan & Taggart 2007)
+risk_speed_weighted          as above x mean P(lethal if struck) at observed vessel speeds (Vanderlaan & Taggart 2007)
 share_of_domain_risk_pct     the area's share of the risk in the whole model domain that month
 pct_in_active_sma            share of the area's risk inside U.S. SMAs active that month (active days pro-rated)
 pct_speed_weighted_in_active_sma   the same for speed-weighted risk
@@ -578,8 +578,8 @@ pct_ge65ft_over_10kn         share of >= 65 ft segments above 10.5 knots (10-kn 
 segments_ge65ft_in_active_sma / pct_ge65ft_over_10kn_in_active_sma   the same inside U.S. SMAs, in months when the SMA is
                              active for the whole month (AIS speeds are monthly): where the 10-knot rule applies.
                              Segment-average speeds, not NOAA's distance-based metric
-mean_p_lethal_ge65ft         segment-weighted mean P(lethal) of >= 65 ft vessels
-dfo_vessels_per_day_mean     DFO / Transport Canada 2025 mean vessels per day (covers Canadian and much of the U.S. Northeast;
+mean_p_lethal_ge65ft         mean over >= 65 ft track segments of P(lethal if struck) at the segment's speed (not a strike probability)
+dfo_vessels_per_day_mean     DFO / Transport Canada 2025 vessels per day, monthly mean, average 1 km cell (covers Canadian and much of the U.S. Northeast;
                              a different metric from U.S. AIS transits)
 S_vessel / S_gear / S_wind   cumulative-index parts: sum of expected whales x stressor (0-1, fixed range-wide references);
                              index = 1 x S_vessel + 1 x S_gear + 0.3 x S_wind by default. S_gear is empty where gear data are missing.
