@@ -2,7 +2,8 @@
 Endpoints (all GET, JSON):
   /api/health                       database reachable, current vintage
   /api/layers                       grid variables with their periods (for the layer picker)
-  /api/layer_stats?variable&period  quantile breaks for colouring a grid layer
+  /api/layer_stats?variable&period[&pool=months]  quantile breaks for colouring a grid layer (pooled over the 12 months)
+  /api/sighting_months              OBIS survey records per month (month legend of the sightings layer)
   /api/cell?cell_id&variable        one cell's values over periods (click a cell on the map)
   /api/sma_coverage                 monthly share of risk inside active U.S. SMAs (plain and speed-weighted)
   /api/compliance?zone              share of >= 65 ft vessel distance above 10 / 12 kn per season (NOAA metrics, 2008-2026)
@@ -85,18 +86,32 @@ def layers():
     return rows
 
 
+MONTHS12 = [f'{m:02d}' for m in range(1, 13)]
+
+
 @app.get('/api/layer_stats')
-def layer_stats(variable: str, period: str = 'annual'):
+def layer_stats(variable: str, period: str = 'annual', pool: str | None = None):
+    """Class-break statistics for one period, or pooled over the 12 monthly periods (pool=months: one colour scale for
+    every month, so a month slider compares like with like)."""
+    if pool not in (None, 'months'): raise HTTPException(400, 'pool must be "months"')
+    ps = MONTHS12 if pool == 'months' else [period]
     r = q('SELECT count(*) AS n, min(v.value) AS min, max(v.value) AS max, '
           'percentile_cont(ARRAY[0.1,0.25,0.5,0.75,0.9,0.95,0.99]) WITHIN GROUP (ORDER BY v.value) AS q, '
           'percentile_cont(ARRAY[0.1,0.25,0.5,0.75,0.9,0.95,0.99]) WITHIN GROUP (ORDER BY v.value) FILTER (WHERE v.value > 0.001 * m.mx) AS qpos, '
           'max(abs(v.value)) AS maxabs FROM grid.cell_value v JOIN grid.layer l USING (layer_id), '
-          '(SELECT max(v2.value) AS mx FROM grid.cell_value v2 JOIN grid.layer l2 USING (layer_id) WHERE l2.variable = %s AND l2.period = %s '
+          '(SELECT max(v2.value) AS mx FROM grid.cell_value v2 JOIN grid.layer l2 USING (layer_id) WHERE l2.variable = %s AND l2.period = ANY(%s) '
           ' AND l2.vintage = grid.current_vintage()) m '
-          'WHERE l.variable = %s AND l.period = %s AND l.vintage = grid.current_vintage() GROUP BY m.mx', variable, period, variable, period)
+          'WHERE l.variable = %s AND l.period = ANY(%s) AND l.vintage = grid.current_vintage() GROUP BY m.mx', variable, ps, variable, ps)
     if not r or not r[0]['n']:
         raise HTTPException(404, 'no such layer')
     return r[0]
+
+
+@app.get('/api/sighting_months')
+def sighting_months():
+    """OBIS survey records (the map's OBIS layer) per month, for the month legend; month null = date without a month."""
+    return q("""SELECT month, count(*) AS n FROM web.sightings WHERE source_group = 'survey/other'
+                GROUP BY month ORDER BY month NULLS LAST""")
 
 
 @app.get('/api/cell')

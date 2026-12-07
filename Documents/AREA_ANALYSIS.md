@@ -184,6 +184,7 @@ The checks found that the existing pipeline steps don't all count cells the same
 | T11 | fixed gear: whole-grid landings = raster sums; Roseway Basin (Canada) has no gear data and says so; example area fully covered | sums exact (0.000%); grid coverage 52.6% of ocean area; Roseway 0%; example area 100% |
 | T10b | monthly speed-weighted risk has values in exactly the cells of plain risk, every month (review PIPE-04) | 0 cells differ |
 | T14 | Cape Cod Bay SMA: area iNaturalist count = records of the map's iNaturalist layer inside it (review API-05) | equal |
+| A17 | API for the month slider: pooled class statistics (`pool=months`) cover exactly the 12 monthly layers (n and max), an unknown pool → 400, OBIS records in all 12 months | 1/1 (2026-12-07) |
 | A16 | API: "Show cells used" lists exactly the counted cells (same number of cells; Σ fraction × 25 km² = ocean km²) for Cape Cod Bay SMA, the Boston corridor (all whole cells), CH Unit 1, a wind lease and a drawn box; all modelled waters flagged; unknown id 404; malformed shape 400 | 1/1 (2026-12-06) |
 | A1–A15 | API: list, precomputed area, area at a point, drawn area, errors (400), name sanitising, zip contents (8 files, 12 monthly rows), drawn-shape zip, report page, drawn ready-made area vs stored, all modelled waters; every ready-made area opens (A13), no overlap share above 100% (A14), 7 malformed shapes → 400 (A15) | 15/15 (2026-12-06); drawn vs stored 0.07% |
 

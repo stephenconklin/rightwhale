@@ -141,6 +141,13 @@ How the panel behaves:
 - **Default overlays (2026-12-07):** on at start: SMAs, DMA/Slow Zones, Canadian zones, critical habitat; ENC shipping layers, wind leases; OBIS sightings, NEFSC survey lines; DFO habitat (both versions), Duke footprint; place names, contours, seafloor features, EEZ. Off: 2022 proposed zones, Boston TSS corridors, iNaturalist, both source images. Set by the `visible` flag in `OVERLAYS` (`static/index.js`); `?ov=` adds layers on top.
 - The page is served with `Cache-Control: no-cache`, so browsers pick up dashboard updates on reload.
 
+## Month slider and sightings by month (2026-12-07)
+- **Month slider** (under Period): Jan–Dec with ▶ Play. It sets the month of a monthly grid layer (whale density, risk, traffic, cumulative index) and of the OBIS sightings; the Period menu and the slider stay in step, a monthly layer opens on the slider's month, and the link carries `?month=MM`. Play steps a month about every 2.5 s, loops, and waits for each month's tiles instead of flashing blank; the next month's raster tiles are fetched during the pause (below zoom 7), and class statistics and COG lookups are asked once per page.
+- **Same colour classes for every month** (on by default, monthly layers only): classes from all 12 months pooled (`/api/layer_stats?…&pool=months`), so a colour means the same value in every month. Off: classes per month, as before.
+- **Annual or static grid layers:** the slider then moves the sightings only, and says so.
+- **OBIS sightings coloured by month**, Figure 1's palette (Scripts/style_sightings.py; grey = no month), with a thin dark outline so they show on the orange ramps. Under the OBIS checkbox, while it is on: a 12-bar chart of records per month in the same colours (`/api/sighting_months`; click a bar for that month), **Only the slider's month**, and **…with the two months before it, fainter** (a trail; the current month is drawn on top), with the note that records show survey effort as well as whales. Play switches *Only the slider's month* on.
+- **Speed:** each month change rebuilds the sightings layer in MapLibre (about 1 s; 12 per-month layers were tried and were not clearly faster).
+
 ## Area analysis (pick or draw an area)
 Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALYSIS.md.
 - **Choose an area** (box at the top of the sidebar):

@@ -67,6 +67,11 @@ const DIV = ['#2166ac','#4393c3','#92c5de','#d1e5f0','#fddbc7','#f4a582','#d6604
 const MONTHS = ['01','02','03','04','05','06','07','08','09','10','11','12'];
 const MNAME = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'May','06':'Jun','07':'Jul','08':'Aug','09':'Sep','10':'Oct','11':'Nov','12':'Dec','annual':'Annual','all':'—'};
 
+// month colours of the sightings, as in Figure 1 (Scripts/style_sightings.py): Jan dark purple ... Dec blue; grey = no month
+const MONTH_COLORS = ['#3b0f70', '#7b1fa2', '#c2185b', '#e53935', '#f4511e', '#fb8c00', '#f9c80e', '#b5c934', '#66a61e', '#1b7837', '#00897b', '#1e6fd9'];
+const NO_MONTH = '#9e9e9e';
+const MONTH_COLOR_EXPR = ['match', ['get', 'month'], ...MONTH_COLORS.flatMap((c, i) => [i + 1, c]), NO_MONTH];
+
 const OVERLAYS = [
   // [id, label, martin source, type, paint, visible, unofficial, filter]
   ['ch', 'Critical habitat (U.S. + Canada)', 'narw_critical_habitat_us_ca', 'line', {'line-color':'#c62828','line-width':1.6,'line-dasharray':[3,2]}, true],
@@ -88,7 +93,8 @@ const OVERLAYS = [
   ['contours', 'Depth contours (50–4,000 m; 200 m bold)', 'ref_depth_contours', 'line',
     {'line-color':'#5f7d8c','line-width':['match', ['get', 'elev_m'], -200, 1.2, 0.5],'line-opacity':0.7}, true],
   ['survey', 'NEFSC aerial survey track lines (design)', 'nefsc_aerial_survey_lines', 'line', {'line-color':'#8e24aa','line-width':1,'line-dasharray':[3,1]}, true],
-  ['obs', 'OBIS sightings (survey records)', 'sightings', 'circle', {'circle-radius':2,'circle-color':'#333','circle-opacity':0.5}, true, false,
+  ['obs', 'OBIS sightings (survey records)', 'sightings', 'circle', {'circle-radius':['interpolate', ['linear'], ['zoom'], 4, 2.2, 9, 4], 'circle-color': MONTH_COLOR_EXPR, 'circle-opacity':0.85,
+     'circle-stroke-color':'#1a1a1a', 'circle-stroke-width':0.5, 'circle-stroke-opacity':0.6}, true, false,
     ['==', ['get', 'source_group'], 'survey/other']],
   // iNaturalist: the circle is the published location uncertainty (~28 km; locations are obscured for this endangered species)
   ['inat', 'Community sightings (iNaturalist, location generalised ~28 km)', 'inat_sightings', 'circle',
@@ -160,6 +166,7 @@ map.on('load', async () => {
       document.body.dataset.debug = JSON.stringify({ zoom: +map.getZoom().toFixed(2), loaded: map.loaded(), tiles: map.areTilesLoaded(), counts: c, errors: errs.slice(0, 5) }); }, 2000);
   }
   await initLayers();
+  await initTime();
   map.on('click', onCellClick);
   map.on('click', 'inat', e => {                       // iNaturalist attribution: date, observer, licence, link
     if (window.AREA_MODE && AREA_MODE()) return;
@@ -282,8 +289,9 @@ async function initLayers() {
     const o = document.createElement('option'); o.value = i; o.textContent = l[0]; og.appendChild(o); });
   const L0 = new URLSearchParams(location.search).get('layer');   // deep link: ?layer=<variable>
   if (L0) { const k = LAYERS.filter(l => AVAIL[l[1]]).findIndex(l => l[1] === L0); if (k >= 0) sel.value = k; }
-  sel.onchange = () => { fillPeriods(); applyLayer(); };
-  document.getElementById('period').onchange = applyLayer;
+  sel.onchange = () => { fillPeriods(); applyLayer(); updateTimeNote(); };
+  document.getElementById('period').onchange = () => {            // a month chosen here moves the month slider too
+    const v = document.getElementById('period').value; if (MONTHS.includes(v)) setMonth(+v, 'period'); applyLayer(); };
   document.getElementById('pmask-on').onchange = updatePmask;
   document.getElementById('opacity').oninput = e => { map.setPaintProperty('grid', 'fill-opacity', +e.target.value); if (map.getLayer('gridr')) map.setPaintProperty('gridr', 'raster-opacity', +e.target.value); };
   fillPeriods(); applyLayer();
@@ -291,7 +299,8 @@ async function initLayers() {
 function current() { return LAYERS.filter(l => AVAIL[l[1]])[+document.getElementById('layer').value]; }
 function fillPeriods() {
   const [, v, def] = current(); const ps = AVAIL[v]; const p = document.getElementById('period'); p.innerHTML = '';
-  ps.forEach(x => { const o = document.createElement('option'); o.value = x; o.textContent = MNAME[x] || x; if (x === def) o.selected = true; p.appendChild(o); });
+  const want = ps.includes(mm(T.m)) ? mm(T.m) : def;              // monthly layers open on the slider's month
+  ps.forEach(x => { const o = document.createElement('option'); o.value = x; o.textContent = MNAME[x] || x; if (x === want) o.selected = true; p.appendChild(o); });
 }
 // p-value masks for temperature change and trend layers (Welch t-test between eras; OLS trend with effective n)
 const PMASK = {
@@ -312,10 +321,17 @@ function updatePmask() {
   map.setLayoutProperty('pmask', 'visibility', on ? 'visible' : 'none');
 }
 
+// class statistics and COG lookups do not change within a page load (one vintage): ask the API once per URL
+const MEMO = new Map();
+const apiMemo = p => { if (!MEMO.has(p)) MEMO.set(p, api(p).catch(e => { MEMO.delete(p); throw e; })); return MEMO.get(p); };
+let APPLY = 0, LAST_CM = null;        // LAST_CM: the raster colormap in use (the same for every month with shared classes)
 async function applyLayer() {
+  const my = ++APPLY;                                            // a newer call (e.g. the next month while playing) wins
   const [label, v, , kind] = current(); const per = document.getElementById('period').value;
   updatePmask();
-  const st = await api(`/api/layer_stats?variable=${encodeURIComponent(v)}&period=${per}`);
+  const pooled = MONTHS.includes(per) && monthly() && document.getElementById('t-fixed').checked;   // one scale for all 12 months
+  const st = await apiMemo(`/api/layer_stats?variable=${encodeURIComponent(v)}&period=${per}` + (pooled ? '&pool=months' : ''));
+  if (my !== APPLY) return;
   let breaks, cols;
   if (kind === 'div') { const m = st.q[6] !== null ? Math.max(Math.abs(st.q[0]), Math.abs(st.q[6])) : st.maxabs; breaks = [-0.75,-0.5,-0.25,0,0.25,0.5,0.75].map(f => f * m); cols = DIV; }
   else { const q = (st.qpos || st.q).filter(x => x !== null); breaks = [...new Set(q.map(x => +x.toPrecision(2)))]; cols = SEQ.slice(SEQ.length - breaks.length - 1); }
@@ -328,7 +344,9 @@ async function applyLayer() {
   if (kind === 'seq') cm.push([[-1e30, 1e-30], [0, 0, 0, 0]]);
   for (let i = 0; i < edges.length - 1; i++) cm.push([[kind === 'seq' && i === 0 ? 1e-30 : edges[i], edges[i + 1]], [...rgb(cols[i]), 255]]);
   try {
-    const c = await api(`/api/layer_cog?variable=${encodeURIComponent(v)}&period=${per}`);
+    const c = await apiMemo(`/api/layer_cog?variable=${encodeURIComponent(v)}&period=${per}`);
+    if (my !== APPLY) return;
+    LAST_CM = pooled ? JSON.stringify(cm) : null;
     const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(JSON.stringify(cm))}`;
     if (map.getSource('gridr')) map.getSource('gridr').setTiles([url]);
     else { map.addSource('gridr', { type: 'raster', tileSize: 256, tiles: [url] });
@@ -338,8 +356,112 @@ async function applyLayer() {
   const fmt = x => Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toFixed(1) : x.toPrecision(2);
   document.getElementById('legend').innerHTML = `<div class="bar">${cols.slice(0, breaks.length + 1).map(c => `<div style="background:${c}"></div>`).join('')}</div>
      <div class="ticks"><span>${kind === 'seq' ? '> 0' : fmt(-Math.abs(breaks[0]) * 4 / 3)}</span>${breaks.map(b => `<span>${fmt(b)}</span>`).join('')}<span></span></div>`;
-  document.getElementById('layernote').textContent = `${st.n.toLocaleString()} cells; range ${fmt(st.min)} to ${fmt(st.max)}.` + (kind === 'seq' ? ' Classes are quantiles of non-zero cells; zero cells transparent.' : ' Diverging scale centred on 0.');
+  document.getElementById('layernote').textContent = (pooled ? `${st.n.toLocaleString()} cell-months (all 12 months); range ${fmt(st.min)} to ${fmt(st.max)}.`
+                                                               : `${st.n.toLocaleString()} cells; range ${fmt(st.min)} to ${fmt(st.max)}.`) +
+    (kind === 'seq' ? ' Classes are quantiles of non-zero cells; zero cells transparent.' : ' Diverging scale centred on 0.') +
+    (pooled ? ' The same classes for every month, so months compare directly.' : '');
 }
+// ---------------- month slider: one month for the grid layer and the OBIS sightings; Play steps through the year ----------------
+const mm = m => String(m).padStart(2, '0');
+const M0 = +(new URLSearchParams(location.search).get('month') || 0);       // deep link: ?month=1..12
+const T = { m: M0 >= 1 && M0 <= 12 ? M0 : 4, playing: false, only: false, trail: false, counts: null };
+function monthly() { return (AVAIL[current()[1]] || []).includes('01'); }   // the grid layer has monthly values
+function obsOn() { const c = document.getElementById('ov-obs'); return !!(c && c.checked); }
+function updateTimeNote() {
+  document.getElementById('t-fixedbox').style.display = monthly() ? '' : 'none';
+  document.getElementById('t-note').textContent = monthly()
+    ? (obsOn() ? 'Moves the grid layer and the OBIS sightings.' : 'Moves the grid layer (and the OBIS sightings when that layer is on).')
+    : (obsOn() ? 'This grid layer has no monthly values; the slider moves the sightings only.' : 'This grid layer has no monthly values.');
+}
+function applySightings() {                       // month colours always; optionally only the slider's month (+ two fainter before it)
+  if (!map.getLayer('obs')) return;
+  const base = ['==', ['get', 'source_group'], 'survey/other'];
+  const prev = k => ((T.m - 1 - k + 12) % 12) + 1;
+  if (!T.only) {
+    map.setFilter('obs', base); map.setPaintProperty('obs', 'circle-opacity', 0.85); map.setPaintProperty('obs', 'circle-stroke-opacity', 0.6);
+    map.setLayoutProperty('obs', 'circle-sort-key', 0);
+  } else {
+    const ms = T.trail ? [T.m, prev(1), prev(2)] : [T.m];
+    map.setFilter('obs', ['all', base, ['in', ['get', 'month'], ['literal', ms]]]);
+    map.setPaintProperty('obs', 'circle-opacity', T.trail ? ['match', ['get', 'month'], T.m, 0.9, prev(1), 0.4, 0.2] : 0.9);
+    map.setPaintProperty('obs', 'circle-stroke-opacity', T.trail ? ['match', ['get', 'month'], T.m, 0.7, 0.15] : 0.7);
+    map.setLayoutProperty('obs', 'circle-sort-key', T.trail ? ['match', ['get', 'month'], T.m, 2, prev(1), 1, 0] : 0);   // this month on top
+  }
+  document.getElementById('t-trail').disabled = !T.only;
+  document.querySelectorAll('#obs-legend .mbars button').forEach((b, i) => b.classList.toggle('on', T.only && i + 1 === T.m));
+}
+async function setMonth(m, src) {                 // src 'period': the Period menu already shows this month
+  T.m = ((m - 1) % 12 + 12) % 12 + 1;
+  document.getElementById('t-month').value = T.m; document.getElementById('t-label').textContent = MNAME[mm(T.m)];
+  const u = new URL(location.href); u.searchParams.set('month', mm(T.m)); history.replaceState(null, '', u);
+  applySightings();
+  const p = document.getElementById('period');
+  if (src !== 'period' && monthly() && p.value !== mm(T.m) && [...p.options].some(o => o.value === mm(T.m))) { p.value = mm(T.m); await applyLayer(); }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const mapIdle = ms => new Promise(r => { const t = setTimeout(r, ms); map.once('idle', () => { clearTimeout(t); r(); }); map.triggerRepaint(); });
+// while playing, the next month's raster tiles load on a hidden layer during the pause, so the next frame comes from cache
+async function prefetchNext() {
+  if (!monthly() || !LAST_CM || map.getZoom() >= 7) return;      // vector cell tiles above z7 are not prefetched
+  try {
+    const c = await apiMemo(`/api/layer_cog?variable=${encodeURIComponent(current()[1])}&period=${mm(T.m % 12 + 1)}`);
+    const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(LAST_CM)}`;
+    if (map.getSource('gridpre')) map.getSource('gridpre').setTiles([url]);
+    else { map.addSource('gridpre', { type: 'raster', tileSize: 256, tiles: [url] });
+           map.addLayer({ id: 'gridpre', type: 'raster', source: 'gridpre', maxzoom: 7, paint: { 'raster-opacity': 0 } }, 'gridr'); }
+    map.setLayoutProperty('gridpre', 'visibility', 'visible');
+  } catch (e) { /* prefetch is only a speed-up */ }
+}
+async function togglePlay() {
+  const b = document.getElementById('t-play');
+  T.playing = !T.playing; b.textContent = T.playing ? '❚❚' : '▶';
+  b.setAttribute('aria-label', T.playing ? 'Pause' : 'Play through the months'); b.title = b.getAttribute('aria-label');
+  if (!T.playing) { if (map.getLayer('gridpre')) map.setLayoutProperty('gridpre', 'visibility', 'none'); return; }
+  if (obsOn() && !T.only) { T.only = true; document.getElementById('t-only').checked = true; }   // playing shows one month of sightings at a time
+  while (T.playing) {
+    await setMonth(T.m + 1);
+    await mapIdle(8000);                           // the frame waits for its tiles rather than flashing blank
+    if (T.playing) { prefetchNext(); await sleep(800); }
+  }
+}
+async function initTime() {
+  const sl = document.getElementById('t-month');
+  sl.value = T.m; document.getElementById('t-label').textContent = MNAME[mm(T.m)];
+  sl.oninput = () => setMonth(+sl.value);
+  document.getElementById('t-play').onclick = togglePlay;
+  document.getElementById('t-fixed').onchange = applyLayer;
+  // the sightings' month legend under the OBIS checkbox: bars = records per month (click = that month), options, caveat
+  const row = document.getElementById('ov-obs').closest('.chk'), leg = document.createElement('div'); leg.id = 'obs-legend';
+  let counts = [];
+  try { counts = await api('/api/sighting_months'); } catch (e) { counts = []; }
+  const byM = Object.fromEntries(counts.map(r => [r.month == null ? 'none' : +r.month, +r.n]));
+  const total = counts.reduce((a, r) => a + +r.n, 0), mx = Math.max(1, ...MONTH_COLORS.map((_, i) => byM[i + 1] || 0));
+  const bars = document.createElement('div'); bars.className = 'mbars';
+  const labs = document.createElement('div'); labs.className = 'mlabels';
+  MONTH_COLORS.forEach((c, i) => {
+    const n = byM[i + 1] || 0, b = document.createElement('button');
+    b.type = 'button'; b.style.background = c; b.style.height = Math.max(2, Math.round(42 * n / mx)) + 'px';
+    b.title = `${MNAME[mm(i + 1)]}: ${n.toLocaleString()} records; click to show this month only`;
+    b.setAttribute('aria-label', b.title);
+    b.onclick = () => { T.only = true; document.getElementById('t-only').checked = true; setMonth(i + 1); };
+    bars.appendChild(b);
+    const l = document.createElement('span'); l.textContent = ML[i]; labs.appendChild(l);
+  });
+  const opt = (id, text, sub) => { const d = document.createElement('div'); d.className = 'opt' + (sub ? ' sub' : '');
+    const i = document.createElement('input'), l = document.createElement('label'); i.type = 'checkbox'; i.id = id; l.htmlFor = id; l.textContent = text;
+    d.append(i, l); return d; };
+  const note = document.createElement('p'); note.className = 'note';
+  note.textContent = `Colour = month of the record (${total.toLocaleString()} survey records` + (byM.none ? `; grey = no month, ${byM.none.toLocaleString()}` : '') +
+    '). Records show where surveys looked as well as where whales were.';
+  leg.append(bars, labs, opt('t-only', "Only the slider's month"), opt('t-trail', '…with the two months before it, fainter', true), note);
+  row.after(leg);
+  document.getElementById('t-only').onchange = e => { T.only = e.target.checked; applySightings(); };
+  document.getElementById('t-trail').onchange = e => { T.trail = e.target.checked; applySightings(); };
+  const showLeg = () => { leg.style.display = obsOn() ? '' : 'none'; updateTimeNote(); };
+  document.getElementById('ov-obs').addEventListener('change', showLeg); showLeg();
+  applySightings();
+}
+
 async function onCellClick(e) {
   if (window.AREA_MODE && AREA_MODE()) return;                // drawing or picking an area
   // a click on a feature with its own popup (iNaturalist, wind, DMA, zones, shipping) does not also open the cell popup

@@ -31,6 +31,23 @@
   .note { color:var(--muted); font-size:12px; margin:6px 0; }
   .tag { display:inline-block; font-size:10px; padding:1px 5px; border-radius:3px; background:#fbe9e7; color:#a33; margin-left:4px; }
   #legend { margin-top:8px; font-size:12px; }
+  /* month slider (grid layer + sightings) and the sightings' month legend */
+  #timebox { margin:8px 0 4px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  #timebox .trow { display:flex; align-items:center; gap:8px; }
+  #t-month { flex:1; margin:0; }
+  #t-play { width:32px; padding:2px 0; }
+  #t-label { min-width:30px; font-weight:600; }
+  #timebox .note { margin:2px 0 0; }
+  .opt { display:flex; gap:6px; align-items:center; font-size:12px; margin:3px 0; }
+  .opt label { margin:0; font-weight:400; }
+  .opt.sub { margin-left:20px; }
+  #obs-legend { margin:0 0 8px 22px; }
+  #obs-legend .mbars { display:flex; align-items:flex-end; gap:2px; height:44px; }
+  #obs-legend .mbars button { flex:1; padding:0; border:0; border-radius:2px 2px 0 0; min-height:2px; cursor:pointer; opacity:.6; }
+  #obs-legend .mbars button.on { opacity:1; outline:2px solid var(--ink); outline-offset:1px; }
+  #obs-legend .mlabels { display:flex; gap:2px; font-size:10px; color:var(--muted); }
+  #obs-legend .mlabels span { flex:1; text-align:center; }
+  #obs-legend .note { margin:3px 0; }
   #legend .bar { display:flex; height:12px; border:1px solid var(--line); }
   #legend .bar div { flex:1; }
   #legend .ticks { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; }
@@ -106,6 +123,12 @@
     <select id="layer"></select>
     <label for="period">Period</label>
     <select id="period"></select>
+    <div id="timebox">
+      <div class="trow"><button id="t-play" type="button" aria-label="Play through the months" title="Play through the months">▶</button>
+        <input id="t-month" type="range" min="1" max="12" step="1" value="4" aria-label="Month"><span id="t-label">Apr</span></div>
+      <div class="opt" id="t-fixedbox"><input type="checkbox" id="t-fixed" checked><label for="t-fixed">Same colour classes for every month</label></div>
+      <p class="note" id="t-note"></p>
+    </div>
     <label for="opacity">Opacity</label>
     <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.8">
     <div id="legend"></div>

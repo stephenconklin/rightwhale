@@ -113,4 +113,16 @@ with section('A16'):
     check('A16', "'Show cells used' cells = the cells the analysis counted (ready-made, port, drawn; errors 400/404)", not bad16,
           '; '.join(bad16) or f'CCB SMA, Boston corridor (all whole cells, no slivers), CH Unit 1, {wind}, drawn box; all-domain flagged; 404/400')
 
+with section('A17'):
+    # A17 month slider support: pooled class statistics cover exactly the 12 monthly layers; bad pool -> 400; sighting counts by month
+    v = 'duke_density_2010_2019'
+    pooled = get(f'/api/layer_stats?variable={v}&period=04&pool=months')
+    single = [get(f'/api/layer_stats?variable={v}&period={m:02d}') for m in range(1, 13)]
+    sm = get('/api/sighting_months')
+    ok = (pooled.get('n') == sum(x['n'] for x in single) and abs(pooled['max'] - max(x['max'] for x in single)) < 1e-9
+          and get(f'/api/layer_stats?variable={v}&period=04&pool=x').get('_status') == 400
+          and isinstance(sm, list) and {r['month'] for r in sm if r['month']} == set(range(1, 13)) and sum(r['n'] for r in sm) > 1000)
+    check('A17', 'month slider API: pooled stats = the 12 months together; bad pool 400; OBIS records in all 12 months', ok,
+          f"pooled n {pooled.get('n')} vs {sum(x['n'] for x in single)}; records {sum(r['n'] for r in sm) if isinstance(sm, list) else sm}")
+
 nf = sum(r[3] == 'FAIL' for r in RES); print(f'{len(RES)} checks, {nf} failed'); sys.exit(1 if nf else 0)
