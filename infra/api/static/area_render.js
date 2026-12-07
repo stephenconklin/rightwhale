@@ -71,7 +71,7 @@
         ['Peak month, relative strike risk', rm ? `${MN[+rp - 1]}: ${sig(rm.risk_annual_traffic)} (index)` : '–'],
         ['Risk inside active SMAs, peak month', rm ? pct(rm.pct_in_active_sma, 0) : '–'],
         ['Area in critical habitat / SMAs / wind leases', `${pct(ov('Critical habitat'))} / ${pct(ov('U.S. Seasonal Management Area'))} / ${pct(ov('Wind lease areas'))}`],
-        ['Vessel transits, 2025 AIS (mean per 100 m cell)', `${sig(v.ais_mean_transits)} (U.S. AIS covers ${pct(v.ais_coverage_pct, 0)} of the area)`],
+        ['Vessel transits per year, 2025 AIS (average 100 m cell)', `${sig(v.ais_mean_transits)} (U.S. AIS covers ${pct(v.ais_coverage_pct, 0)} of the area)`],
         ['Fixed-gear data coverage', pct(res.gear.coverage_pct, 0)],
       ];
       table(s, ['Key numbers', ''], kv.map(([k, x]) => [esc(k), x]), 'ar-table ar-kv');

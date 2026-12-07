@@ -566,7 +566,7 @@ expected_whales_2003_2009    the same for the earlier model era
 whales_in_critical_habitat   expected whales in the part of the area that is designated critical habitat (U.S. or Canada)
 whales_in_sma                expected whales in the part of the area inside a U.S. SMA (any season)
 whales_in_wind_leases        expected whales in the part of the area inside BOEM wind lease outlines
-risk_annual_traffic          relative strike risk = sum of expected whales x mean AIS transits per 100 m cell (2025); an index, not a probability
+risk_annual_traffic          relative strike risk = sum of expected whales x AIS transits per year (2025, average 100 m cell); an index, not a probability
 risk_monthly_traffic         as above with each cell's traffic scaled to its month's share of 2025 track segments
 risk_speed_weighted          as above x mean P(lethal) of observed vessel speeds (Vanderlaan & Taggart 2007)
 share_of_domain_risk_pct     the area's share of the risk in the whole model domain that month

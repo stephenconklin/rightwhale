@@ -24,7 +24,7 @@ const LAYERS = [   // [label, variable, default period, kind, group]  kind: seq 
   ['Speed-weighted risk outside active SMAs (annual)', 'risk_speed__risk_speedweighted_outside_active_sma_annual', 'annual', 'seq', 'Strike risk'],
   ['Relative risk outside active SMAs (annual)', 'speedzones__risk_outside_active_sma_annual', 'annual', 'seq', 'Strike risk'],
   ['Share of cell inside an SMA', 'speedzones__sma_fraction_5km', 'all', 'seq', 'Strike risk'],
-  ['U.S. AIS transits (2025 mean, per 100 m cell)', 'ais_2025_mean_transits_5km', 'all', 'seq', 'Vessel traffic and speed'],
+  ['U.S. AIS transits per year, 2025 (average 100 m cell)', 'ais_2025_mean_transits_5km', 'all', 'seq', 'Vessel traffic and speed'],
   ['Monthly share of U.S. traffic', 'risk_monthly_traffic__traffic_share', '07', 'seq', 'Vessel traffic and speed'],
   ['Vessel track segments, all sizes (AIS 2025)', 'ais_speed__ais_speed__seg_all', '07', 'seq', 'Vessel traffic and speed'],
   ['Vessel track segments, ≥ 65 ft', 'ais_speed__ais_speed__seg_ge65ft', '07', 'seq', 'Vessel traffic and speed'],
@@ -417,7 +417,7 @@ const SEASON_OF = l => [['winter', 'Winter (Dec–Feb)'], ['spring', 'Spring (Ma
 const PERIOD_RULES = [   // [variable pattern, title (or null = season from the label, else Annual), years]
   [/^change__narw_density/, null, 'Change 2010–2019 vs 2003–2009 (model eras)'],
   [/^speedzones__risk_outside_active_sma_annual$/, 'Annual', 'Whales 2010–2019 · traffic 2025'],
-  [/^ais_2025_mean_transits/, 'Annual mean', 'AIS 2025'],
+  [/^ais_2025_mean_transits/, 'Annual total', 'AIS 2025'],   // transits in all of 2025, averaged over the 100 m cells in each 5 km cell
   [/^cumulative__stressor_vessel_traffic/, 'Annual', 'AIS 2025'],
   [/^cumulative__stressor_fixed_gear|^cumulative__fishing_.*landings/, 'Annual average', 'Landings 2020–2024'],
   [/^speedzones__sma_fraction|^cumulative__fishing_gear_coverage|^cumulative__stressor_wind|^covariates__/, 'Fixed', 'no time period'],
