@@ -133,7 +133,9 @@ The overlays are in four collapsible groups (`GROUPS` in static/index.js); whale
 3. **Science and analysis areas:** DFO habitat as digitized, with *Source image: DFO Fig. 33* beneath; DFO isobath-refined; Duke model footprint. (The action area and temperature regions were removed on 2026-12-06.)
 4. **Reference:** place names/boundaries, contours, seafloor lines/areas, EEZ.
 
-**Whale observations** (own section between the grid layer and the overlays): OBIS survey records coloured by month, with their month tools; NEFSC survey lines; iNaturalist.
+**Whale observations** (own section between the grid layer and the overlays): OBIS survey records coloured by month, with their month tools; NEFSC aerial survey design (planned transect lines; click a line for its survey block and planned miles; an invisible 10 px line takes the clicks); iNaturalist.
+
+**Symbols and descriptions (2026-12-07):** every overlay row has a small symbol drawn from the layer's own paint settings (`swatch()` in index.js: line colour, width and dashes; circles; the month colours for OBIS; "Aa" for place names), so the panel works as the legend. Layers that are not self-explanatory (OBIS, survey design, Duke footprint, both DFO versions, seafloor features) have an ⓘ and a one-line description on hover (`OV_DESC`).
 
 How the panel behaves:
 - A source image sits under the layer that was digitized from it (`SOURCE_IMG`), indented with a connecting line.
@@ -145,7 +147,7 @@ How the panel behaves:
 ## Month slider and sightings by month (2026-12-07)
 - **Month slider** (under Period): Jan–Dec with ▶ Play. It sets the month of a monthly grid layer (whale density, risk, traffic, cumulative index) and of the OBIS sightings; the Period menu and the slider stay in step, a monthly layer opens on the slider's month, and the link carries `?month=MM`. Play steps a month about every 2.5 s, loops, and waits for each month's tiles instead of flashing blank; the next month's raster tiles are fetched during the pause (below zoom 7), and class statistics and COG lookups are asked once per page.
 - **Colour scale** (monthly layers only): *same for every month* (default; classes from all 12 months pooled, `/api/layer_stats?…&pool=months`, so a colour means the same value in every month and September looks pale) or *fitted to this month* (classes per month, as before: detail within a month, but colours do not compare across months). Was a tick box until 2026-12-07 afternoon; its effect was hard to see, so it became a labelled choice.
-- **Month badge** at the map's top left whenever the map shows a single month (a monthly grid layer, sightings of one month, or both), with what it applies to.
+- **Month badge** at the map's top left whenever the map shows a single month (a monthly grid layer, sightings of one month, or both): the full month name and, in small grey, the years behind it: *All years* for sightings, the grid layer's own years otherwise (*Model average 2010–2019*, *AIS 2025*, *Whales 2010–2019 · traffic 2025*, …; `layerYears()` in index.js), both when both show one month.
 - **Annual or static grid layers:** the slider then moves the sightings only, and says so.
 - **OBIS sightings coloured by month**, Figure 1's palette (Scripts/style_sightings.py; grey = no month), with a thin dark outline so they show on the orange ramps. Under the OBIS checkbox, while it is on: a 12-bar chart of records per month in the same colours (`/api/sighting_months`; click a bar for that month), and **Show: All months / The slider's month / The slider's month + the two before it, fainter** (a trail; the current month is drawn on top), with the note that records show survey effort as well as whales. Play switches to *The slider's month*; *All months* brings every record back.
 - **Speed:** each month change rebuilds the sightings layer in MapLibre (about 1 s; 12 per-month layers were tried and were not clearly faster).

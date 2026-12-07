@@ -92,7 +92,7 @@ const OVERLAYS = [
   ['eez', 'U.S. EEZ / maritime boundary', 'ref_us_eez_maritime_boundaries', 'line', {'line-color':'#455a64','line-width':1,'line-dasharray':[1,2]}, true],
   ['contours', 'Depth contours (50–4,000 m; 200 m bold)', 'ref_depth_contours', 'line',
     {'line-color':'#5f7d8c','line-width':['match', ['get', 'elev_m'], -200, 1.2, 0.5],'line-opacity':0.7}, true],
-  ['survey', 'NEFSC aerial survey track lines (design)', 'nefsc_aerial_survey_lines', 'line', {'line-color':'#8e24aa','line-width':1,'line-dasharray':[3,1]}, false],
+  ['survey', 'NEFSC aerial survey design (planned transect lines)', 'nefsc_aerial_survey_lines', 'line', {'line-color':'#8e24aa','line-width':1,'line-dasharray':[3,1]}, false],
   ['obs', 'OBIS sightings (survey records), coloured by month', 'sightings', 'circle', {'circle-radius':['interpolate', ['linear'], ['zoom'], 4, 2.2, 9, 4], 'circle-color': MONTH_COLOR_EXPR, 'circle-opacity':0.85,
      'circle-stroke-color':'#1a1a1a', 'circle-stroke-width':0.5, 'circle-stroke-opacity':0.6}, true, false,
     ['==', ['get', 'source_group'], 'survey/other']],
@@ -101,6 +101,29 @@ const OVERLAYS = [
     {'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 0, ['/', ['get', 'acc_m'], 58156], 12, ['/', ['get', 'acc_m'], 14.2]],
      'circle-color': '#00897b', 'circle-opacity': 0.12, 'circle-stroke-color': '#00695c', 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.6}, false],
 ];
+
+// a small symbol for each overlay row, drawn from the layer's own paint settings (so it always matches the map)
+function swatch(id, type, paint) {
+  const svg = inner => `<svg class="sw" viewBox="0 0 24 12" aria-hidden="true">${inner}</svg>`;
+  if (id === 'obs') return svg([0, 3, 6, 9].map((m, i) => `<circle cx="${3.5 + i * 5.7}" cy="6" r="2.5" fill="${MONTH_COLORS[m]}" stroke="#1a1a1a" stroke-width=".4"/>`).join(''));
+  if (type === 'circle') {
+    const c = typeof paint['circle-color'] === 'string' ? paint['circle-color'] : '#333', st = paint['circle-stroke-color'] || 'none';
+    return svg(`<circle cx="12" cy="6" r="4.5" fill="${c}" fill-opacity="${Math.max(0.25, paint['circle-opacity'] || 1)}" stroke="${st}" stroke-width="1"/>`);
+  }
+  const col = typeof paint['line-color'] === 'string' ? paint['line-color'] : '#555';
+  const w = typeof paint['line-width'] === 'number' ? Math.min(2.4, Math.max(1.3, paint['line-width'] * 1.3)) : 1.3;
+  const da = Array.isArray(paint['line-dasharray']) ? ` stroke-dasharray="${paint['line-dasharray'].map(x => +(x * w).toFixed(2)).join(' ')}"` : '';
+  return svg(`<line x1="1" y1="6" x2="23" y2="6" stroke="${col}" stroke-width="${w}"${da}/>`);
+}
+// one-line descriptions shown on hover (and to screen readers) for the overlays that are not self-explanatory
+const OV_DESC = {
+  obs: 'OBIS records from survey programmes (NEFSC, DFO Maritimes and others); colour = month of the record.',
+  survey: 'Lines the NOAA NEFSC right whale aerial survey is designed to fly, in 17 named survey blocks (NOAA service, pulled 2026-12-05). The design, not flights actually flown; click a line for its block.',
+  footprint: 'Outline of the cells the Duke density model predicts in all of June–August (2003–2009 and 2010–2019 eras); outside it the model has no summer prediction.',
+  dfo: 'DFO 2025 science advice (CSAS Res. Doc. 2025/059, Fig. 33), traced from the report figure for this project; not an official boundary (about ±2 km).',
+  dfo2: 'The traced DFO 2025 areas clipped to the 40–350 m depth band the report describes; not an official boundary.',
+  seafeat: 'Named seafloor features (ridges, banks, basins, canyons) from GEBCO.',
+};
 
 const HASH0 = location.hash;   // the map position in the link, read before the map writes its own (area.js keeps it when an area is also given)
 const map = new maplibregl.Map({
@@ -140,9 +163,11 @@ map.on('load', async () => {
     map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12 });
     map.addLayer({ id, type, source: id, 'source-layer': src, paint, layout: { visibility: vis ? 'visible' : 'none' }, ...(filter ? { filter } : {}) });
     const d = document.createElement('div'); d.className = 'chk';
-    d.innerHTML = `<input type="checkbox" id="ov-${id}" ${vis ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${label}${unoff ? `<span class="tag">${unoff === true ? 'unofficial' : unoff}</span>` : ''}</label>`;
+    d.innerHTML = `<input type="checkbox" id="ov-${id}" ${vis ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${swatch(id, type, paint)}${label}${unoff ? `<span class="tag">${unoff === true ? 'unofficial' : unoff}</span>` : ''}${OV_DESC[id] ? '<span class="info" aria-hidden="true">ⓘ</span>' : ''}</label>`;
+    if (OV_DESC[id]) { d.querySelector('label').title = OV_DESC[id]; d.querySelector('input').setAttribute('aria-description', OV_DESC[id]); }
     d.querySelector('input').onchange = e => { const v = e.target.checked ? 'visible' : 'none';
-      map.setLayoutProperty(id, 'visibility', v); if (map.getLayer('lbl-' + id)) map.setLayoutProperty('lbl-' + id, 'visibility', v); };
+      map.setLayoutProperty(id, 'visibility', v);
+      for (const x of ['lbl-' + id, id + '-hit']) if (map.getLayer(x)) map.setLayoutProperty(x, 'visibility', v); };
     box.appendChild(d);
   }
   addLabels(OVERLAYS, OV0);
@@ -190,7 +215,13 @@ map.on('load', async () => {
     ship: p => `${p.themelayer}${p.objnam ? ': ' + p.objnam : ''}`,
     sma: p => `${p.zone_name} SMA: ${p.rule || ''} ${p.start_mmdd || ''}–${p.end_mmdd || ''}`,
     ca: p => `${p.zone_name}: ${p.rule || ''} ${p.start_mmdd || ''}–${p.end_mmdd || ''}`,
+    'survey-hit': p => `NEFSC aerial survey design: ${p.location} block, ${Math.round(p.miles).toLocaleString()} miles of planned transect lines (the design, not flights flown)`,
   };
+  // the survey lines are 1 px wide: an invisible wider copy takes the clicks
+  map.addLayer({ id: 'survey-hit', type: 'line', source: 'survey', 'source-layer': 'nefsc_aerial_survey_lines',
+                 layout: { visibility: map.getLayoutProperty('survey', 'visibility') || 'visible' }, paint: { 'line-width': 10, 'line-opacity': 0 } });
+  map.on('mouseenter', 'survey-hit', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'survey-hit', () => map.getCanvas().style.cursor = '');
   for (const [lid, fmt] of Object.entries(POPUP)) {
     map.on('click', lid, e => { if (window.AREA_MODE && AREA_MODE()) return; const d = document.createElement('div'); d.style.fontSize = '12px';
       [...new Set(e.features.map(f => fmt(f.properties)))].slice(0, 4).forEach(t => { const r = document.createElement('div'); r.textContent = t; d.appendChild(r); });
@@ -240,7 +271,7 @@ function addLabels(overlays, ov0) {
         visibility: (vis || ov0.includes(id)) ? 'visible' : 'none' }, { 'text-color': col }, { filter: ['==', ['get', 'overlay'], id], minzoom: ({ wind: 7, ship: 7, survey: 6.5, seafeat: 6.5 })[id] || 5.5 });
   }
   const d = document.createElement('div'); d.className = 'chk';
-  d.innerHTML = '<input type="checkbox" id="ov-labels" checked><label for="ov-labels" style="margin:0;font-weight:400">Place names, states/provinces, seafloor names</label>';
+  d.innerHTML = '<input type="checkbox" id="ov-labels" checked><label for="ov-labels" style="margin:0;font-weight:400"><span class="sw txt" aria-hidden="true">Aa</span>Place names, states/provinces, seafloor names</label>';
   d.querySelector('input').onchange = e => BASE_LABELS.concat(['stl', 'cbl']).forEach(l => map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'));
   document.getElementById('overlays').prepend(d);
 }
@@ -369,12 +400,25 @@ const M0 = +(new URLSearchParams(location.search).get('month') || 0);       // d
 const T = { m: M0 >= 1 && M0 <= 12 ? M0 : 4, playing: false, only: false, trail: false, counts: null };
 function monthly() { return (AVAIL[current()[1]] || []).includes('01'); }   // the grid layer has monthly values
 function obsOn() { const c = document.getElementById('ov-obs'); return !!(c && c.checked); }
+const FULL_MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// the years behind each monthly grid layer, for the map's month badge (sightings span all years)
+function layerYears(v) {
+  if (/_2010_2019$/.test(v)) return 'Model average 2010–2019';
+  if (/_2003_2009$/.test(v)) return 'Model average 2003–2009';
+  if (/^risk.*traffic_share$/.test(v) || v.startsWith('ais_speed__')) return 'AIS 2025';
+  if (v.startsWith('dfo_ais__')) return 'Canadian AIS 2025';
+  if (v.startsWith('cumulative__')) return 'Whales 2010–2019 · traffic 2025 · gear 2020–24';
+  if (v.startsWith('risk')) return 'Whales 2010–2019 · traffic 2025';
+  return '';
+}
 function updateBadge() {               // the month on the map, whenever the map shows a single month
   const b = document.getElementById('monthbadge'); if (!b) return;
   const gridMonth = monthly() && MONTHS.includes(document.getElementById('period').value), obsMonth = obsOn() && T.only;
   b.style.display = gridMonth || obsMonth ? 'block' : 'none';   // the stylesheet hides it by default
-  b.textContent = MNAME[mm(T.m)];
-  const sub = document.createElement('small'); sub.textContent = gridMonth && obsMonth ? 'grid layer + sightings' : gridMonth ? 'grid layer' : 'sightings';
+  b.textContent = FULL_MONTH[T.m - 1];
+  const yrs = gridMonth ? layerYears(current()[1]) : '';
+  const sub = document.createElement('small');
+  sub.textContent = !gridMonth || !yrs ? 'All years' : obsMonth ? `${yrs} · sightings all years` : yrs;
   b.appendChild(sub);
 }
 function setShow(v) {                   // sightings: 'all' months, the slider's 'month', or 'trail' (+ the two months before it)
@@ -483,7 +527,7 @@ async function initTime() {
 async function onCellClick(e) {
   if (window.AREA_MODE && AREA_MODE()) return;                // drawing or picking an area
   // a click on a feature with its own popup (iNaturalist, wind, DMA, zones, shipping) does not also open the cell popup
-  const own = ['inat', 'wind', 'dma', 'prop', 'ship', 'sma', 'ca'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
+  const own = ['inat', 'wind', 'dma', 'prop', 'ship', 'sma', 'ca', 'survey-hit'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
   if (own.length && map.queryRenderedFeatures(e.point, { layers: own }).length) return;
   const [label, v] = current();
   const r = await api(`/api/cell_at?lon=${e.lngLat.lng}&lat=${e.lngLat.lat}&variable=${encodeURIComponent(v)}`);
