@@ -2,9 +2,10 @@
 // results open in the "Area results" tab (rendered by area_render.js); report and data-bundle links; shareable URL.
 // Uses globals from index.html: map, api, O, mk, ML, charts, HASH0.
 (function () {
-  const S = { mode: null, pts: [], start: null, res: null, sel: null, last: 0, keepView: false, def: null };   // sel: {id} or {geometry, name}; last: when a mode ended
+  const S = { mode: null, pts: [], start: null, res: null, sel: null, last: 0, keepView: false, def: null, cellTok: 0 };   // sel: {id} or {geometry, name}; last: when a mode ended
   // keepView: the page was opened with a map position (#zoom/lat/lon) as well as an area, so the first selection does not move the map
   // def: results for all modelled waters, shown on the Scenario tab when no area is chosen
+  // cellTok: newest 'Show cells used' request, so a slow answer for an earlier selection is ignored
   const $ = id => document.getElementById(id);
   const EMPTY = { type: 'FeatureCollection', features: [] };
 
@@ -26,6 +27,11 @@
 
   // ---------- map layers: selected area + drawing sketch
   function initLayers() {
+    // 'Show cells used': the 5 km cells the analysis counts, shaded by the share of each cell inside the area (under the outline)
+    map.addSource('acells', { type: 'geojson', data: EMPTY });
+    map.addLayer({ id: 'acells-fill', type: 'fill', source: 'acells',
+                   paint: { 'fill-color': '#00e5ff', 'fill-opacity': ['interpolate', ['linear'], ['get', 'f'], 0, 0.04, 1, 0.38] } });
+    map.addLayer({ id: 'acells-line', type: 'line', source: 'acells', paint: { 'line-color': '#00363f', 'line-width': 0.6, 'line-opacity': 0.7 } });
     map.addSource('asel', { type: 'geojson', data: EMPTY });
     // selection style: bright cyan (as selected features in ArcGIS Pro) on a dark casing, visible on the yellow-orange-red ramps
     map.addLayer({ id: 'asel-fill', type: 'fill', source: 'asel', paint: { 'fill-color': '#00e5ff', 'fill-opacity': 0.08 } });
@@ -127,7 +133,7 @@
         res = await r.json();
         if (!r.ok) throw new Error(res.detail || ('error ' + r.status));
       }
-      S.res = res; showSel(res.geometry);
+      S.res = res; showSel(res.geometry); showCells();
       if (S.keepView) S.keepView = false; else map.fitBounds(bboxOf(res.geometry), { padding: 60, maxZoom: 9, duration: 600 });
       $('a-name').textContent = res.area.name;
       $('a-summary').textContent = '';
@@ -146,8 +152,32 @@
     } catch (err) { status('Could not analyse the area: ' + err.message, true); }
   }
   function clear() {
-    S.sel = S.res = null; setUrl(); showSel(null); setMode(null); $('a-card').style.display = 'none'; $('area-sel').value = '';
+    S.sel = S.res = null; setUrl(); showSel(null); showCells(); setMode(null); $('a-card').style.display = 'none'; $('area-sel').value = '';
     $('area-results').innerHTML = ''; $('area-empty').style.display = '';
+  }
+  async function showCells() {        // 'Show cells used': fetched only while the box is ticked
+    const tok = ++S.cellTok, note = $('a-cellnote'), src = map.getSource('acells');
+    if (!$('a-cells').checked || !S.sel) { src.setData(EMPTY); note.textContent = ''; return; }
+    note.textContent = 'loading…';
+    try {
+      const r = S.sel.id ? await fetch(O + '/api/area_cells?id=' + encodeURIComponent(S.sel.id))
+                         : await fetch(O + '/api/area_cells', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ geometry: S.sel.geometry }) });
+      const fc = await r.json();
+      if (tok !== S.cellTok) return;                     // the selection changed while this was loading
+      if (!r.ok) throw new Error(fc.detail || ('error ' + r.status));
+      // cells under 0.5% inside are slivers where the area's edge runs along a cell edge (port corridors): listed, not drawn
+      const shown = (fc.features || []).filter(x => x.properties.f >= 0.005), slivers = (fc.features || []).length - shown.length;
+      src.setData({ type: 'FeatureCollection', features: shown });
+      if (fc.all_model_cells) note.textContent = 'every cell of the model domain is counted (too many to draw).';
+      else if (fc.too_many) note.textContent = `${fc.n_cells.toLocaleString()} cells: too many to draw; zoom to a smaller area.`;
+      else if (!fc.n_cells) note.textContent = 'no model cells inside this area.';
+      else {
+        const whole = shown.filter(x => x.properties.f >= 0.98).length, part = shown.length - whole;
+        note.textContent = `${Math.round(fc.cells_sum * 25).toLocaleString()} km² of ocean counted: ${whole.toLocaleString()} whole cells` +
+          (part ? `, ${part.toLocaleString()} partly inside (paler = smaller share, counted by that share)` : '') +
+          (slivers ? `; ${slivers.toLocaleString()} edge slivers under 0.5% of a cell not drawn` : '') + '.';
+      }
+    } catch (err) { if (tok === S.cellTok) { src.setData(EMPTY); note.textContent = 'could not load the cells: ' + err.message; } }
   }
   async function download() {
     if (!S.sel) return;
@@ -207,6 +237,7 @@
     $('a-rect').onclick = () => setMode(S.mode === 'rect' ? null : 'rect', 'Press and drag on the map to draw a rectangle. Esc cancels.');
     $('a-poly').onclick = () => setMode(S.mode === 'poly' ? null : 'poly', 'Click to add points; double-click or click the first point to finish.');
     $('a-clear').onclick = clear;
+    $('a-cells').onchange = showCells;
     $('a-open').onclick = () => document.querySelector('nav button[data-tab="area"]').click();
     $('a-zip').onclick = e => { e.preventDefault(); download(); };
     map.on('mousedown', onDown); map.on('mousemove', onMove); map.on('mouseup', onUp); map.on('click', onClick); map.on('dblclick', onDbl);

@@ -8,8 +8,9 @@ Endpoints (all GET, JSON):
   /api/compliance?zone              share of >= 65 ft vessel distance above 10 / 12 kn per season (NOAA metrics, 2008-2026)
   /api/ch_units                     expected whales and traffic per critical-habitat unit and month
   /api/runs                         load history (catalog.runs: id, times, vintage, status)
+  /api/area_cells?id (GET) or {geometry} (POST)  the cells an area analysis counts, with the fraction inside ('Show cells used')
 Area analysis (POST /api/area, /api/area/bundle) is limited per worker: 2 analyses at a time, 10 per client per minute,
-a whole-request deadline and a per-statement timeout; drawn shapes are validated before any SQL (code review SEC-02/04).
+a whole-request deadline and a per-statement timeout (POST /api/area_cells shares the 2 slots, with its own 20 per minute); drawn shapes are validated before any SQL (code review SEC-02/04).
 /api/docs and /api/openapi.json are served only with API_DOCS=1 (SEC-11).
 """
 import os, json, functools, urllib.parse, urllib.request, time, math, threading, ipaddress, collections
@@ -292,12 +293,13 @@ def client_key(request):
     return request.client.host if request.client else 'unknown'
 
 
-def rate_check(request):
-    k, now = client_key(request), time.monotonic()
+def rate_check(request, bucket='area', n=RATE_N, what='area analyses'):
+    """At most n requests of one kind (bucket) per client per RATE_S seconds; 429 above that."""
+    k, now = (bucket, client_key(request)), time.monotonic()
     with _hits_lock:
         d = _hits[k]
         while d and now - d[0] > RATE_S: d.popleft()
-        if len(d) >= RATE_N: raise HTTPException(429, 'too many area analyses from this address; wait a minute')
+        if len(d) >= n: raise HTTPException(429, f'too many {what} from this address; wait a minute')
         d.append(now)
         if len(_hits) > 10_000:                          # forget idle clients
             for kk in [kk for kk, dd in _hits.items() if not dd or now - dd[-1] > RATE_S]: del _hits[kk]
@@ -353,6 +355,53 @@ def area_bundle_get(id: str):
 def area_bundle_post(request: Request, body: dict = Body(...)):
     res, gj = _compute(body, request)
     return _zip(res, gj)
+
+
+# ---- 'Show cells used': the grid cells an analysis counts, each with the fraction of the cell inside the area
+# (AA.cell_features uses the same AA.cells() call as the analysis, so the map shows exactly what was counted)
+CELLS_RATE_N = 20                                        # cell layers per client per minute (own bucket, not the analyses')
+
+
+@functools.lru_cache(maxsize=128)
+def _stored_cells(area_id, vintage):
+    """Cells of a ready-made area as a JSON string; cached per vintage (the areas and the grid change only with a reload)."""
+    r = q('SELECT ST_AsGeoJSON(geom) AS g, kind FROM web.analysis_areas WHERE area_id = %s', area_id)
+    if not r: raise HTTPException(404, 'no such area')
+    if r[0]['kind'] == 'all':                            # the whole model domain: every model cell, too many to draw
+        return json.dumps({'type': 'FeatureCollection', 'features': [], 'all_model_cells': True})
+    with area_q() as qf: return json.dumps(AA.cell_features(qf, r[0]['g']))
+
+
+@app.get('/api/area_cells')
+def area_cells_get(id: str):
+    """Cells counted for a ready-made area: GeoJSON cells with f (fraction inside); n_cells, cells_sum, too_many."""
+    v = q('SELECT grid.current_vintage() AS v')[0]['v']
+    try:
+        return Response(_stored_cells(id, v), media_type='application/json')
+    except (psycopg.errors.QueryCanceled, Deadline):
+        raise HTTPException(408, 'listing the cells took too long')
+
+
+@app.post('/api/area_cells')
+def area_cells_post(request: Request, body: dict = Body(...)):
+    """Cells counted for a drawn area: body {"geometry": GeoJSON Polygon/MultiPolygon}; the same checks as POST /api/area."""
+    if not isinstance(body, dict): _bad('send {"geometry": a GeoJSON Polygon or MultiPolygon}')
+    gj = json.dumps(clean_geometry(body.get('geometry')))
+    if len(gj) > 200_000: _bad('the shape is too large to send (over 200 kB)')
+    rate_check(request, 'cells', CELLS_RATE_N, 'cell-layer requests')
+    if not SLOTS.acquire(blocking=False): raise HTTPException(503, 'the server is busy with other analyses; try again in a minute')
+    try:
+        with area_q() as qf:
+            AA.check_geometry(qf, gj)
+            return AA.cell_features(qf, gj)
+    except AA.AreaError as e:
+        raise HTTPException(400, str(e))
+    except (psycopg.errors.QueryCanceled, Deadline):
+        raise HTTPException(408, 'listing the cells took too long; try a smaller shape')
+    except (psycopg.DataError, psycopg.InternalError):
+        raise HTTPException(400, 'the shape could not be read; draw it again')
+    finally:
+        SLOTS.release()
 
 
 @app.get('/report')

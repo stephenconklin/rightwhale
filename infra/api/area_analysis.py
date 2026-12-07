@@ -90,6 +90,27 @@ def _arrays(cl):
     return [c for c, _ in cl], [f for _, f in cl]
 
 
+MAX_SHOWN_CELLS = 6000       # 'Show cells used' draws at most this many cells (the largest ready-made area has ~2,600)
+
+
+def cell_features(q, gj):
+    """The cells the analysis counts, as GeoJSON for the dashboard's 'Show cells used' layer: the same cells() call as
+    summarize() (whole area, exact fractions, model domain only), each with f = fraction of the cell inside the area.
+    Geometry is the cell as the map draws it (the web-mercator grid, grid.cell.geom_3857). Edges that follow cell edges
+    (the port corridors) leave reprojection slivers: cells with f of a few millionths; the dashboard lists but does not draw them."""
+    cl = cells(q, gj)
+    out = {'type': 'FeatureCollection', 'features': [], 'n_cells': len(cl), 'cells_sum': _r(sum(f for _, f in cl), 3),
+           'too_many': len(cl) > MAX_SHOWN_CELLS}
+    if not cl or out['too_many']: return out
+    ids, fs = _arrays(cl)
+    rows = q("""SELECT w.cell_id, w.f, ST_AsGeoJSON(ST_Transform(c.geom_3857, 4326), 5) AS g
+                FROM unnest(%s::int[], %s::float8[]) AS w(cell_id, f) JOIN grid.cell c USING (cell_id)
+                ORDER BY w.cell_id""", (ids, fs))
+    out['features'] = [{'type': 'Feature', 'geometry': json.loads(r['g']),
+                        'properties': {'cell_id': r['cell_id'], 'f': float(f"{float(r['f']):.6g}")}} for r in rows]   # 6 significant figures: slivers stay > 0
+    return out
+
+
 def agg(q, cl, vintage, names):
     """{variable: {period: stats}} with n, fw (sum f over cells with a value), s (sum v f), s2 (sum (v f)^2), mn, mx, f_lt05."""
     if not cl: return {}

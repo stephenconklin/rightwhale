@@ -92,4 +92,25 @@ with section('A15'):
     res15 = {k: post('/api/area', v)[0] for k, v in cases.items()}
     check('A15', 'malformed drawn shapes -> 400 (never 500)', all(s == 400 for s in res15.values()), ', '.join(f'{k}: {s}' for k, s in res15.items()))
 
+with section('A16'):
+    # A16 'Show cells used' (/api/area_cells) lists exactly the cells the analysis counted: same number of cells and
+    # sum of fractions x 25 km2 = the result's ocean km2, for ready-made areas (stored by s35) and a drawn box (A4)
+    wind = next(a['area_id'] for a in get('/api/areas') if a['area_id'].startswith('wind:') and a['on_grid'])
+    bad16 = []
+    for aid in ('sma:cape-cod-bay', 'port:boston', 'ch:unit-1-northeastern-u-s-foraging-area', wind):
+        r, c = get('/api/area?id=' + aid), get('/api/area_cells?id=' + aid)
+        if r.get('_status') or c.get('_status'): bad16.append(f"{aid}: {r.get('_status')} {c.get('_status')}"); continue
+        fs = [x['properties']['f'] for x in c['features']]
+        ok = (c['n_cells'] == r['area']['n_cells'] == len(fs) and abs(c['cells_sum'] * 25 - r['area']['ocean_km2']) < 0.2
+              and all(0 < f <= 1 for f in fs) and (aid != 'port:boston' or all(f > 0.999 for f in fs if f >= 0.005)))   # port: whole cells (+ slivers)
+        if not ok: bad16.append(f"{aid}: {c['n_cells']} vs {r['area']['n_cells']} cells, {c['cells_sum'] * 25:.1f} vs {r['area']['ocean_km2']} km2")
+    st, dc, _ = post('/api/area_cells', {'geometry': box(-70.6, 41.8, -70.0, 42.2)})
+    if st != 200 or dc['n_cells'] != dr['area']['n_cells'] or abs(dc['cells_sum'] * 25 - dr['area']['ocean_km2']) >= 0.2:
+        bad16.append(f"drawn box: {st} {dc.get('n_cells')} vs {dr['area']['n_cells']}")
+    if not get('/api/area_cells?id=all:model-domain').get('all_model_cells'): bad16.append('all:model-domain not flagged')
+    if get('/api/area_cells?id=no-such-area').get('_status') != 404: bad16.append('unknown id not 404')
+    if post('/api/area_cells', {'geometry': 'x'})[0] != 400: bad16.append('malformed shape not 400')
+    check('A16', "'Show cells used' cells = the cells the analysis counted (ready-made, port, drawn; errors 400/404)", not bad16,
+          '; '.join(bad16) or f'CCB SMA, Boston corridor (all whole cells), CH Unit 1, {wind}, drawn box; all-domain flagged; 404/400')
+
 nf = sum(r[3] == 'FAIL' for r in RES); print(f'{len(RES)} checks, {nf} failed'); sys.exit(1 if nf else 0)

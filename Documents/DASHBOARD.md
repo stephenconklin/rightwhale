@@ -148,6 +148,7 @@ Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALY
   - **Polygon:** click the vertices. Finish with a double-click, Enter or a click on the first point. Backspace removes the last point and Esc cancels.
   - While drawing or picking, map clicks don't open cell popups.
 - **Area card:** name, area, the two headline numbers, buttons for results, report and data.
+- **Show cells used** (tick box on the area card): draws the 5 km cells the analysis counted for the selected area, shaded by the share of each cell inside it (paler = smaller share; a cell counts by that share), under the cyan outline. The note gives the ocean area counted and the numbers of whole and partly covered cells. Cells under 0.5% inside are not drawn but are counted in the note as edge slivers; they appear where an outline runs along cell edges (port corridors) and carry no weight. It is fetched only while ticked, follows every new selection and clears with Clear. For all modelled waters it says every model cell is counted rather than drawing 41,799 cells.
 - **Area results tab:** summary sentences, rank among the ready-made areas, key numbers, monthly charts (whales with uncertainty range, risk three ways, share in active SMAs, vessels, cumulative index by stressor), overlap table, wind leases, sightings by year and source, environment, caveats and sources. The sidebar widens to 620 px on this tab.
 - **Scenario tab:** the stressor-weight sliders now recompute the cumulative index for the selected area.
 - **Report** (`/report?area=…` or `/report?g=…&name=…`): printable page (US Letter) with map and legend, the same sections as the tab, and a footer stating that it is a practice analysis. "Save as PDF / print" uses the browser's print dialog.
@@ -161,6 +162,7 @@ Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALY
 | `GET /api/area?id=` | precomputed results (`results.area_catalog`) plus rank |
 | `POST /api/area` | results for a GeoJSON Polygon/MultiPolygon (`{"geometry":…, "name":…}`) |
 | `GET/POST /api/area/bundle` | the zip |
+| `GET /api/area_cells?id=` / `POST /api/area_cells` | the cells the analysis counts, as GeoJSON with `f` (fraction inside), `n_cells`, `cells_sum`, `too_many` (> 6,000 cells); ready-made areas cached per vintage; POST has the drawn-shape checks, shares the 2 analysis slots and has its own limit of 20 per client per minute |
 | `GET /report` | the report page |
 
 - **Code:** `infra/api/area_analysis.py` (engine, shared with s35), `static/area.js` (choosing and drawing), `static/area_render.js` (results, used by the tab and the report), `static/report.html`.
