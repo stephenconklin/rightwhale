@@ -11,7 +11,9 @@
 		trusted_proxies static private_ranges
 	}
 }
-:8080 {
+# Site address: :8080 on the Mac; on the server RW_SITE is the domain (set by infra/oci/deploy.sh in infra/.env), and
+# Caddy then serves 443 with a Let's Encrypt certificate and redirects 80 to it.
+{$RW_SITE::8080} {
 	encode gzip
 	request_body {
 		max_size 256KB

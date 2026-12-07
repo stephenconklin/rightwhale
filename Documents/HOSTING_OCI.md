@@ -51,8 +51,7 @@ Storage use: 47 + 150 = **197 / 200 GB** free allowance. VCNs: **1 / 2**.
 Checks: `df -h / /srv/rightwhale`, `docker info | grep "Docker Root Dir"`, `sudo containerd config dump | grep ^root`, `sudo iptables -L INPUT -n --line-numbers`.
 
 ### To do
-- Pull the Compose images on the server: `docker compose --profile dashboard pull` (and `build` for the API). `infra/docker-compose.yml` already uses multi-arch `imresamu/postgis:17-3.5`, Martin 2.0.0, TiTiler 2.5.1 and Caddy 2.11.9 pinned by digest, and the API builds from `python:3.12.16-slim`; a pull fails at once if a pinned digest has no linux/arm64 build (the registries could not be queried from Claude's sandbox to check in advance).
-- Copy the project to `/srv/rightwhale`, restore PostGIS with `pg_dump` / `pg_restore`.
+- First deploy: `infra/oci/deploy.sh --dry-run`, then `infra/oci/deploy.sh` (section 8). Images checked: all five have linux/arm64 builds (2026-12-07).
 - Run `oci_inventory.sh` once and paste the missing OCIDs into the table above.
 - Optional: restrict SSH (TCP 22) to the home IP; delete the unused `rightwhale-data` stack.
 - Before going public: section 7.
@@ -166,3 +165,18 @@ Skip: Autonomous Database, HeatWave, NoSQL (not PostGIS); AMD micro VMs (1 GB); 
 
 ## 7. Before going public (ROADMAP phase 6.4)
 Rate limits, HTTPS (Caddy), no admin ports exposed, licence check (iNaturalist per-record licences, Duke model terms, Copernicus attribution), Cloudflare in front, monitoring alarm, `pg_dump` backups to Object Storage, Vulnerability Scanning on, SSH restricted.
+
+## 8. Deploy and update: `infra/oci/deploy.sh`
+One script for the first deploy and every update, run on the Mac from the repo:
+```bash
+infra/oci/deploy.sh --dry-run   # read-only: checks the Mac, the server, GitHub and the registries; prints the plan
+infra/oci/deploy.sh             # deploy / update
+```
+- **Code:** the server pulls from GitHub with a **read-only deploy key** (`~/.ssh/rightwhale_deploy` on the server, registered by the script with `gh`; GitHub's host keys pinned from `gh api meta`). It deploys `origin/main`, into `/srv/rightwhale/app`. It refuses if HEAD is not pushed, if `infra/` or `sql/` have uncommitted changes (other files only get a note), or if tracked files were edited on the server; `--force` overrides with a warning.
+- **Server-only files:** `infra/.env`, generated on the server on the first run (its own passwords) with `RW_SITE`, `COMPOSE_FILE=docker-compose.yml:docker-compose.server.yml` and `COMPOSE_PROFILES=dashboard`, so a plain `docker compose …` in `infra/` there uses the server overrides. `infra/docker-compose.server.yml`: Caddy on 80/443(+udp) with certificates in the `caddy_data` volume; db without the init scripts and the Data mount. The `Caddyfile` site address is `{$RW_SITE::8080}`: `:8080` on the Mac, the domain on the server.
+- **Images:** each pinned image is checked for linux/arm64 (`docker buildx imagetools inspect`, all five pass 2026-12-07), then pulled and the API built on the server.
+- **Data:** only `Data/cogs` (TiTiler's mount; 324 files, 1.1 GB), by rsync, incremental; server files are deleted only with `--delete-data`.
+- **Database:** restored only when it changed (fingerprint: last ok run in `catalog.runs`, latest `results.area_catalog.computed_at`, grid layer count) or with `--db`; `--no-db` skips it. `pg_dump -Fc` on the Mac → `/srv/rightwhale/dumps/` (newest two kept) → stop api+martin → drop and recreate the database from template0 → create/alter `rw_reader` with the server password and `default_transaction_read_only = on` (roles are not in a dump) → `pg_restore --exit-on-error` → `REVOKE TEMPORARY`, `ANALYZE` → fingerprint, SRIDs 910001/910002 and the reader role checked. The site is down for the few minutes of a restore. The custom SRIDs are in the dump (PostGIS dumps `spatial_ref_sys` rows outside the EPSG ranges).
+- **Checks:** over HTTPS from the Mac, pinned to the server IP: `/api/health` vintage = the Mac's, page, report, a Martin tile, a TiTiler tile, `/tiles/catalog` 404, `/cog/info` 403, HTTP→HTTPS 308; ports 5432, 5433, 8080 closed from outside; DNS.
+- **Log:** every run writes `Data/_deploy/deploy_<time>.log`.
+- **Cloudflare proxied (later):** add Cloudflare's IP ranges to `trusted_proxies` in the Caddyfile first, or every visitor counts as a few Cloudflare addresses for the per-client rate limit.

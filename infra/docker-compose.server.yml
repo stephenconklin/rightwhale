@@ -1,0 +1,23 @@
+# Server overrides for the Oracle Cloud host (HOSTING_OCI.md), used together with docker-compose.yml.
+# infra/.env on the server sets COMPOSE_FILE=docker-compose.yml:docker-compose.server.yml and COMPOSE_PROFILES=dashboard,
+# so a plain `docker compose ...` in infra/ there uses both files. Written and run by infra/oci/deploy.sh.
+#   web: Caddy on the public ports with the real domain (RW_SITE) and automatic HTTPS; certificates kept in caddy_data
+#        (losing them would mean new requests to Let's Encrypt on every rebuild, which is rate-limited)
+#   db:  no init scripts and no Data mount: the database is restored from a pg_dump of the Mac's database by deploy.sh
+services:
+  db:
+    volumes: !override
+      - pgdata:/var/lib/postgresql/data
+  web:
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      RW_SITE: ${RW_SITE:?set RW_SITE in infra/.env}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  caddy_data:
+  caddy_config:
