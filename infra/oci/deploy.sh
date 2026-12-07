@@ -50,7 +50,8 @@ IP=${HOST#*@}
 
 ROOT=$(git rev-parse --show-toplevel); cd "$ROOT"
 mkdir -p Data/_deploy
-LOG=Data/_deploy/deploy_$(date +%Y%m%d_%H%M%S)$([[ $DRY -eq 1 ]] && echo _dryrun).log
+SUFFIX=""; [[ $DRY -eq 1 ]] && SUFFIX=_dryrun
+LOG=Data/_deploy/deploy_$(date +%Y%m%d_%H%M%S)$SUFFIX.log
 exec > >(tee -a "$LOG") 2>&1
 
 BLOCKERS=(); WARNINGS=()
