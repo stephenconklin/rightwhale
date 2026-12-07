@@ -240,7 +240,7 @@ DROP TABLE IF EXISTS web.analysis_areas;
 CREATE TABLE web.analysis_areas AS
 SELECT * FROM (
   -- the whole model grid (a box around every Duke model cell; land and non-model cells carry no values), the Scenario default
-  SELECT 'all:model-domain' AS area_id, 'all' AS kind, 'All modelled waters (whole 5 km grid)' AS name,
+  SELECT 'all:model-domain' AS area_id, 'all' AS kind, 'All modeled waters (whole 5 km grid)' AS name,
          'Whole model domain' AS grp, 0 AS ord,
          (SELECT web.polys(ST_Transform(ST_Segmentize(ST_Envelope(ST_Collect(geom_cm)), 5000), 4326)) FROM grid.cell WHERE in_model) AS geom
   UNION ALL
@@ -265,7 +265,7 @@ SELECT * FROM (
   UNION ALL
   SELECT 'port:' || slug, 'port', name, 'Shipping approach corridors (all 5 km cells the lanes cross)', 8, geom FROM web.port_corridors
   UNION ALL
-  SELECT 'tss:' || web.slug(scheme), 'tss', 'Boston TSS corridor, ' || scheme || ' (2.5 nmi each side of the centreline)', 'Boston TSS corridors, before and after 2007', 9,
+  SELECT 'tss:' || web.slug(scheme), 'tss', 'Boston TSS corridor, ' || scheme || ' (2.5 nmi each side of the centerline)', 'Boston TSS corridors, before and after 2007', 9,
          web.polys(geom) FROM regulatory.boston_tss_corridors
   UNION ALL
   -- one area per category and version (pieces dissolved); the id comes from those attributes, not from fid order, so a

@@ -4,7 +4,7 @@
 (function () {
   const S = { mode: null, pts: [], start: null, res: null, sel: null, last: 0, keepView: false, def: null, cellTok: 0 };   // sel: {id} or {geometry, name}; last: when a mode ended
   // keepView: the page was opened with a map position (#zoom/lat/lon) as well as an area, so the first selection does not move the map
-  // def: results for all modelled waters, shown on the Scenario tab when no area is chosen
+  // def: results for all modeled waters, shown on the Scenario tab when no area is chosen
   // cellTok: newest 'Show cells used' request, so a slow answer for an earlier selection is ignored
   const $ = id => document.getElementById(id);
   const EMPTY = { type: 'FeatureCollection', features: [] };
@@ -101,7 +101,7 @@
   function onDbl(e) { if (S.mode === 'poly') { e.preventDefault(); if (S.pts.length > 3) S.pts.pop(); closePoly(); } }   // the dblclick also added a point
   function onKey(e) {
     if (!S.mode) return;
-    if (e.key === 'Escape') setMode(null, 'Cancelled.');
+    if (e.key === 'Escape') setMode(null, 'Canceled.');
     if (e.key === 'Backspace' && S.mode === 'poly' && S.pts.length) { e.preventDefault(); S.pts.pop(); sketch(S.pts, false); }
     if (e.key === 'Enter' && S.mode === 'poly') closePoly();
   }
@@ -124,7 +124,7 @@
   async function select(sel, fromUrl = false) {     // fromUrl: opened from a link, so stay on the tab the link asked for
     S.sel = sel; setUrl(); $('a-card').style.display = 'none';
     if (sel.id) $('area-sel').value = sel.id; else $('area-sel').value = '';
-    status(sel.id ? 'Loading results…' : 'Analysing the drawn area (a few seconds)…');
+    status(sel.id ? 'Loading results…' : 'Analyzing the drawn area (a few seconds)…');
     try {
       let res;
       if (sel.id) res = await api('/api/area?id=' + encodeURIComponent(sel.id));
@@ -149,7 +149,7 @@
       const tab = t => document.querySelector(`nav button[data-tab="${t}"]`);
       if (tab('scenario').classList.contains('on')) drawScenarioArea();   // Scenario stays put and redraws for the new area
       else if (!fromUrl && !tab('area').classList.contains('on')) tab('area').click();   // otherwise show the results
-    } catch (err) { status('Could not analyse the area: ' + err.message, true); }
+    } catch (err) { status('Could not analyze the area: ' + err.message, true); }
   }
   function clear() {
     S.sel = S.res = null; setUrl(); showSel(null); showCells(); setMode(null); $('a-card').style.display = 'none'; $('area-sel').value = '';
@@ -195,14 +195,14 @@
   async function drawScenarioArea() {
     const w = weights(); ['wv', 'wg', 'ww'].forEach(k => $(k + '-v').textContent = $(k).value);
     let res = S.res, note = '';
-    if (!res) {                                       // no area chosen: show all modelled waters
+    if (!res) {                                       // no area chosen: show all modeled waters
       if (!S.def) {
-        $('cum-note').textContent = 'Loading all modelled waters…';
+        $('cum-note').textContent = 'Loading all modeled waters…';
         try { S.def = await (await fetch(O + '/api/area?id=' + encodeURIComponent(DEFAULT_AREA))).json(); }
         catch (e) { $('cum-note').textContent = 'Could not load the default area: ' + e.message; return; }
         if (S.res) return drawScenarioArea();         // an area was chosen while loading
       }
-      res = S.def; note = ' No area is chosen, so this shows all modelled waters (the whole 5 km grid); choose or draw an area above to see its index.';
+      res = S.def; note = ' No area is chosen, so this shows all modeled waters (the whole 5 km grid); choose or draw an area above to see its index.';
     }
     if (!res.cumulative) {
       if (charts['c-cum']) { charts['c-cum'].destroy(); delete charts['c-cum']; }

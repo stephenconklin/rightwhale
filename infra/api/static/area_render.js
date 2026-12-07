@@ -67,7 +67,7 @@
       const kv = [
         ['Peak month, expected whales', pm ? `${MN[+pk - 1]}: ${sig(pm.expected)} (rough range ${sig(pm.range_correlated[0])}–${sig(pm.range_correlated[1])})` : '–'],
         ['Annual mean, expected whales', sig(w.annual_mean)],
-        ['Peak month, share of modelled whales', pm ? pct(pm.share_of_model_pct) : '–'],
+        ['Peak month, share of modeled whales', pm ? pct(pm.share_of_model_pct) : '–'],
         ['Peak month, relative strike risk', rm ? `${MN[+rp - 1]}: ${sig(rm.risk_annual_traffic)} (index)` : '–'],
         ['Risk inside active SMAs, peak month', rm ? pct(rm.pct_in_active_sma, 0) : '–'],
         ['Area in critical habitat / SMAs / wind leases', `${pct(ov('Critical habitat'))} / ${pct(ov('U.S. Seasonal Management Area'))} / ${pct(ov('Wind lease areas'))}`],
@@ -145,7 +145,7 @@
       so.appendChild(el('p', 'Wind leases touched: ' + res.wind_leases.map(x => esc((x.project ? x.project + ' ' : '') + x.lease_number + ' (' + x.company + ')')).join('; '), 'ar-note'));
 
     // sightings
-    const sg = section(root, 'Sighting records', 'Not effort-corrected: more records can mean more searching. iNaturalist locations are generalised by about 28 km; acoustic records are detection-days at a hydrophone.');
+    const sg = section(root, 'Sighting records', 'Not effort-corrected: more records can mean more searching. iNaturalist locations are generalized by about 28 km; acoustic records are detection-days at a hydrophone.');
     const by = res.sightings.by_year;
     if (by.length) chart(sg, 'Records by year and source', null, { type: 'bar', data: { labels: by.map(x => x.year), datasets: [
         { label: 'Survey and other', data: by.map(x => x.survey_other), backgroundColor: C.surv },

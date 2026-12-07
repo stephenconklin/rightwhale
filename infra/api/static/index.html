@@ -47,6 +47,7 @@
   #monthbadge { position:absolute; top:10px; left:10px; z-index:2; background:rgba(255,255,255,.92); border:1px solid var(--line);
                 border-radius:6px; padding:3px 10px; font-size:18px; font-weight:700; color:var(--ink); pointer-events:none; display:none; }
   #monthbadge small { display:block; font-size:10px; font-weight:400; color:var(--muted); }
+  #monthbadge small.obs { margin-top:3px; padding-top:3px; border-top:1px solid var(--line); color:var(--ink); }
   #obs-legend { margin:0 0 8px 22px; }
   #obs-legend .mbars { display:flex; align-items:flex-end; gap:2px; height:44px; }
   #obs-legend .mbars button { flex:1; padding:0; border:0; border-radius:2px 2px 0 0; min-height:2px; cursor:pointer; opacity:.6; }
@@ -132,7 +133,7 @@
     <div id="timebox">
       <div class="trow"><button id="t-play" type="button" aria-label="Play through the months" title="Play through the months">▶</button>
         <input id="t-month" type="range" min="1" max="12" step="1" value="4" aria-label="Month"><span id="t-label">Apr</span></div>
-      <div class="radios" id="t-fixedbox" role="radiogroup" aria-label="Grid layer colour scale"><span>Grid layer colour scale:</span>
+      <div class="radios" id="t-fixedbox" role="radiogroup" aria-label="Grid layer color scale"><span>Grid layer color scale:</span>
         <label><input type="radio" name="t-scale" id="t-fixed" value="all" checked> same for every month (compare months)</label>
         <label><input type="radio" name="t-scale" id="t-fit" value="month"> fitted to this month (detail within it)</label></div>
       <p class="note" id="t-note"></p>
@@ -162,7 +163,7 @@
     <h3>Speed-zone compliance, 2008–2026 (NOAA metrics)</h3>
     <label for="zone">Seasonal Management Area</label>
     <select id="zone"></select>
-    <p class="note">Share of distance travelled by vessels ≥ 65 ft above 10 knots (and above 12 knots) while the zone was active, by season (November–October).</p>
+    <p class="note">Share of distance traveled by vessels ≥ 65 ft above 10 knots (and above 12 knots) while the zone was active, by season (November–October).</p>
     <canvas id="c-comp" height="200"></canvas>
     <h3>SDM v1 response curves</h3>
     <p class="note">Predicted relative suitability as one covariate changes and the others stay at their median (training data 1–99 % range). Target-group vs random background; see the About tab and Documents/SDM.md.</p>
@@ -191,7 +192,7 @@
       <li>Sightings (OBIS) reflect survey effort as well as whales.</li>
       <li>Temperature change and trend layers can fade cells where the change is not statistically significant (p ≥ 0.05): Welch t-test between eras, or the trend's slope test with an autocorrelation adjustment. With many cells, about 5% pass by chance, so isolated specks mean little; GLORYS is a model, not observations.</li>
       <li>DMA / Slow Zones are a dated NOAA snapshot (voluntary 10 kn zones active at the last data pull; see the popup for the date). The 2022 proposed speed zones were withdrawn by NOAA in January 2025 and are shown for comparison only; the 2008 speed rule (SMAs) remains in effect.</li>
-      <li>Community sightings come from iNaturalist (research grade, Creative Commons-licensed records with a location accurate to 50 km or better; observer and licence in the map popup). iNaturalist obscures locations of this Critically Endangered species to about 28 km, drawn as circles. They show where people looked, not survey effort, and are not used by the risk layers; the SDM drops all records with location uncertainty above 5 km (iNaturalist, Happywhale, acoustic detections).</li>
+      <li>Community sightings come from iNaturalist (research grade, Creative Commons-licensed records with a location accurate to 50 km or better; observer and license in the map popup). iNaturalist obscures locations of this Critically Endangered species to about 28 km, drawn as circles. They show where people looked, not survey effort, and are not used by the risk layers; the SDM drops all records with location uncertainty above 5 km (iNaturalist, Happywhale, acoustic detections).</li>
       <li>SDM v1 (species distribution model) is a learning exercise: a presence–background model of OBIS sightings 2010–2019 with depth, slope, distance to the shelf break and seasonal temperature. With target-group background (other baleen whales from the same surveys) it compares right whales with other whales, not with all ocean. Spatial-CV AUC 0.69 (target-group) vs 0.95 (random, inflated by survey effort); see Documents/SDM.md.</li>
     </ul>
     <h3>Data loads</h3>

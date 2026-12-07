@@ -2,7 +2,7 @@
 Endpoints (all GET, JSON):
   /api/health                       database reachable, current vintage
   /api/layers                       grid variables with their periods (for the layer picker)
-  /api/layer_stats?variable&period[&pool=months]  quantile breaks for colouring a grid layer (pooled over the 12 months)
+  /api/layer_stats?variable&period[&pool=months]  quantile breaks for coloring a grid layer (pooled over the 12 months)
   /api/sighting_months              OBIS survey records per month (month legend of the sightings layer)
   /api/cell?cell_id&variable        one cell's values over periods (click a cell on the map)
   /api/sma_coverage                 monthly share of risk inside active U.S. SMAs (plain and speed-weighted)
@@ -91,7 +91,7 @@ MONTHS12 = [f'{m:02d}' for m in range(1, 13)]
 
 @app.get('/api/layer_stats')
 def layer_stats(variable: str, period: str = 'annual', pool: str | None = None):
-    """Class-break statistics for one period, or pooled over the 12 monthly periods (pool=months: one colour scale for
+    """Class-break statistics for one period, or pooled over the 12 monthly periods (pool=months: one color scale for
     every month, so a month slider compares like with like)."""
     if pool not in (None, 'months'): raise HTTPException(400, 'pool must be "months"')
     ps = MONTHS12 if pool == 'months' else [period]

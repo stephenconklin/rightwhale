@@ -6,7 +6,7 @@ Writes PASS/FAIL rows to Data/_verify/area_analysis_tests.csv and exits 1 if any
   T1  the pipeline's reference area (science.action_area) vs the pipeline, each in the pipeline step's own method: cell centres for s02 (whales) and s03 (risk);
       area fractions (10 x 10 supersampled) for s18b (risk, annual and monthly traffic) and s15 (share in active SMAs);
       whale x fixed-gear part of the cumulative index (numpy sum over s05's action-area cells, range-wide gear reference)
-  T2  the whole grid: share of modelled whales = 100% every month
+  T2  the whole grid: share of modeled whales = 100% every month
   T3  a shape on land: no ocean cells, no whale or risk results, no error
   T4  Cape Cod Bay SMA, area-fraction mode vs an independent GDAL calculation (SMA rasterized 20 x 20 per cell x Duke density)
   T4b share of risk in active SMAs vs GDAL rasterized exact (area ∩ zone) fractions
@@ -115,7 +115,7 @@ with section('T2'):
     ext = q("SELECT ST_XMin(e) x0, ST_YMin(e) y0, ST_XMax(e) x1, ST_YMax(e) y1 FROM (SELECT ST_Extent(geom)::geometry e FROM grid.cell) s")[0]
     t = time.time(); rd = AA.summarize(q, box(ext['x0'] - 1, ext['y0'] - 1, ext['x1'] + 1, ext['y1'] + 1), limit=False); print(f'(T2 run {time.time() - t:.1f} s)')
     sh = [w['share_of_model_pct'] for w in rd['whales']['monthly']]
-    check('T2', 'whole grid: share of modelled whales = 100%', all(abs(x - 100) < 0.01 for x in sh), f'min {min(sh)}, max {max(sh)}')
+    check('T2', 'whole grid: share of modeled whales = 100%', all(abs(x - 100) < 0.01 for x in sh), f'min {min(sh)}, max {max(sh)}')
 
     sh = [r['share_of_domain_risk_pct'] for r in rd['risk']['monthly']]
     check('T2', 'whole grid: share of domain risk = 100%', all(abs(x - 100) < 0.01 for x in sh), f'min {min(sh)}, max {max(sh)}')

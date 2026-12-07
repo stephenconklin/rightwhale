@@ -44,7 +44,7 @@ with section('A3'):
 with section('A12'):
     alld = get('/api/area?id=all:model-domain')
     sh = [m['share_of_model_pct'] for m in alld['whales']['monthly'] if m['share_of_model_pct'] is not None]
-    check('A12', 'all modelled waters: 100% of modelled whales every month; not in the rank pool', all(abs(x - 100) < 0.05 for x in sh) and alld['rank'] is None,
+    check('A12', 'all modeled waters: 100% of modeled whales every month; not in the rank pool', all(abs(x - 100) < 0.05 for x in sh) and alld['rank'] is None,
           f"shares {min(sh)}-{max(sh)}, rank {alld['rank']}")
 with section('A4'):
     t = time.time(); st, dr, _ = post('/api/area', {'geometry': box(-70.6, 41.8, -70.0, 42.2), 'name': 'Test box'}); dt = time.time() - t

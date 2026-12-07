@@ -3,7 +3,7 @@ const O = location.origin;
 const api = p => fetch(O + p).then(r => { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); });
 let VINTAGE = null, charts = {};
 
-// friendly layer catalogue: [label, variable, default period, kind]  kind: seq | div | pct
+// friendly layer catalog: [label, variable, default period, kind]  kind: seq | div | pct
 const LAYERS = [   // [label, variable, default period, kind, group]  kind: seq | div
   ['Whale density 2010–2019 (per 100 km²)', 'duke_density_2010_2019', '04', 'seq', 'Whales'],
   ['Whale density 2003–2009 (per 100 km²)', 'duke_density_2003_2009', '04', 'seq', 'Whales'],
@@ -67,7 +67,7 @@ const DIV = ['#2166ac','#4393c3','#92c5de','#d1e5f0','#fddbc7','#f4a582','#d6604
 const MONTHS = ['01','02','03','04','05','06','07','08','09','10','11','12'];
 const MNAME = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'May','06':'Jun','07':'Jul','08':'Aug','09':'Sep','10':'Oct','11':'Nov','12':'Dec','annual':'Annual','all':'—'};
 
-// month colours of the sightings, as in Figure 1 (Scripts/style_sightings.py): Jan dark purple ... Dec blue; grey = no month
+// month colors of the sightings, as in Figure 1 (Scripts/style_sightings.py): Jan dark purple ... Dec blue; gray = no month
 const MONTH_COLORS = ['#3b0f70', '#7b1fa2', '#c2185b', '#e53935', '#f4511e', '#fb8c00', '#f9c80e', '#b5c934', '#66a61e', '#1b7837', '#00897b', '#1e6fd9'];
 const NO_MONTH = '#9e9e9e';
 const MONTH_COLOR_EXPR = ['match', ['get', 'month'], ...MONTH_COLORS.flatMap((c, i) => [i + 1, c]), NO_MONTH];
@@ -93,11 +93,11 @@ const OVERLAYS = [
   ['contours', 'Depth contours (50–4,000 m; 200 m bold)', 'ref_depth_contours', 'line',
     {'line-color':'#5f7d8c','line-width':['match', ['get', 'elev_m'], -200, 1.2, 0.5],'line-opacity':0.7}, true],
   ['survey', 'NEFSC aerial survey design (planned transect lines)', 'nefsc_aerial_survey_lines', 'line', {'line-color':'#8e24aa','line-width':1,'line-dasharray':[3,1]}, false],
-  ['obs', 'OBIS sightings (survey records), coloured by month', 'sightings', 'circle', {'circle-radius':['interpolate', ['linear'], ['zoom'], 4, 2.2, 9, 4], 'circle-color': MONTH_COLOR_EXPR, 'circle-opacity':0.85,
+  ['obs', 'OBIS sightings (survey records), colored by month', 'sightings', 'circle', {'circle-radius':['interpolate', ['linear'], ['zoom'], 4, 2.2, 9, 4], 'circle-color': MONTH_COLOR_EXPR, 'circle-opacity':0.85,
      'circle-stroke-color':'#1a1a1a', 'circle-stroke-width':0.5, 'circle-stroke-opacity':0.6}, true, false,
     ['==', ['get', 'source_group'], 'survey/other']],
   // iNaturalist: the circle is the published location uncertainty (~28 km; locations are obscured for this endangered species)
-  ['inat', 'Community sightings (iNaturalist, location generalised ~28 km)', 'inat_sightings', 'circle',
+  ['inat', 'Community sightings (iNaturalist, location generalized ~28 km)', 'inat_sightings', 'circle',
     {'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 0, ['/', ['get', 'acc_m'], 58156], 12, ['/', ['get', 'acc_m'], 14.2]],
      'circle-color': '#00897b', 'circle-opacity': 0.12, 'circle-stroke-color': '#00695c', 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.6}, false],
 ];
@@ -117,7 +117,7 @@ function swatch(id, type, paint) {
 }
 // one-line descriptions shown on hover (and to screen readers) for the overlays that are not self-explanatory
 const OV_DESC = {
-  obs: 'OBIS records from survey programmes (NEFSC, DFO Maritimes and others); colour = month of the record.',
+  obs: 'OBIS records from survey programs (NEFSC, DFO Maritimes and others); color = month of the record.',
   survey: 'Lines the NOAA NEFSC right whale aerial survey is designed to fly, in 17 named survey blocks (NOAA service, pulled 2026-12-05). The design, not flights actually flown; click a line for its block.',
   footprint: 'Outline of the cells the Duke density model predicts in all of June–August (2003–2009 and 2010–2019 eras); outside it the model has no summer prediction.',
   dfo: 'DFO 2025 science advice (CSAS Res. Doc. 2025/059, Fig. 33), traced from the report figure for this project; not an official boundary (about ±2 km).',
@@ -193,7 +193,7 @@ map.on('load', async () => {
   await initLayers();
   await initTime();
   map.on('click', onCellClick);
-  map.on('click', 'inat', e => {                       // iNaturalist attribution: date, observer, licence, link
+  map.on('click', 'inat', e => {                       // iNaturalist attribution: date, observer, license, link
     if (window.AREA_MODE && AREA_MODE()) return;
     const div = document.createElement('div'); div.style.fontSize = '12px';
     e.features.slice(0, 5).forEach(f => {
@@ -391,7 +391,7 @@ async function applyLayer() {
      <div class="ticks"><span>${kind === 'seq' ? '> 0' : fmt(-Math.abs(breaks[0]) * 4 / 3)}</span>${breaks.map(b => `<span>${fmt(b)}</span>`).join('')}<span></span></div>`;
   document.getElementById('layernote').textContent = (pooled ? `${st.n.toLocaleString()} cell-months (all 12 months); range ${fmt(st.min)} to ${fmt(st.max)}.`
                                                                : `${st.n.toLocaleString()} cells; range ${fmt(st.min)} to ${fmt(st.max)}.`) +
-    (kind === 'seq' ? ' Classes are quantiles of non-zero cells; zero cells transparent.' : ' Diverging scale centred on 0.') +
+    (kind === 'seq' ? ' Classes are quantiles of non-zero cells; zero cells transparent.' : ' Diverging scale centered on 0.') +
     (pooled ? ' The same classes for every month, so months compare directly.' : '');
 }
 // ---------------- month slider: one month for the grid layer and the OBIS sightings; Play steps through the year ----------------
@@ -411,15 +411,46 @@ function layerYears(v) {
   if (v.startsWith('risk')) return 'Whales 2010–2019 · traffic 2025';
   return '';
 }
-function updateBadge() {               // the month on the map, whenever the map shows a single month
+// the time period a non-monthly grid layer shows, for the map badge: [title, years]; explicit per layer, guessed only as a fallback
+const SEASON_OF = l => [['winter', 'Winter (Dec–Feb)'], ['spring', 'Spring (Mar–May)'], ['summer', 'Summer (Jun–Aug)'], ['fall', 'Fall (Sep–Nov)']]
+  .find(([k]) => l.toLowerCase().includes(k))?.[1];
+const PERIOD_RULES = [   // [variable pattern, title (or null = season from the label, else Annual), years]
+  [/^change__narw_density/, null, 'Change 2010–2019 vs 2003–2009 (model eras)'],
+  [/^speedzones__risk_outside_active_sma_annual$/, 'Annual', 'Whales 2010–2019 · traffic 2025'],
+  [/^ais_2025_mean_transits/, 'Annual mean', 'AIS 2025'],
+  [/^cumulative__stressor_vessel_traffic/, 'Annual', 'AIS 2025'],
+  [/^cumulative__stressor_fixed_gear|^cumulative__fishing_.*landings/, 'Annual average', 'Landings 2020–2024'],
+  [/^speedzones__sma_fraction|^cumulative__fishing_gear_coverage|^cumulative__stressor_wind|^covariates__/, 'Fixed', 'no time period'],
+  [/^temperature__.*_annual_change_/, 'Change between eras', '2010–2020 vs 2003–2010'],
+  [/^temperature__.*_trend_2004_2026/, 'Trend per decade', '2004–2026'],
+  [/^temperature__.*_recent_change_/, 'Recent change', 'WY2021–2026 vs WY2011–2020'],
+  [/^temperature__.*_annual_2010_2020_mean/, 'Annual mean', '2010–2020'],
+  [/^sdm__/, null, 'SDM v1'],
+];
+function gridPeriod(v, label, per) {
+  if (/^wy\d{4}$/.test(per)) return ['Water year ' + per.slice(2), 'Oct–Sep'];
+  const r = PERIOD_RULES.find(([re]) => re.test(v));
+  if (r) return [r[1] || SEASON_OF(label) || 'Annual', r[2]];
+  const yrs = layerYears(v);
+  if (SEASON_OF(label)) return [SEASON_OF(label), yrs];
+  if (per === 'annual' || /annual/i.test(label)) return ['Annual', yrs];
+  return ['Whole period', yrs];
+}
+function updateBadge() {               // the time shown on the map: the grid layer's month or period, and the sightings' month
   const b = document.getElementById('monthbadge'); if (!b) return;
-  const gridMonth = monthly() && MONTHS.includes(document.getElementById('period').value), obsMonth = obsOn() && T.only;
-  b.style.display = gridMonth || obsMonth ? 'block' : 'none';   // the stylesheet hides it by default
-  b.textContent = FULL_MONTH[T.m - 1];
-  const yrs = gridMonth ? layerYears(current()[1]) : '';
-  const sub = document.createElement('small');
-  sub.textContent = !gridMonth || !yrs ? 'All years' : obsMonth ? `${yrs} · sightings all years` : yrs;
-  b.appendChild(sub);
+  const per = document.getElementById('period').value, [label, v] = current();
+  const gridMonth = monthly() && MONTHS.includes(per), obsMonth = obsOn() && T.only;
+  b.style.display = 'block';                                     // the stylesheet hides it until the first update
+  const line = (t, cls) => { const e = document.createElement(cls ? 'small' : 'span'); e.textContent = t; if (cls) e.className = cls; b.appendChild(e); };
+  b.textContent = '';
+  if (gridMonth) {
+    const yrs = layerYears(v);
+    line(FULL_MONTH[T.m - 1]); line(!yrs ? 'All years' : obsMonth ? `${yrs} · sightings all years` : yrs, 'sub');
+  } else {
+    const [title, yrs] = gridPeriod(v, label, per);
+    line(title); if (yrs) line(yrs, 'sub');
+    if (obsMonth) line(`Sightings: ${FULL_MONTH[T.m - 1]}, all years`, 'obs');
+  }
 }
 function setShow(v) {                   // sightings: 'all' months, the slider's 'month', or 'trail' (+ the two months before it)
   T.only = v !== 'all'; T.trail = v === 'trail';
@@ -433,7 +464,7 @@ function updateTimeNote() {
     : (obsOn() ? 'This grid layer has no monthly values; the slider moves the sightings only.' : 'This grid layer has no monthly values.');
   updateBadge();
 }
-function applySightings() {                       // month colours always; optionally only the slider's month (+ two fainter before it)
+function applySightings() {                       // month colors always; optionally only the slider's month (+ two fainter before it)
   if (!map.getLayer('obs')) return;
   const base = ['==', ['get', 'source_group'], 'survey/other'];
   const prev = k => ((T.m - 1 - k + 12) % 12) + 1;
@@ -515,7 +546,7 @@ async function initTime() {
     const l = document.createElement('label'), i = document.createElement('input'); i.type = 'radio'; i.name = 'obs-show'; i.value = v; i.checked = v === 'all';
     i.onchange = () => setShow(v); l.append(i, ' ' + text); show.appendChild(l); });
   const note = document.createElement('p'); note.className = 'note';
-  note.textContent = `Colour = month of the record (${total.toLocaleString()} survey records` + (byM.none ? `; grey = no month, ${byM.none.toLocaleString()}` : '') +
+  note.textContent = `Color = month of the record (${total.toLocaleString()} survey records` + (byM.none ? `; gray = no month, ${byM.none.toLocaleString()}` : '') +
     '). Records show where surveys looked as well as where whales were.';
   leg.append(bars, labs, show, note);
   row.after(leg);
