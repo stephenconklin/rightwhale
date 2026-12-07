@@ -46,15 +46,16 @@ Storage use: 47 + 150 = **197 / 200 GB** free allowance. VCNs: **1 / 2**.
 | `/etc/containerd/config.toml` | first line `root = "/srv/rightwhale/containerd"` (backup `config.toml.bak`). Needed because Docker 29 stores **images** in containerd's snapshotter (`driver-type: io.containerd.snapshotter.v1`), not in data-root. Old `/var/lib/containerd` removed. |
 | systemd drop-ins | `/etc/systemd/system/docker.service.d/override.conf` and `.../containerd.service.d/override.conf`: `[Unit] RequiresMountsFor=/srv/rightwhale` |
 | VM firewall (iptables) | ACCEPT TCP 22, TCP 80, TCP 443, UDP 443 above Oracle's REJECT rule; saved with `netfilter-persistent` |
+| Dashboard | deployed 2026-12-07 by `infra/oci/deploy.sh` (section 8): repo at `/srv/rightwhale/app` (read-only deploy key `~/.ssh/rightwhale_deploy`), server-only `infra/.env` (own passwords, mode 600), COGs in `app/Data/cogs`, database dumps in `/srv/rightwhale/dumps`; live at **https://rightwhale.conklingeospatial.com/** (Let's Encrypt certificate, renewed by Caddy) |
 | Verified | reboot test passed (volume and Docker storage come back); http://129.159.176.123 reached an nginx test container |
 
 Checks: `df -h / /srv/rightwhale`, `docker info | grep "Docker Root Dir"`, `sudo containerd config dump | grep ^root`, `sudo iptables -L INPUT -n --line-numbers`.
 
 ### To do
-- First deploy: `infra/oci/deploy.sh --dry-run`, then `infra/oci/deploy.sh` (section 8). Images checked: all five have linux/arm64 builds (2026-12-07).
 - Run `oci_inventory.sh` once and paste the missing OCIDs into the table above.
 - Optional: restrict SSH (TCP 22) to the home IP; delete the unused `rightwhale-data` stack.
-- Before going public: section 7.
+- The site is reachable by anyone with the address: finish section 7 (licence check first) before sharing it.
+- After a reboot test with the stack running, confirm the containers come back (`restart: unless-stopped`).
 
 ---
 
@@ -154,6 +155,7 @@ Skip: Autonomous Database, HeatWave, NoSQL (not PostGIS); AMD micro VMs (1 GB); 
 10. **ARM images:** the server is arm64. `postgis/postgis` has long been amd64-only (docker-postgis issue #216); the Compose file already uses multi-arch `imresamu/postgis`. Check any new image with `docker buildx imagetools inspect <image>` for `linux/arm64`; a digest pin must point at a multi-arch index or an arm64 manifest.
 11. **Oracle's Ubuntu firewall** rejects everything but SSH; ports must be opened in **both** the security list and iptables.
 12. **Cost estimate** on the create page (e.g. $2/month boot volume) is list price; Always Free usage bills $0. Check Billing → Cost Analysis.
+13. **First deploy (2026-12-07):** the first real run of `deploy.sh` stopped at its first line because `LOG=…$([[ $DRY -eq 1 ]] && echo _dryrun)` returns 1 under `set -e` when not a dry run (dry runs never hit it); fixed in c8ecad6. The second run deployed everything in about 6 minutes: dump 160 MB (2.7 GB database), restore 45 s, all checks passed.
 
 ---
 

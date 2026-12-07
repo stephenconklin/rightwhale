@@ -10,7 +10,7 @@
 1. **Findings write-up** (ROADMAP phase 6.1): pick 4–6 results, draft text with numbers taken from the dashboard and its data downloads, add maps and charts.
 2. **Demo script** (6.2) and a screen recording.
 3. Figures 1–5: re-export where results changed (s22).
-4. Hosting (6.4): the Oracle Cloud server is ready (HOSTING_OCI.md). Next: on the server `git clone` the repo into /srv/rightwhale, `docker compose --profile dashboard pull` + `build` (confirms arm64), copy the COGs, `pg_dump` on the Mac and `pg_restore` on the server, then Caddy on a domain with HTTPS and Cloudflare; licence pass before anything is public.
+4. Hosting (6.4): **live at https://rightwhale.conklingeospatial.com/** (Oracle Cloud, deployed 2026-12-07). To update after a change: commit, push, `infra/oci/deploy.sh` (`--dry-run` first; HOSTING_OCI.md section 8). Remaining: licence check (before sharing the link), Cloudflare proxy (add its IP ranges to Caddy's `trusted_proxies` first), restrict SSH, monitoring alarm, `pg_dump` backups to Object Storage.
 
 ## Health checks (run before a demo)
 ```
@@ -26,7 +26,7 @@ Last full verification: see `Data/_verify/full_verify_2026-12-06.log` and the 20
 | Plan | Documents/ROADMAP.md (also in the claude.ai Project) |
 | Area analysis spec, method, checks | Documents/AREA_ANALYSIS.md |
 | Dashboard | Documents/DASHBOARD.md; code in infra/api |
-| Oracle Cloud server | Documents/HOSTING_OCI.md; rebuild scripts in infra/oci/; `ssh ubuntu@129.159.176.123` |
+| Oracle Cloud server | Documents/HOSTING_OCI.md; rebuild scripts and `deploy.sh` in infra/oci/; `ssh ubuntu@129.159.176.123`; https://rightwhale.conklingeospatial.com/ |
 | Database | Documents/DATABASE.md; sql/ |
 | Data sources / gaps / requests | Documents/DATA_SOURCES.md, DATA_GAPS.md, DATA_REQUESTS.md |
 | Problems found and fixed | Documents/QA_LOG.md |

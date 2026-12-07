@@ -12,6 +12,7 @@ open http://localhost:8080                           # the dashboard
 docker compose --profile dashboard stop              # stop (data stays in the db volume)
 ngrok http 8080                                      # share a temporary public link (needs an ngrok account)
 ```
+**Hosted copy:** https://rightwhale.conklingeospatial.com/ (Oracle Cloud server, since 2026-12-07). Update it after a change with `infra/oci/deploy.sh` (commit and push first; HOSTING_OCI.md section 8).
 Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<variable>` to open a grid layer (e.g. `/?layer=sdm__sdm_suitability_tg_summer_jja`), `/?ov=inat,obs` to switch overlays on, `/?area=<id>` to open a ready-made area (e.g. `/?area=sma:cape-cod-bay`) and `/?g=<shape>` for a drawn one (the area tools write these links). The map position is kept in the URL (`#zoom/lat/lon`).
 
 ## Architecture
