@@ -13,14 +13,14 @@ Three requests close the most important gaps in DATA_GAPS.md (G3, G4, G5/G6). Ea
 >
 > **Requester:** Stephen Conklin, [GIS Certificate student, Fort Lewis College; Research Collaborator, UMCES GCE-SCIPE (NASA BioSCape)], Durango, CO.
 >
-> **Purpose:** I am learning species distribution modelling as part of a vessel-strike risk analysis built with open data (Duke MGEL density model v12.2, MarineCadastre AIS, NOAA and DFO management layers). Presence-only records (OBIS) are strongly effort-biased. I would like to fit a presence–absence or count model with survey effort, and to compare it with the Duke model in U.S. waters.
+> **Purpose:** I am learning species distribution modeling as part of a vessel-strike risk analysis built with open data (Duke MGEL density model v12.2, MarineCadastre AIS, NOAA and DFO management layers). Presence-only records (OBIS) are strongly effort-biased. I would like to fit a presence–absence or count model with survey effort, and to compare it with the Duke model in U.S. waters.
 >
 > **Data requested:** Sightings Database records with the survey and effort fields needed to reconstruct effort (platform, survey/leg identifiers, on/off effort, positions and times, sea state/visibility where recorded):
 > - right whale sightings, and sightings of all other species from the same surveys (to identify surveyed areas without right whales)
 > - area: 72°W–58°W, 40°N–51°N (Gulf of Maine, Georges Bank, southern New England, Scotian Shelf, Gulf of St. Lawrence)
 > - years: 2003–present
 >
-> **Use and display:** analysis on my own computer. Any public display (a web dashboard) would show only derived products: model predictions and effort or sightings summarised to 5 km cells and months. No raw records or individual positions would be shown, and the data would not be redistributed. The Consortium and the contributing data holders will be cited as the Consortium specifies. I will follow any conditions in the Data Access Protocol, including review of products before publication if required.
+> **Use and display:** analysis on my own computer. Any public display (a web dashboard) would show only derived products: model predictions and effort or sightings summarized to 5 km cells and months. No raw records or individual positions would be shown, and the data would not be redistributed. The Consortium and the contributing data holders will be cited as the Consortium specifies. I will follow any conditions in the Data Access Protocol, including review of products before publication if required.
 >
 > **Contact:** [email], [phone]
 

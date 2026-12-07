@@ -42,11 +42,11 @@ These are places where the data we wanted was not available, could not be downlo
   - The separation zone was digitized from the scanned NOAA historical chart 13267 (Dec 2004 edition, 1:80,000), georeferenced to graticule lines with RMS 2.65 m.
   - The digitized line matches the 1 nmi zone width within about 5%.
   - The eastern end runs off the chart edge and is assumed to join the current southbound leg.
-- **Uncertainty:** probably tens of metres on the centreline (Hausdorff 56 m between the two digitizing methods). The bigger uncertainty is the assumed eastern continuation.
+- **Uncertainty:** probably tens of meters on the centerline (Hausdorff 56 m between the two digitizing methods). The bigger uncertainty is the assumed eastern continuation.
 - **Research, 2026-12-05:**
   - **CFR:** the Boston TSS was only written into 33 CFR 167.75–.77 in December 2010 (75 FR 77534). The 2006 CFR has no coordinates for it.
   - **2006 U.S. proposal to the IMO (NAV 52/3):** gives the post-2007 scheme in NAD83 but not the pre-2007 scheme. It says the precautionary area (radius **5 nmi** then; 6.17 nmi in today's CFR) was unchanged in 2007.
-  - **Check against the chart:** the digitized band's first full-width section is 4.45 nmi from the centre, consistent with a charted 5-nmi circle.
+  - **Check against the chart:** the digitized band's first full-width section is 4.45 nmi from the center, consistent with a charted 5-nmi circle.
   - **Method unchanged:** both schemes stay clipped at 6.17 nmi so the corridors compare the same stretch of route.
   - **Remaining source for the original (1973) coordinates:** IMO *Ships' Routeing* (editions before 2007) or IMO circulars of that era. These are not free online; a library or IMO request is needed.
 - **To close (original plan, superseded):**
@@ -83,10 +83,10 @@ These are places where the data we wanted was not available, could not be downlo
 - **Wanted:** GIS polygons of the important habitat and potential feeding habitat in Ratelle et al. (2025), DFO CSAS Res. Doc. 2025/059.
 - **Problem:** the report publishes them only as a map figure (Fig. 33).
 - **Used instead:**
-  - The figure was georeferenced (residuals ≤ 0.3 km; pixel about 1.3 km) and the polygons digitized by colour.
+  - The figure was georeferenced (residuals ≤ 0.3 km; pixel about 1.3 km) and the polygons digitized by color.
   - They were refined to the 40–350 m isobaths, the depth band the report uses to define them.
   - Check against official Canadian critical habitat: centroids within 0.7–3.5 km.
-  - The layer is labelled **unofficial** everywhere.
+  - The layer is labeled **unofficial** everywhere.
 - **To close:**
   - Request the polygons from the authors or DFO Science (Maritimes Region).
   - Watch open.canada.ca and the DFO SARA critical habitat service. If the areas are designated under SARA, official polygons will follow.

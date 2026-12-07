@@ -48,7 +48,7 @@ Records dropped (`sdm_uncertainty_filter.csv`):
 ## 3. Model
 - **Form:** MaxEnt in its maxnet form, which is a penalised logistic regression of presences against background.
   - Presences are weighted so that both classes carry equal total weight.
-  - Features are linear and quadratic terms of standardised covariates.
+  - Features are linear and quadratic terms of standardized covariates.
   - Ridge penalty λ = 1e-3.
   - Fitted with SciPy L-BFGS and an analytic gradient.
 - **Why not `maxnet`/`elapid`?** Writing the likelihood out keeps every step visible, and the model is small enough. Hinge and product features (maxnet defaults) are left for v2.
@@ -77,7 +77,7 @@ Numbers are after the 5 km location filter (section 2a) and after the 2026-12-06
 4. **Agreement with Duke is not the goal metric.**
    - The random model correlates better with Duke density (spring 0.78 vs 0.60), because Duke density is itself largely a shelf-vs-offshore pattern.
    - The target-group model removes most of that shared shelf signal and keeps the contrast with other whales. A higher correlation here partly rewards the bias.
-5. **Coefficients** (`sdm_coefficients.csv`, standardised):
+5. **Coefficients** (`sdm_coefficients.csv`, standardized):
    - Target-group: strong negative SST effect (linear −0.76, quadratic −0.37); right-whale records sit in colder surface water than other baleen whales. Mildly positive for deeper water within the shelf.
    - Random: strongly negative for depth (shallow shelf) and negative for SST. This is the "shelf vs ocean" signal again.
 6. **The 2010s shift is visible in the data.**

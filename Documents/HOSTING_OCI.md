@@ -54,7 +54,7 @@ Checks: `df -h / /srv/rightwhale`, `docker info | grep "Docker Root Dir"`, `sudo
 ### To do
 - Run `oci_inventory.sh` once and paste the missing OCIDs into the table above.
 - Optional: restrict SSH (TCP 22) to the home IP; delete the unused `rightwhale-data` stack.
-- The site is reachable by anyone with the address: finish section 7 (licence check first) before sharing it.
+- The site is reachable by anyone with the address: finish section 7 (license check first) before sharing it.
 - After a reboot test with the stack running, confirm the containers come back (`restart: unless-stopped`).
 
 ---
@@ -150,7 +150,7 @@ Skip: Autonomous Database, HeatWave, NoSQL (not PostGIS); AMD micro VMs (1 GB); 
 5. **First volume attachment came up as iSCSI** with no device path, so the disk was invisible. Detached and reattached as **Paravirtualized**; the disk appeared as `/dev/sdb` immediately.
 6. **Ephemeral → reserved IP** needs two edits: set **No public IP**, update, then **Reserved public IP**. The address changes.
 7. **Failed launches leave networks behind:** "Create new VCN" on the form and a Resource Manager Apply each created a `rightwhale-vcn`; the duplicate (`…f6vzonq`) was deleted. Always select the existing VCN. To delete a VCN: remove its route rule to the internet gateway first (otherwise 409), then Delete → scan → Delete All. VCNs can only be renamed in Cloud Shell (`oci network vcn update --vcn-id … --display-name …`).
-8. **Resource Manager "Destroy" is greyed out** after a failed first Apply; delete resources by hand.
+8. **Resource Manager "Destroy" is grayed out** after a failed first Apply; delete resources by hand.
 9. **SSH key box:** paste the `ssh-ed25519 AAAA…` line (`pbcopy < ~/.ssh/id_ed25519.pub`), not the fingerprint (`256 SHA256:…`, error `Invalid ssh public key type "256"`).
 10. **ARM images:** the server is arm64. `postgis/postgis` has long been amd64-only (docker-postgis issue #216); the Compose file already uses multi-arch `imresamu/postgis`. Check any new image with `docker buildx imagetools inspect <image>` for `linux/arm64`; a digest pin must point at a multi-arch index or an arm64 manifest.
 11. **Oracle's Ubuntu firewall** rejects everything but SSH; ports must be opened in **both** the security list and iptables.
@@ -166,7 +166,7 @@ Skip: Autonomous Database, HeatWave, NoSQL (not PostGIS); AMD micro VMs (1 GB); 
 - Recover without SSH: instance → **Run Command** (agent plugin enabled).
 
 ## 7. Before going public (ROADMAP phase 6.4)
-Rate limits, HTTPS (Caddy), no admin ports exposed, licence check (iNaturalist per-record licences, Duke model terms, Copernicus attribution), Cloudflare in front, monitoring alarm, `pg_dump` backups to Object Storage, Vulnerability Scanning on, SSH restricted.
+Rate limits, HTTPS (Caddy), no admin ports exposed, license check (iNaturalist per-record licenses, Duke model terms, Copernicus attribution), Cloudflare in front, monitoring alarm, `pg_dump` backups to Object Storage, Vulnerability Scanning on, SSH restricted.
 
 ## 8. Deploy and update: `infra/oci/deploy.sh`
 One script for the first deploy and every update, run on the Mac from the repo:

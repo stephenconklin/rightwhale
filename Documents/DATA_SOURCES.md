@@ -2,7 +2,7 @@
 
 All downloads 2026-12-04 unless noted. Raw files are kept exactly as received in `Data/raw/`.
 
-| ID | Layer | Source / provider | Version / date | Format | Native CRS | Licence / use | Local path |
+| ID | Layer | Source / provider | Version / date | Format | Native CRS | License / use | Local path |
 |---|---|---|---|---|---|---|---|
 | D01 | NARW density, SE, CV, 5%/95% per month, eras 2003-09, 2003-19, 2010-19 | Duke MGEL, https://seamap.env.duke.edu/models/Duke/EC | v12.2 (2024-03-20); predictions same as v12 | ERDAS .img, 5 km | CetMap_NA Albers Equal Area | CC BY 4.0; cite Roberts et al. 2024 | Data/raw/duke_narw/ |
 | D02 | NARW critical habitat Units 1 and 2 | NOAA Fisheries (GARFO/SERO), ArcGIS Online item 3115892b737a447abe2affa7e773701c; InPort 65383 | 81 FR 4837, effective 2016-02-26 | Shapefile | EPSG:4326 | Public; legal boundary is 50 CFR 226.203 | Data/raw/critical_habitat/ |
@@ -22,7 +22,7 @@ All downloads 2026-12-04 unless noted. Raw files are kept exactly as received in
 | D16 | Reference: U.S. states 1:500k | U.S. Census cartographic boundary cb_2024_us_state_500k | 2024 | shp | EPSG:4269 | Public domain | Data/raw/reference |
 | D17 | U.S. EEZ and maritime boundaries | NOAA Office of Coast Survey, US_Maritime_Limits_Boundaries MapServer/3 | pulled 2026-12-04 | GeoJSON | EPSG:4326 | Public domain | Data/raw/reference |
 | D18 | DFO 2025 NARW important habitat + potential feeding habitat (UNOFFICIAL, digitized) | Ratelle et al. 2025, DFO CSAS Res. Doc. 2025/059, Fig. 33 | report Oct 2025 | digitized polygons | EPSG:4326 source figure | Open Government Licence - Canada (report); polygons are a derivative | rightwhale.gpkg: dfo_2025_important_habitat_digitized |
-| D19 | GLORYS12V1 monthly bottom temperature (bottomT) and surface potential temperature (thetao 0.5 m) | Copernicus Marine Service, GLOBAL_MULTIYEAR_PHY_001_030, dataset cmems_mod_glo_phy_my_0.083deg_P1M-m, version 202311 | 2003-2020, extended 2021-01 to 2026-09 on 2026-12-04 (series now runs to Sep 2026) | netCDF | EPSG:4326, 1/12 deg | Copernicus Marine licence (free, attribution) | Data/raw/glorys/ |
+| D19 | GLORYS12V1 monthly bottom temperature (bottomT) and surface potential temperature (thetao 0.5 m) | Copernicus Marine Service, GLOBAL_MULTIYEAR_PHY_001_030, dataset cmems_mod_glo_phy_my_0.083deg_P1M-m, version 202311 | 2003-2020, extended 2021-01 to 2026-09 on 2026-12-04 (series now runs to Sep 2026) | netCDF | EPSG:4326, 1/12 deg | Copernicus Marine license (free, attribution) | Data/raw/glorys/ |
 | D20 | NOAA NEFSC bias-corrected bottom temperature | du Pontavice et al. 2023 (doi:10.1016/j.pocean.2022.102948), ERDDAP comet.nefsc.noaa.gov duPontavice_bottom_temp | daily 2003-2020 | netCDF | EPSG:4326, 1/12 deg | Free use, not for legal use | Data/raw/nefsc_bottom_temp/ |
 | D21 | U.S. Seasonal Management Areas (speed rule, 50 CFR 224.105), with active dates | NOAA Fisheries OPR feature service Seasonal_Management_Areas/FeatureServer/3 (InPort 70994) | last edit 2026-10-27; pulled 2026-12-04; 10 areas | GeoJSON | EPSG:4326 | Public | Data/raw/speed_zones/noaa_sma_opr.geojson |
 | D22 | Canada 2026 vessel speed and navigation zones, Gulf of St. Lawrence (static zones, dynamic shipping zones A-E, SMA-1/2, Shediac Valley restricted area) | Interim Order for the Protection of North Atlantic Right Whales in the Gulf of St. Lawrence, 2026, Canada Gazette Part I, 25 Apr 2026, Schedule Parts 1-4 (coordinates typed into Scripts/speed_zones.py); active dates from Transport Canada notice of 22 Apr 2026. The DFO GPX copy and tc.canada.ca time out from this network. | 2026 order | coordinates in legal text | EPSG:4326 (NAD83 assumed equal at this scale) | Open Government Licence - Canada | Data/raw/speed_zones/gazette_2026-04-25.html |
@@ -48,7 +48,7 @@ All downloads 2026-12-04 unless noted. Raw files are kept exactly as received in
 | P03 | AIS mean transits on 5 km grid | D04 | Data/processed/ais_2025_mean_transits_5km.tif |
 | P04 | Monthly + annual relative strike risk | D01 + P03 | Data/processed/risk/ ; summary Data/processed/risk_index_monthly_action_area.csv |
 | P05 | Georeferenced chart 13267 (2004) | D10 | Data/processed/chart_13267_2004_georef_epsg3395.tif |
-| P06 | Boston TSS centrelines and 5-nmi corridors, pre-2007 vs current | D10 + 33 CFR 167.77 | rightwhale.gpkg: boston_tss_centerlines, boston_tss_corridors |
+| P06 | Boston TSS centerlines and 5-nmi corridors, pre-2007 vs current | D10 + 33 CFR 167.77 | rightwhale.gpkg: boston_tss_centerlines, boston_tss_corridors |
 | P07 | Boston TSS exposure comparison | D01 + P06 | Data/processed/boston_tss_exposure_comparison.csv |
 | P08 | Stressor rasters (vessel, fixed gear, wind) 0-1 | D04, D09, D07 | Data/processed/cumulative/ |
 | P09 | Cumulative index monthly/annual + sensitivity | D01 + P08 | Data/processed/cumulative/ |

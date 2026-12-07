@@ -30,7 +30,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 - **Area bar** (above the tabs, every tab): pick, click or draw an area (see "Area box above the tabs").
 - **Map** (current state, 2026-12-06; the sections below record how it grew):
   - **56 grid layers** in six groups: Whales (10), Strike risk (9), Vessel traffic and speed (9), Cumulative index (9), Temperature (GLORYS12) (8; with significance fading), Habitat and SDM (11).
-  - Period picker; colour classes are quantiles of non-zero values above 0.1% of the maximum, or a diverging scale centred on 0.
+  - Period picker; color classes are quantiles of non-zero values above 0.1% of the maximum, or a diverging scale centered on 0.
   - **17 overlays, plus 2 source images and a labels switch, in five collapsible groups** (with open/closed chevrons and counts). Hand-made layers carry an **unofficial** tag.
   - Labels for states/provinces, places, seafloor features and overlay polygons.
 - **Charts:**
@@ -38,7 +38,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
   - Share of risk inside active SMAs: plain and speed-weighted.
   - Speed-zone compliance 2008–2026 for any SMA (NOAA metrics).
   - SDM v1 response curves.
-- **Scenario:** sliders for the cumulative-index stressor weights, applied to the selected area (default: all modelled waters) and compared with the default weights.
+- **Scenario:** sliders for the cumulative-index stressor weights, applied to the selected area (default: all modeled waters) and compared with the default weights.
 - **Area results:** see "Area analysis" below.
 - **About:** caveats and the database load history.
 
@@ -48,7 +48,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 | Endpoint | Returns |
 |---|---|
 | health, layers | Current vintage (latest successful load in `catalog.runs`); grid variables and their periods |
-| layer_stats, layer_cog | Colour breaks; COG path for the raster view |
+| layer_stats, layer_cog | Color breaks; COG path for the raster view |
 | cell, cell_at | One cell's values across periods |
 | sma_coverage, compliance, ch_units, sdm_response | Chart data |
 | runs | Load history: run id, times, vintage, status (no commits or notes) |
@@ -65,14 +65,14 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 - **Access control:** none by decision (code review SEC-06, 2026-12-06): anyone with the ngrok link can use the dashboard. Stop ngrok after a demo.
 - **HTTPS:** on a server, put Caddy on a real domain (it obtains TLS certificates automatically) and keep port 5433 closed.
 - **Content:** the OBIS layer shows individual sighting points (public data, CC BY/CC0 by dataset). NARWC data, if obtained, must only be shown aggregated (DATA_REQUESTS.md).
-- **Licences:** credit the sources on the page: Duke MGEL (CC BY 4.0), MarineCadastre, DFO (OGL-Canada), Copernicus Marine, GEBCO, NOAA.
+- **Licenses:** credit the sources on the page: Duke MGEL (CC BY 4.0), MarineCadastre, DFO (OGL-Canada), Copernicus Marine, GEBCO, NOAA.
 
 ## Community sightings (iNaturalist)
 - **Source:** `web.inat_sightings`, built from `obs.sightings_inat` (pulled by s40b).
 - **Licensing:** only Creative Commons-licensed observations are published; all-rights-reserved ones are left out.
 - **Coarse locations:** records whose stated accuracy is over 50 km (10, 58–610 km) or missing (2) are left out; 322 are shown.
 - **Display:** each circle uses the record's public positional accuracy (~28 km), because iNaturalist obscures locations of this Critically Endangered species. The positions must not be refined.
-- **Popup:** shows the date, observer, licence and a link to the observation, which gives the attribution CC-BY and CC-BY-NC require.
+- **Popup:** shows the date, observer, license and a link to the observation, which gives the attribution CC-BY and CC-BY-NC require.
 - **Separation:** the OBIS overlay now shows survey records only (`source_group = survey/other`), so iNaturalist, Happywhale and acoustic records are not drawn twice or at false precision.
 
 ## Labels and boundaries
@@ -86,7 +86,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
   | `web.label_undersea` | GEBCO/IHO undersea feature names (D12), skipping names already hand-placed | 53 |
   | `web.label_zones` | one label per overlay polygon: wind 46, seafloor features 28, survey 17, SMAs 10, Canadian zones 10, DMA 7, shipping 7, proposed zones 5, critical habitat 4, DFO habitat 2 + 2, Boston TSS 2 | 140 |
 
-  Polygon labels sit at the centre of the polygon's largest inscribed circle (`web.label_point`, computed in CetMap_NA).
+  Polygon labels sit at the center of the polygon's largest inscribed circle (`web.label_point`, computed in CetMap_NA).
 - **Visibility:**
   - Polygon labels follow their overlay's checkbox.
   - The "Place names, states/provinces, seafloor names" checkbox switches the other labels and the boundary lines.
@@ -111,7 +111,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 
 ## Added 2026-12-05, late evening (first pass, to refine later)
 - **Model uncertainty:** grid layers `duke_cv_2010_2019` and `duke_cv_2003_2009` (Duke coefficient of variation, monthly; s30), with COGs in `duke/` (s31).
-- **Significance fading:** for the bottom and surface temperature change (2010–20 minus 2003–10) and trend (WY2004–26) layers, a checkbox greys out cells with p ≥ 0.05. It is drawn by TiTiler from the p-value COG (`PMASK` in index.html).
+- **Significance fading:** for the bottom and surface temperature change (2010–20 minus 2003–10) and trend (WY2004–26) layers, a checkbox grays out cells with p ≥ 0.05. It is drawn by TiTiler from the p-value COG (`PMASK` in index.html).
   - Era change uses the Welch t-test p-values (8 km range grid); the trend uses the OLS trend p-values with effective n (5 km grid).
   - There is no multiple-testing correction yet (a possible refinement: false discovery rate).
   - The recent-change layers have no p-value, so the checkbox is hidden for them.
@@ -133,9 +133,9 @@ The overlays are in four collapsible groups (`GROUPS` in static/index.js); whale
 3. **Science and analysis areas:** DFO habitat as digitized, with *Source image: DFO Fig. 33* beneath; DFO isobath-refined; Duke model footprint. (The action area and temperature regions were removed on 2026-12-06.)
 4. **Reference:** place names/boundaries, contours, seafloor lines/areas, EEZ.
 
-**Whale observations** (own section between the grid layer and the overlays): OBIS survey records coloured by month, with their month tools; NEFSC aerial survey design (planned transect lines; click a line for its survey block and planned miles; an invisible 10 px line takes the clicks); iNaturalist.
+**Whale observations** (own section between the grid layer and the overlays): OBIS survey records colored by month, with their month tools; NEFSC aerial survey design (planned transect lines; click a line for its survey block and planned miles; an invisible 10 px line takes the clicks); iNaturalist.
 
-**Symbols and descriptions (2026-12-07):** every overlay row has a small symbol drawn from the layer's own paint settings (`swatch()` in index.js: line colour, width and dashes; circles; the month colours for OBIS; "Aa" for place names), so the panel works as the legend. Layers that are not self-explanatory (OBIS, survey design, Duke footprint, both DFO versions, seafloor features) have an ⓘ and a one-line description on hover (`OV_DESC`).
+**Symbols and descriptions (2026-12-07):** every overlay row has a small symbol drawn from the layer's own paint settings (`swatch()` in index.js: line color, width and dashes; circles; the month colors for OBIS; "Aa" for place names), so the panel works as the legend. Layers that are not self-explanatory (OBIS, survey design, Duke footprint, both DFO versions, seafloor features) have an ⓘ and a one-line description on hover (`OV_DESC`).
 
 How the panel behaves:
 - A source image sits under the layer that was digitized from it (`SOURCE_IMG`), indented with a connecting line.
@@ -146,25 +146,25 @@ How the panel behaves:
 
 ## Month slider and sightings by month (2026-12-07)
 - **Month slider** (under Period): Jan–Dec with ▶ Play. It sets the month of a monthly grid layer (whale density, risk, traffic, cumulative index) and of the OBIS sightings; the Period menu and the slider stay in step, a monthly layer opens on the slider's month, and the link carries `?month=MM`. Play steps a month about every 2.5 s, loops, and waits for each month's tiles instead of flashing blank; the next month's raster tiles are fetched during the pause (below zoom 7), and class statistics and COG lookups are asked once per page.
-- **Grid layer colour scale** (monthly grid layers only; the sightings keep their month colours): *same for every month* (default; classes from all 12 months pooled, `/api/layer_stats?…&pool=months`, so a colour means the same value in every month and September looks pale) or *fitted to this month* (classes per month, as before: detail within a month, but colours do not compare across months). Was a tick box until 2026-12-07 afternoon; its effect was hard to see, so it became a labelled choice.
+- **Grid layer color scale** (monthly grid layers only; the sightings keep their month colors): *same for every month* (default; classes from all 12 months pooled, `/api/layer_stats?…&pool=months`, so a color means the same value in every month and September looks pale) or *fitted to this month* (classes per month, as before: detail within a month, but colors do not compare across months). Was a tick box until 2026-12-07 afternoon; its effect was hard to see, so it became a labeled choice.
 - **Time badge** at the map's top left, always shown: the grid layer's time period in large type and its years in small gray below.
   - Monthly layers: the full month name (*March*) with the layer's years (*Model average 2010–2019*, *AIS 2025*, *Whales 2010–2019 · traffic 2025*; `layerYears()` in index.js), plus *sightings all years* when the sightings show that month too.
   - Other layers (`PERIOD_RULES` / `gridPeriod()`): *Annual* or *Annual mean* / *Annual average* (risk sums, AIS 2025 mean, landings 2020–2024), a season (*Winter (Dec–Feb)*; density-change and SDM layers), *Change between eras*, *Trend per decade*, *Recent change* (temperature), or *Fixed / no time period* (depth, slope, SMA share, coverage, wind stressor).
   - When the grid layer is not monthly but the sightings show one month, a line below adds *Sightings: March, all years*.
 - **Annual or static grid layers:** the slider then moves the sightings only, and says so.
-- **OBIS sightings coloured by month**, Figure 1's palette (Scripts/style_sightings.py; grey = no month), with a thin dark outline so they show on the orange ramps. Under the OBIS checkbox, while it is on: a 12-bar chart of records per month in the same colours (`/api/sighting_months`; click a bar for that month), and **Show: All months / The slider's month / The slider's month + the two before it, fainter** (a trail; the current month is drawn on top), with the note that records show survey effort as well as whales. Play switches to *The slider's month*; *All months* brings every record back.
+- **OBIS sightings colored by month**, Figure 1's palette (Scripts/style_sightings.py; gray = no month), with a thin dark outline so they show on the orange ramps. Under the OBIS checkbox, while it is on: a 12-bar chart of records per month in the same colors (`/api/sighting_months`; click a bar for that month), and **Show: All months / The slider's month / The slider's month + the two before it, fainter** (a trail; the current month is drawn on top), with the note that records show survey effort as well as whales. Play switches to *The slider's month*; *All months* brings every record back.
 - **Speed:** each month change rebuilds the sightings layer in MapLibre (about 1 s; 12 per-month layers were tried and were not clearly faster).
 
 ## Area analysis (pick or draw an area)
 Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALYSIS.md.
 - **Choose an area** (box at the top of the sidebar):
-  - **Picker:** 98 ready-made areas in groups (all modelled waters, shipping corridors, Boston TSS before/after, U.S. SMAs, Canada 2026 zones, critical habitat, wind leases singly or by state, DFO 2025 habitat). Only areas with a precomputed catalog row are listed.
+  - **Picker:** 98 ready-made areas in groups (all modeled waters, shipping corridors, Boston TSS before/after, U.S. SMAs, Canada 2026 zones, critical habitat, wind leases singly or by state, DFO 2025 habitat). Only areas with a precomputed catalog row are listed.
   - **Pick on map:** click a point; if several areas contain it, a list appears.
   - **Rectangle:** drag.
   - **Polygon:** click the vertices. Finish with a double-click, Enter or a click on the first point. Backspace removes the last point and Esc cancels.
   - While drawing or picking, map clicks don't open cell popups.
 - **Area card:** name, area, the two headline numbers, buttons for results, report and data.
-- **Show cells used** (tick box on the area card): draws the 5 km cells the analysis counted for the selected area, shaded by the share of each cell inside it (paler = smaller share; a cell counts by that share), under the cyan outline. The note gives the ocean area counted and the numbers of whole and partly covered cells; every counted cell is drawn. It is fetched only while ticked, follows every new selection and clears with Clear. For all modelled waters it says every model cell is counted rather than drawing 41,799 cells.
+- **Show cells used** (tick box on the area card): draws the 5 km cells the analysis counted for the selected area, shaded by the share of each cell inside it (paler = smaller share; a cell counts by that share), under the cyan outline. The note gives the ocean area counted and the numbers of whole and partly covered cells; every counted cell is drawn. It is fetched only while ticked, follows every new selection and clears with Clear. For all modeled waters it says every model cell is counted rather than drawing 41,799 cells.
 - **Area results tab:** summary sentences, rank among the ready-made areas, key numbers, monthly charts (whales with uncertainty range, risk three ways, share in active SMAs, vessels, cumulative index by stressor), overlap table, wind leases, sightings by year and source, environment, caveats and sources. The sidebar widens to 620 px on this tab.
 - **Scenario tab:** the stressor-weight sliders now recompute the cumulative index for the selected area.
 - **Report** (`/report?area=…` or `/report?g=…&name=…`): printable page (US Letter) with map and legend, the same sections as the tab, and a footer stating that it is a practice analysis. "Save as PDF / print" uses the browser's print dialog.
@@ -186,21 +186,21 @@ Replaces the fixed action-area chart. Definitions, method and checks: AREA_ANALY
 
 ## Fixed gear everywhere in U.S. waters (2026-12-05, late)
 - The three landings layers now cover all U.S. waters from Maine to North Carolina (step 05a), not just the example area. Canadian and southeastern U.S. cells show no value (unknown).
-- New grid layers (Cumulative index group): **range-wide cumulative index** (monthly and annual, fixed references), the three **range-wide stressors**, and **fixed-gear data coverage**. The example area's own-scaling index stayed, labelled "example area only" (superseded 2026-12-06: removed from the dashboard).
+- New grid layers (Cumulative index group): **range-wide cumulative index** (monthly and annual, fixed references), the three **range-wide stressors**, and **fixed-gear data coverage**. The example area's own-scaling index stayed, labeled "example area only" (superseded 2026-12-06: removed from the dashboard).
 - Area results: gear landings in the summary, coverage stated whenever an area is only partly covered, and "no fixed-gear data … that does not mean there is no gear" where none applies.
 
 ## Fixes 2026-12-06
-- **Scenario tab with no area chosen** (superseded later the same day: the default is now All modelled waters): it showed the example project area (and said so) instead of an empty chart. An area with no grid cells (e.g. the Canadian Gulf of St. Lawrence zones) gets a note instead of a chart. Opening `/?tab=scenario` draws it straight away.
+- **Scenario tab with no area chosen** (superseded later the same day: the default is now All modeled waters): it showed the example project area (and said so) instead of an empty chart. An area with no grid cells (e.g. the Canadian Gulf of St. Lawrence zones) gets a note instead of a chart. Opening `/?tab=scenario` draws it straight away.
 - **Map position in links:** `#zoom/lat/lon` was already applied and kept up to date. The headless test browser had made it look broken. Real bug: a link with an area (`?area=` or `?g=`) zoomed to the area and ignored its map position. Now the link's position wins when it has one (read before the map writes its own: `HASH0`), and the map still zooms to the area when it does not.
 - **Overlay groups:** a chevron shows whether each group is closed (points right) or open (points down); it applies to nested groups too. The heading shows "· n layers" when none is on, or "· k of n on".
 - **Shipping approach corridors:** 16 ready-made areas, one per port (whole 5 km cells the lanes cross), plus the Boston TSS corridors before and after 2007. Picking one switches on the shipping overlay so the lanes show inside the stepped outline. Pick-on-map lists them. See AREA_ANALYSIS.md, "Shipping approach corridors".
 - **Narrow-area caveat** for any area mostly made of partly covered cells (e.g. a single lane drawn by hand).
-- **Selected-area style:** bright cyan outline (#00e5ff, as ArcGIS Pro's selection colour) on a dark casing, with a faint cyan fill, on the map, the drawing sketch and the report map; orange was hard to see on the yellow-orange-red ramps. The report map of a shipping corridor also draws its lanes (and the Boston TSS corridors for those areas), with legend entries.
+- **Selected-area style:** bright cyan outline (#00e5ff, as ArcGIS Pro's selection color) on a dark casing, with a faint cyan fill, on the map, the drawing sketch and the report map; orange was hard to see on the yellow-orange-red ramps. The report map of a shipping corridor also draws its lanes (and the Boston TSS corridors for those areas), with legend entries.
 
 ## Example area removed (2026-12-06)
-The mock Section 7 "example project area" is gone from the dashboard: area picker, overlay, polygon label, Scenario default, the two example-area cumulative-index layers, and the unused `/api/action_area` and `/api/cumulative` endpoints. It stays in the pipeline (`science.action_area`, Figures 3–5, s02–s05 outputs) as the reference area that the tests compare the engine with. The Scenario tab now defaults to **All modelled waters** (`all:model-domain`), a ready-made area covering the whole grid, which is not ranked and not listed by pick-on-map.
+The mock Section 7 "example project area" is gone from the dashboard: area picker, overlay, polygon label, Scenario default, the two example-area cumulative-index layers, and the unused `/api/action_area` and `/api/cumulative` endpoints. It stays in the pipeline (`science.action_area`, Figures 3–5, s02–s05 outputs) as the reference area that the tests compare the engine with. The Scenario tab now defaults to **All modeled waters** (`all:model-domain`), a ready-made area covering the whole grid, which is not ranked and not listed by pick-on-map.
 
-## Temperature analysis boxes labelled as examples (2026-12-06; superseded the same day, next section)
+## Temperature analysis boxes labeled as examples (2026-12-06; superseded the same day, next section)
 The eight temperature regions are simple lon/lat boxes drawn for this project (s20, 2026-12-04), not official boundaries. On the dashboard they are now "Temperature analysis boxes (examples, not official boundaries)" with an **example** tag in the overlay list, "(example box)" on their map labels, "(example analysis box)" in the area picker, an explaining popup, a note on the About tab, and a sentence in their area results and reports. Their area ids (`region:…`) are unchanged, so old links still work.
 
 ## Temperature analysis boxes replaced by a temperature-by-year chart (2026-12-06)

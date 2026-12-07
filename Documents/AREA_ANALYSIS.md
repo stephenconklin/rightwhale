@@ -9,16 +9,16 @@ Sections 1–5 define every number (definition, units, uncertainty, "what it is 
 ## 1. Choosing an area
 | Way | Areas |
 |---|---|
-| Pick from a list | all modelled waters (the whole grid); shipping approach corridors (16 ports) and the Boston TSS corridors before/after 2007; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); DFO 2025 habitat areas (unofficial). (The eight temperature analysis boxes were offered until 2026-12-06; see section 8.) |
+| Pick from a list | all modeled waters (the whole grid); shipping approach corridors (16 ports) and the Boston TSS corridors before/after 2007; each U.S. SMA; each critical habitat unit (U.S. Units 1–2, Canada Grand Manan and Roseway basins); BOEM wind leases (single lease, or all leases in a state/region); DFO 2025 habitat areas (unofficial). (The eight temperature analysis boxes were offered until 2026-12-06; see section 8.) |
 | Click a shape on the map | any of the above while its overlay is on |
 | Draw | polygon or rectangle on the map |
 | Share | the area goes in the link (`?area=sma:cape-cod-bay`, or the drawn shape) |
 
 Limits for drawn shapes: at most 500 vertices, area 1 km² – 2,000,000 km². Self-intersecting shapes are repaired (ST_MakeValid), not refused. A shape partly or wholly outside the analysis grid is allowed: grid results cover the part on the grid, and an area entirely off the grid still gets regulatory overlap and sightings (section 8).
 
-## 2. How an area is summarised (method)
+## 2. How an area is summarized (method)
 - All results use the 5 km Duke grid (CetMap_NA, equal-area).
-- **Partial cells are weighted by the fraction of the cell inside the area** (exact intersection in the equal-area CRS). The current pipeline counts a cell only if its centre is inside; the example area's totals will change slightly (documented as a method change).
+- **Partial cells are weighted by the fraction of the cell inside the area** (exact intersection in the equal-area CRS). The current pipeline counts a cell only if its center is inside; the example area's totals will change slightly (documented as a method change).
 - **Only cells of the Duke model domain count** (`grid.cell.in_model`, about 45,200 cells) toward ocean area and coverage: the database stores grid values only there (decided 2026-12-06, review PIPE-07). Land, and ocean outside the model (offshore, eastern Scotian Shelf), count as no data. The 5 km grid does not reach the Gulf of St. Lawrence at all.
 - **Coverage is reported with every result:** ocean area, share of it inside the Duke model footprint that month, and for traffic, which AIS source applies (U.S. MarineCadastre or Canadian DFO).
 
@@ -29,7 +29,7 @@ Monthly unless noted. "Expected" always means the model's expected value, not a 
 | Result | Definition | Units | Uncertainty shown | What it is not |
 |---|---|---|---|---|
 | Expected whales | Σ density × cell ocean area × fraction inside (density per 100 km²) | animals (model expected value) | Rough bracket from summed per-cell 5th/95th percentiles (cells assumed fully correlated, so too wide), and an "independent cells" bracket (too narrow); the truth lies between | Not a count or census; months differ in model footprint |
-| Share of modelled whales | expected whales in area ÷ expected whales in the whole model domain, same month | % | as above | Not share of the population: whales outside the footprint (Gulf of St. Lawrence, most of Canada) are not in the denominator |
+| Share of modeled whales | expected whales in area ÷ expected whales in the whole model domain, same month | % | as above | Not share of the population: whales outside the footprint (Gulf of St. Lawrence, most of Canada) are not in the denominator |
 | Peak months | months with the highest expected whales | – | – | – |
 | Model uncertainty (CV) | area-weighted mean CV of cells | ratio | – | – |
 | Change since 2003–2009 | expected whales (2010–19) − (2003–09) | animals | – | Reflects distribution shift as much as population change |
@@ -53,7 +53,7 @@ Risk values are only comparable with other areas and months on this dashboard, s
 
 ### 3.4 Regulatory and management overlap (not monthly)
 - **Coverage** (% of the area's ocean area, and km²): critical habitat; each SMA, with its active dates; TSS and precautionary areas; wind leases; DMA/Slow Zones at the latest snapshot (dated).
-- **The 2022 proposed zones** are reported separately, labelled "withdrawn Jan 2025".
+- **The 2022 proposed zones** are reported separately, labeled "withdrawn Jan 2025".
 
 ### 3.5 Cumulative index
 - **Formula:** Σ cells of expected whales × (w_vessel·D_vessel + w_gear·D_gear + w_wind·D_wind).
@@ -105,7 +105,7 @@ The rules for the wording:
 | Part | File | What it does |
 |---|---|---|
 | Engine | `infra/api/area_analysis.py` | One module shared by the API and the pipeline: geometry checks, cell weights, all results, summary sentences, caveats, sources, zip contents |
-| Ready-made areas | `sql/03_dashboard.sql`: `web.analysis_areas`, 98 areas (2026-12-06): all modelled waters 1, U.S. SMAs 10, critical habitat units 4, Canada 2026 zones 10, wind leases 39, wind leases by state 12, DFO 2025 habitat 4, shipping corridors 16, Boston TSS corridors 2 | `web.mgmt_pieces`: critical habitat, SMA and wind-lease shapes cut into 7,254 pieces of ≤ 128 vertices for fast clipping |
+| Ready-made areas | `sql/03_dashboard.sql`: `web.analysis_areas`, 98 areas (2026-12-06): all modeled waters 1, U.S. SMAs 10, critical habitat units 4, Canada 2026 zones 10, wind leases 39, wind leases by state 12, DFO 2025 habitat 4, shipping corridors 16, Boston TSS corridors 2 | `web.mgmt_pieces`: critical habitat, SMA and wind-lease shapes cut into 7,254 pieces of ≤ 128 vertices for fast clipping |
 | Precomputed results | `Scripts/pipeline/s35_area_catalog.py` → `results.area_catalog` (one JSON per ready-made area; ~100 s for 98) | s35 re-computes one stored area (Cape Cod Bay SMA) and checks it equals the stored result |
 | Fixed-gear landings, region-wide | `Scripts/pipeline/s05a_fishing_regionwide.py` → `fishing_*_landings_lbs_2020_2024.tif` (now region-wide), `fishing_gear_coverage_domain.tif` | see "Fixed gear" below |
 | Fixed stressor references | `Scripts/pipeline/s05c_stressors_rangewide.py` → `stressor_*_rangewide_0to1.tif`, `stressor_rangewide_references.csv`, `cumulative_index_rangewide_month*.tif` (map layer) | vessel: 99th percentile of log1p(transits) over all 45,219 model cells; gear: 99th percentile of log1p(landings) over the cells with landings of that gear. `s05` and its outputs are unchanged |
@@ -120,7 +120,7 @@ The rules for the wording:
 ## 7. Decided (2026-12-05)
 - Cumulative stressors: fixed range-wide reference.
 - Partial cells: area-fraction weights. A cell counts only if more than a millionth of it (25 m²) is inside (`MIN_F`): below that the overlap is floating-point noise from reprojecting an edge that runs along a cell edge (port corridors gave 1–7 billionths of a cell); real overlaps start near a millionth. Before 2026-12-06 the cut-off was 1e-9, so corridors listed noise cells (Boston "444 cells" instead of 316); see QA_LOG.
-- The mock action area stays as one ready-made choice, renamed and no longer drawn by default. **Superseded 2026-12-06:** removed from the dashboard (picker, overlay, labels, Scenario default, layer list); kept in the pipeline as the reference area for the tests. "All modelled waters" (a box around the whole grid; not ranked and not offered by pick-on-map) is the Scenario default.
+- The mock action area stays as one ready-made choice, renamed and no longer drawn by default. **Superseded 2026-12-06:** removed from the dashboard (picker, overlay, labels, Scenario default, layer list); kept in the pipeline as the reference area for the tests. "All modeled waters" (a box around the whole grid; not ranked and not offered by pick-on-map) is the Scenario default.
 
 ## 8. Changes made during the build
 - **Large vessels above 10 kn inside active SMAs** uses only months when the SMA is active all month. In part-month zones the monthly AIS speeds mix the in-season and out-of-season halves; the first version showed May at 35% for Cape Cod Bay, almost all from the open second half. The whole-area figure (all months) is reported separately.
@@ -134,7 +134,7 @@ The rules for the wording:
 
 ### Fixed gear (step 05a)
 - **Source:** NOAA NMFS Fishing Footprints, 2020–2024 average landings per 500 m cell (Pot – Lobster, Pot – Other, Gillnet – Sink), from the Northeast Ocean Data map service. There is no bulk download or raster query, so values are read one point at a time with `identify`.
-- **Coverage domain (23,794 of 45,219 model cells):** cells whose centre is in the U.S. EEZ (Marine Regions), or in neither EEZ but nearer the U.S. one, north of 33.85° N (the North Carolina–South Carolina line). The data come from Greater Atlantic Region Vessel Trip Reports, so Canadian and U.S. Southeast waters are unknown, not zero. The "nearer" rule matters: the EEZ polygons start at the baselines, so Cape Cod Bay, Massachusetts Bay, Buzzards Bay and Narragansett Bay (internal waters) are in neither polygon.
+- **Coverage domain (23,794 of 45,219 model cells):** cells whose center is in the U.S. EEZ (Marine Regions), or in neither EEZ but nearer the U.S. one, north of 33.85° N (the North Carolina–South Carolina line). The data come from Greater Atlantic Region Vessel Trip Reports, so Canadian and U.S. Southeast waters are unknown, not zero. The "nearer" rule matters: the EEZ polygons start at the baselines, so Cape Cod Bay, Massachusetts Bay, Buzzards Bay and Narragansett Bay (internal waters) are in neither polygon.
 - **Sampling:** 4 points per cell (as step 05), all three layers in one request. A rendered image of the three layers (8,192 × 7,022 px, 0.0017° per pixel, dilated by one pixel) marks the 12,389 cells that contain any gear; the others are 0 without requests. 53,580 points in about 30 minutes (22–33 requests/s, 8 connections), instead of ~540,000 requests one layer at a time.
 - **Results:** landings in 9,624 cells (lobster pots), 7,718 (other pots), 3,031 (sink gillnets).
 - **Checks:**
@@ -148,7 +148,7 @@ The rules for the wording:
 - **What:** for each port (16 from Maine to Miami; the Gulf of Mexico fairway is off the grid), the traffic lanes, separation zones, precautionary areas, recommended routes and (Nantucket–Ambrose) safety fairways are grouped, and the analysis area is **every 5 km cell they cross** (interiors overlapping). Precautionary areas where two systems meet count for both (south-east of Nantucket: Boston and Nantucket–Ambrose; off Ambrose: New York and Nantucket–Ambrose).
 - **Shown as:** the stepped cell outline (the area the numbers describe), with the lanes switched on inside it. A smooth outline would not match the numbers.
 - **Checks:** s34 fails if any east-coast routing piece is in no corridor (a first version missed the three main Boston lanes, which run diagonally out of their box) and checks each corridor's area equals its cells × 25 km²; test T12.
-- **Also:** the two Boston TSS corridors (pre-2007 and current, 2.5 nmi each side of the centreline) are ready-made areas for the before/after comparison. Annual relative risk per 1,000 km²: pre-2007 256.8, current 165.6.
+- **Also:** the two Boston TSS corridors (pre-2007 and current, 2.5 nmi each side of the centerline) are ready-made areas for the before/after comparison. Annual relative risk per 1,000 km²: pre-2007 256.8, current 165.6.
 - **Narrow-area caveat:** any area (drawn ones too) with more than half of its ocean area in cells it covers by less than 98% gets a sentence saying traffic and risk may be understated (`partial_cell_share_pct`, `narrow` in the results).
 
 ### Temperature by water year (2026-12-06)
@@ -160,7 +160,7 @@ The rules for the wording:
 The checks found that the existing pipeline steps don't all count cells the same way. The engine uses exact fractions throughout. The differences are small and recorded here rather than changed in the pipeline:
 | Step | Method | Effect |
 |---|---|---|
-| s02, s03 | cell counted if its centre is inside | example-area whales differ by ≤ 0.25% (boundary cells) |
+| s02, s03 | cell counted if its center is inside | example-area whales differ by ≤ 0.25% (boundary cells) |
 | s15, s18b | 10 × 10 supersampled fractions | ≤ 0.4 index units |
 | s15 | multiplies the area fraction by the zone fraction (exact only if independent) | ≤ 0.7 pp in SMA risk shares |
 | s18 | counts a cell in an active SMA only if > 50% inside and active | part-month zones drop out: up to 1.6 pp (speed-weighted share), 1.0 pp (vessels > 10 kn) |
@@ -170,12 +170,12 @@ The checks found that the existing pipeline steps don't all count cells the same
 | Test | Check | Result |
 |---|---|---|
 | T1 | example area vs pipeline (s02, s03, s15, s18b): whales, shares, 95th percentiles, risk, SMA share; gear part of the cumulative index vs a numpy sum over s05's cells | all within rounding (≤ 0.05 whales; ≤ 0.7 pp; gear 0.016%) |
-| T2 | whole grid = 100% of modelled whales and of risk | 100.0% every month |
+| T2 | whole grid = 100% of modeled whales and of risk | 100.0% every month |
 | T3 | shape on land | no ocean cells, no grid results, clear sentence |
 | T4, T4b | Cape Cod Bay SMA vs an independent GDAL rasterisation of exact fractions | whales 0.023%; SMA risk share 0.04 pp |
 | T5 | off-grid area | overlap and sightings, empty grid results |
 | T6 | two halves of a box sum to the whole | 0.098% |
-| T7 | area-fraction vs centre counting, example area | 0.25% (boundary cells only) |
+| T7 | area-fraction vs center counting, example area | 0.25% (boundary cells only) |
 | T8 | too many vertices; too small; bow-tie shape | clear errors; bow-tie repaired |
 | T9 | summary sentences: present; "probability" never used for the risk index | 0 offending sentences |
 | T10 | whole grid SMA shares vs GDAL exact reference (risk, speed-weighted risk, vessels > 10.5 kn); vs s15/s18 as notes | ≤ 0.07 pp; notes as in section 8 |
@@ -185,7 +185,7 @@ The checks found that the existing pipeline steps don't all count cells the same
 | T10b | monthly speed-weighted risk has values in exactly the cells of plain risk, every month (review PIPE-04) | 0 cells differ |
 | T14 | Cape Cod Bay SMA: area iNaturalist count = records of the map's iNaturalist layer inside it (review API-05) | equal |
 | A17 | API for the month slider: pooled class statistics (`pool=months`) cover exactly the 12 monthly layers (n and max), an unknown pool → 400, OBIS records in all 12 months | 1/1 (2026-12-07) |
-| A16 | API: "Show cells used" lists exactly the counted cells (same number of cells; Σ fraction × 25 km² = ocean km²) for Cape Cod Bay SMA, the Boston corridor (all whole cells), CH Unit 1, a wind lease and a drawn box; all modelled waters flagged; unknown id 404; malformed shape 400 | 1/1 (2026-12-06) |
-| A1–A15 | API: list, precomputed area, area at a point, drawn area, errors (400), name sanitising, zip contents (8 files, 12 monthly rows), drawn-shape zip, report page, drawn ready-made area vs stored, all modelled waters; every ready-made area opens (A13), no overlap share above 100% (A14), 7 malformed shapes → 400 (A15) | 15/15 (2026-12-06); drawn vs stored 0.07% |
+| A16 | API: "Show cells used" lists exactly the counted cells (same number of cells; Σ fraction × 25 km² = ocean km²) for Cape Cod Bay SMA, the Boston corridor (all whole cells), CH Unit 1, a wind lease and a drawn box; all modeled waters flagged; unknown id 404; malformed shape 400 | 1/1 (2026-12-06) |
+| A1–A15 | API: list, precomputed area, area at a point, drawn area, errors (400), name sanitising, zip contents (8 files, 12 monthly rows), drawn-shape zip, report page, drawn ready-made area vs stored, all modeled waters; every ready-made area opens (A13), no overlap share above 100% (A14), 7 malformed shapes → 400 (A15) | 15/15 (2026-12-06); drawn vs stored 0.07% |
 
 Browser checks (built-in browser, 2026-12-05): picker, pick-on-map (4 choices at one point), rectangle, polygon (double-click, Enter, first point, Backspace, Esc), Area results tab, Scenario tab using the selected area, report for a ready-made area and for a drawn area (8 charts, no page errors), zip download for a drawn area.

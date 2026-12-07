@@ -50,7 +50,7 @@ python3 setup_db.py              # first time only: writes .env (random password
 ## Area analysis tables (`sql/03_dashboard.sql`, s35)
 | Object | Holds |
 |---|---|
-| `web.analysis_areas` | 98 ready-made areas: `area_id` (`kind:slug`), kind, name, group, order, geometry (4326). Kinds: all 1, sma 10, ca 10, ch 4, wind 39 (grouped by lease number), windstate 12 (state names normalised), dfo 4 (one per category and version; ids from those attributes), port 16, tss 2. The example area and the 8 temperature regions were removed 2026-12-06 |
+| `web.analysis_areas` | 98 ready-made areas: `area_id` (`kind:slug`), kind, name, group, order, geometry (4326). Kinds: all 1, sma 10, ca 10, ch 4, wind 39 (grouped by lease number), windstate 12 (state names normalized), dfo 4 (one per category and version; ids from those attributes), port 16, tss 2. The example area and the 8 temperature regions were removed 2026-12-06 |
 | `web.mgmt_pieces` | critical habitat, SMA (all and per zone, key `sma:<zone>`) and wind-lease shapes, subdivided to ≤ 128 vertices in SRID 910001 (7,254 pieces), for fast clipping |
 | `web.port_corridor_def`, `web.port_lanes`, `web.port_corridors`, view `web.v_port_lanes_unassigned` | shipping approach corridors: definitions (envelope, layers), the grouped routing pieces (with ENC fids), the whole-cell corridor polygons; unassigned pieces (should be none) |
 | `results.area_catalog` | one row per ready-made area: area and ocean km², on_grid, annual risk per 1,000 km², peak expected whales, full results (`summary` jsonb), vintage, computed_at |

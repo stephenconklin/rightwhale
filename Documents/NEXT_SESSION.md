@@ -10,7 +10,7 @@
 1. **Findings write-up** (ROADMAP phase 6.1): pick 4–6 results, draft text with numbers taken from the dashboard and its data downloads, add maps and charts.
 2. **Demo script** (6.2) and a screen recording.
 3. Figures 1–5: re-export where results changed (s22).
-4. Hosting (6.4): **live at https://rightwhale.conklingeospatial.com/** (Oracle Cloud, deployed 2026-12-07). To update after a change: commit, push, `infra/oci/deploy.sh` (`--dry-run` first; HOSTING_OCI.md section 8). Remaining: licence check (before sharing the link), Cloudflare proxy (add its IP ranges to Caddy's `trusted_proxies` first), restrict SSH, monitoring alarm, `pg_dump` backups to Object Storage.
+4. Hosting (6.4): **live at https://rightwhale.conklingeospatial.com/** (Oracle Cloud, deployed 2026-12-07). To update after a change: commit, push, `infra/oci/deploy.sh` (`--dry-run` first; HOSTING_OCI.md section 8). Remaining: license check (before sharing the link), Cloudflare proxy (add its IP ranges to Caddy's `trusted_proxies` first), restrict SSH, monitoring alarm, `pg_dump` backups to Object Storage.
 
 ## Health checks (run before a demo)
 ```

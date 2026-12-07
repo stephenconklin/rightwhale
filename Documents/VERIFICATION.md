@@ -42,7 +42,7 @@ Statuses:
 | s07a | DFO AIS sample points | – | | | | 5,265 points, as in the first pass |
 | s07 | critical habitat tables and layer | 2 | | 1 | | See below |
 | s08 | reference layers | 7 | | | | Exact |
-| s09 | DFO 2025 habitat (digitized) | 1 | | | | Colour masks: 0 pixels differ |
+| s09 | DFO 2025 habitat (digitized) | 1 | | | | Color masks: 0 pixels differ |
 | s10 | temperature eras | 62 | | 2 | 1 | All 62 grids are exact, including the p-value grids. Regional tables: see below |
 | s11 | density change | 11 | | | | Exact |
 | s12 | export styles | – | | | | 128 QML, 5 layout templates, 1 map theme |
@@ -73,14 +73,14 @@ Log: `Data/_verify/headless_full_run.log`
 **s04 Boston TSS (CLOSE ×2, DIFF ×2, NEW ×1).** The script measures chart graticule lines at sub-pixel precision, while the first pass used integer pixels.
 - The affine fit improves from RMS 2.83 m to 2.65 m, so the georeferenced chart moves by up to 9.1 Mercator units (about 6.7 m on the ground). That shift is the georeference DIFF.
 - The new GCP list is saved as `chart_13267_2004_gcps_subpixel.csv` (NEW).
-- The pre-2007 centreline moves by up to 56 m (Hausdorff) and corridor area changes by 0.5%.
+- The pre-2007 centerline moves by up to 56 m (Hausdorff) and corridor area changes by 0.5%.
 - In the exposure table, the annual reduction is 20.3% / 32.6% (2003–09 / 2010–19), against 20.4% / 32.8% in the first pass. The largest monthly change is February 2010–19, at 5.9% vs 6.1%.
 - None of these changes alters a conclusion.
 
 **s06 display basemaps (DIFF ×4).** These are the seamless 500 m regional elevation and hillshade (`_ext2`) and the 1 km range-wide elevation and hillshade.
 - The first pass warped them with GDAL's default approximate transformer. The script uses an exact transformer (`errorThreshold=0`) so that reruns are reproducible.
 - Elevation differs by 0.3–0.4 m on average, 3–5 m at the 99th percentile, and > 10 m in 0.03–0.17% of cells.
-- Hillshade differs by about 0.1 grey level on average.
+- Hillshade differs by about 0.1 gray level on average.
 - These layers are drawn only as basemaps. No analysis uses them.
 
 **s07 sightings by era (DIFF ×1).** Roseway Basin has 44 records for 1990–2009, against 45 in the first pass. All other units and the totals match. The script's de-duplication rule (rounded lon/lat to 3 decimals plus the full event date) and its intersect test differ from the first pass for one record on the polygon edge. The monthly whales and traffic table passes. Its DFO traffic columns still reuse the first-pass values because the DFO AIS service did not respond to the re-sample (see "Pending").
@@ -111,7 +111,7 @@ Log: `Data/_verify/headless_full_run.log`
   | Great South Channel | 1.28 | 1.28 |
 
 **s13 project rebuild (CLOSE ×3).** The script rebuilds the project from `RightWhaleMap/styles/manifest.json`, the QML styles and the layout templates into a separate file. It then compares that file with the open project:
-- Layer count, validity, tree order, groups, visibility, feature counts, renderers, labelling, map themes and layout item types are all identical.
+- Layer count, validity, tree order, groups, visibility, feature counts, renderers, labeling, map themes and layout item types are all identical.
 - Each layout was rendered at 60 dpi from both projects. The renders are pixel-identical to the saved `RightWhaleMap.qgz` read from disk (maximum difference 0).
 - Against the live QGIS session, 0.01–0.9% of pixels differ, for two reasons. Raster cell edges land one pixel apart (Fig 4). The scale-bar background box in the live session is 5 mm wider than it needs to be, because its width was never recalculated after the label changed (Figs 1, 2). Reloading the saved project does the same in both cases.
 
