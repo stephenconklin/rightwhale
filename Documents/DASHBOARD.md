@@ -139,7 +139,7 @@ How the panel behaves:
 - A source image sits under the layer that was digitized from it (`SOURCE_IMG`), indented with a connecting line.
 - Each heading shows how many layers are on and has a toggle-all checkbox. Toggle-all leaves source images alone; a partly-on group shows a dash.
 - A group starts open when any of its layers is on, whether by default or through `?ov=`.
-- **Default overlays (2026-12-07):** on at start: SMAs, DMA/Slow Zones, Canadian zones, critical habitat; ENC shipping layers, wind leases; OBIS sightings, NEFSC survey lines; DFO habitat (both versions), Duke footprint; place names, contours, seafloor features, EEZ. Off: 2022 proposed zones, Boston TSS corridors, iNaturalist, both source images. Set by the `visible` flag in `OVERLAYS` (`static/index.js`); `?ov=` adds layers on top.
+- **Default overlays (2026-12-07):** on at start: SMAs, DMA/Slow Zones, Canadian zones, critical habitat; ENC shipping layers, wind leases; OBIS sightings; DFO habitat (both versions), Duke footprint; place names, contours, seafloor features, EEZ. Off: 2022 proposed zones, Boston TSS corridors, iNaturalist, NEFSC survey lines (off from 2026-12-07 12:25), both source images. Set by the `visible` flag in `OVERLAYS` (`static/index.js`); `?ov=` adds layers on top.
 - The page is served with `Cache-Control: no-cache`, so browsers pick up dashboard updates on reload.
 
 ## Month slider and sightings by month (2026-12-07)

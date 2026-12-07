@@ -92,7 +92,7 @@ const OVERLAYS = [
   ['eez', 'U.S. EEZ / maritime boundary', 'ref_us_eez_maritime_boundaries', 'line', {'line-color':'#455a64','line-width':1,'line-dasharray':[1,2]}, true],
   ['contours', 'Depth contours (50–4,000 m; 200 m bold)', 'ref_depth_contours', 'line',
     {'line-color':'#5f7d8c','line-width':['match', ['get', 'elev_m'], -200, 1.2, 0.5],'line-opacity':0.7}, true],
-  ['survey', 'NEFSC aerial survey track lines (design)', 'nefsc_aerial_survey_lines', 'line', {'line-color':'#8e24aa','line-width':1,'line-dasharray':[3,1]}, true],
+  ['survey', 'NEFSC aerial survey track lines (design)', 'nefsc_aerial_survey_lines', 'line', {'line-color':'#8e24aa','line-width':1,'line-dasharray':[3,1]}, false],
   ['obs', 'OBIS sightings (survey records), coloured by month', 'sightings', 'circle', {'circle-radius':['interpolate', ['linear'], ['zoom'], 4, 2.2, 9, 4], 'circle-color': MONTH_COLOR_EXPR, 'circle-opacity':0.85,
      'circle-stroke-color':'#1a1a1a', 'circle-stroke-width':0.5, 'circle-stroke-opacity':0.6}, true, false,
     ['==', ['get', 'source_group'], 'survey/other']],
