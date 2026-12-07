@@ -165,8 +165,7 @@
       const fc = await r.json();
       if (tok !== S.cellTok) return;                     // the selection changed while this was loading
       if (!r.ok) throw new Error(fc.detail || ('error ' + r.status));
-      // cells under 0.5% inside are slivers where the area's edge runs along a cell edge (port corridors): listed, not drawn
-      const shown = (fc.features || []).filter(x => x.properties.f >= 0.005), slivers = (fc.features || []).length - shown.length;
+      const shown = fc.features || [];
       src.setData({ type: 'FeatureCollection', features: shown });
       if (fc.all_model_cells) note.textContent = 'every cell of the model domain is counted (too many to draw).';
       else if (fc.too_many) note.textContent = `${fc.n_cells.toLocaleString()} cells: too many to draw; zoom to a smaller area.`;
@@ -174,8 +173,7 @@
       else {
         const whole = shown.filter(x => x.properties.f >= 0.98).length, part = shown.length - whole;
         note.textContent = `${Math.round(fc.cells_sum * 25).toLocaleString()} km² of ocean counted: ${whole.toLocaleString()} whole cells` +
-          (part ? `, ${part.toLocaleString()} partly inside (paler = smaller share, counted by that share)` : '') +
-          (slivers ? `; ${slivers.toLocaleString()} edge slivers under 0.5% of a cell not drawn` : '') + '.';
+          (part ? `, ${part.toLocaleString()} partly inside (paler = smaller share, counted by that share)` : '') + '.';
       }
     } catch (err) { if (tok === S.cellTok) { src.setData(EMPTY); note.textContent = 'could not load the cells: ' + err.message; } }
   }

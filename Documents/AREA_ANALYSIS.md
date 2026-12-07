@@ -119,7 +119,7 @@ The rules for the wording:
 
 ## 7. Decided (2026-12-05)
 - Cumulative stressors: fixed range-wide reference.
-- Partial cells: area-fraction weights.
+- Partial cells: area-fraction weights. A cell counts only if more than a millionth of it (25 m²) is inside (`MIN_F`): below that the overlap is floating-point noise from reprojecting an edge that runs along a cell edge (port corridors gave 1–7 billionths of a cell); real overlaps start near a millionth. Before 2026-12-06 the cut-off was 1e-9, so corridors listed noise cells (Boston "444 cells" instead of 316); see QA_LOG.
 - The mock action area stays as one ready-made choice, renamed and no longer drawn by default. **Superseded 2026-12-06:** removed from the dashboard (picker, overlay, labels, Scenario default, layer list); kept in the pipeline as the reference area for the tests. "All modelled waters" (a box around the whole grid; not ranked and not offered by pick-on-map) is the Scenario default.
 
 ## 8. Changes made during the build
@@ -184,7 +184,7 @@ The checks found that the existing pipeline steps don't all count cells the same
 | T11 | fixed gear: whole-grid landings = raster sums; Roseway Basin (Canada) has no gear data and says so; example area fully covered | sums exact (0.000%); grid coverage 52.6% of ocean area; Roseway 0%; example area 100% |
 | T10b | monthly speed-weighted risk has values in exactly the cells of plain risk, every month (review PIPE-04) | 0 cells differ |
 | T14 | Cape Cod Bay SMA: area iNaturalist count = records of the map's iNaturalist layer inside it (review API-05) | equal |
-| A16 | API: "Show cells used" lists exactly the counted cells (same number of cells; Σ fraction × 25 km² = ocean km²) for Cape Cod Bay SMA, the Boston corridor (all whole cells apart from zero-weight edge slivers), CH Unit 1, a wind lease and a drawn box; all modelled waters flagged; unknown id 404; malformed shape 400 | 1/1 (2026-12-06) |
+| A16 | API: "Show cells used" lists exactly the counted cells (same number of cells; Σ fraction × 25 km² = ocean km²) for Cape Cod Bay SMA, the Boston corridor (all whole cells), CH Unit 1, a wind lease and a drawn box; all modelled waters flagged; unknown id 404; malformed shape 400 | 1/1 (2026-12-06) |
 | A1–A15 | API: list, precomputed area, area at a point, drawn area, errors (400), name sanitising, zip contents (8 files, 12 monthly rows), drawn-shape zip, report page, drawn ready-made area vs stored, all modelled waters; every ready-made area opens (A13), no overlap share above 100% (A14), 7 malformed shapes → 400 (A15) | 15/15 (2026-12-06); drawn vs stored 0.07% |
 
 Browser checks (built-in browser, 2026-12-05): picker, pick-on-map (4 choices at one point), rectangle, polygon (double-click, Enter, first point, Backspace, Esc), Area results tab, Scenario tab using the selected area, report for a ready-made area and for a drawn area (8 charts, no page errors), zip download for a drawn area.

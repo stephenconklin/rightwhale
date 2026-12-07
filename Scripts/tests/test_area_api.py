@@ -102,7 +102,7 @@ with section('A16'):
         if r.get('_status') or c.get('_status'): bad16.append(f"{aid}: {r.get('_status')} {c.get('_status')}"); continue
         fs = [x['properties']['f'] for x in c['features']]
         ok = (c['n_cells'] == r['area']['n_cells'] == len(fs) and abs(c['cells_sum'] * 25 - r['area']['ocean_km2']) < 0.2
-              and all(0 < f <= 1 for f in fs) and (aid != 'port:boston' or all(f > 0.999 for f in fs if f >= 0.005)))   # port: whole cells (+ slivers)
+              and all(0 < f <= 1 for f in fs) and (aid != 'port:boston' or min(fs) > 0.999))   # port: whole cells only (no reprojection slivers, MIN_F)
         if not ok: bad16.append(f"{aid}: {c['n_cells']} vs {r['area']['n_cells']} cells, {c['cells_sum'] * 25:.1f} vs {r['area']['ocean_km2']} km2")
     st, dc, _ = post('/api/area_cells', {'geometry': box(-70.6, 41.8, -70.0, 42.2)})
     if st != 200 or dc['n_cells'] != dr['area']['n_cells'] or abs(dc['cells_sum'] * 25 - dr['area']['ocean_km2']) >= 0.2:
@@ -111,6 +111,6 @@ with section('A16'):
     if get('/api/area_cells?id=no-such-area').get('_status') != 404: bad16.append('unknown id not 404')
     if post('/api/area_cells', {'geometry': 'x'})[0] != 400: bad16.append('malformed shape not 400')
     check('A16', "'Show cells used' cells = the cells the analysis counted (ready-made, port, drawn; errors 400/404)", not bad16,
-          '; '.join(bad16) or f'CCB SMA, Boston corridor (all whole cells), CH Unit 1, {wind}, drawn box; all-domain flagged; 404/400')
+          '; '.join(bad16) or f'CCB SMA, Boston corridor (all whole cells, no slivers), CH Unit 1, {wind}, drawn box; all-domain flagged; 404/400')
 
 nf = sum(r[3] == 'FAIL' for r in RES); print(f'{len(RES)} checks, {nf} failed'); sys.exit(1 if nf else 0)

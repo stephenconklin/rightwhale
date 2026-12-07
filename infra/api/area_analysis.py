@@ -22,6 +22,9 @@ SEASONS = {'winter_djf': 'winter (Dec–Feb)', 'spring_mam': 'spring (Mar–May)
 Z90 = 1.6449                          # 5th-95th percentile = +/- 1.645 SD
 TRAFFIC_YEAR = 2025                   # day counts for SMA active fractions (as step 15)
 MAX_VERTICES, MAX_KM2, MIN_KM2 = 500, 2_000_000, 1
+# a cell counts only if more than a millionth of it (25 m2) is inside: below that the overlap is floating-point noise from
+# reprojecting an edge that runs along a cell edge (port corridors: 1e-9..7e-9 of a cell); real overlaps start near 1e-6
+MIN_F = 1e-6
 
 V = {  # grid variables used (layer names in grid.layer)
     'dens': 'duke_density_2010_2019', 'dens0': 'duke_density_2003_2009', 'se': 'duke_se_2010_2019',
@@ -83,7 +86,7 @@ def cells(q, gj, clip_key=None, centre=False, ocean_only=True):
               WHERE NOT ST_IsEmpty(x.g) AND ({'c.in_model' if ocean_only else 'TRUE'})
               GROUP BY c.cell_id""",
              (gj, *((clip_key,) if clip_key else ())))    # parameter order follows the SQL text
-    return [(r['cell_id'], min(1.0, float(r['f']))) for r in rows if r['f'] and r['f'] > 1e-9]
+    return [(r['cell_id'], min(1.0, float(r['f']))) for r in rows if r['f'] and r['f'] > MIN_F]
 
 
 def _arrays(cl):
@@ -96,8 +99,7 @@ MAX_SHOWN_CELLS = 6000       # 'Show cells used' draws at most this many cells (
 def cell_features(q, gj):
     """The cells the analysis counts, as GeoJSON for the dashboard's 'Show cells used' layer: the same cells() call as
     summarize() (whole area, exact fractions, model domain only), each with f = fraction of the cell inside the area.
-    Geometry is the cell as the map draws it (the web-mercator grid, grid.cell.geom_3857). Edges that follow cell edges
-    (the port corridors) leave reprojection slivers: cells with f of a few millionths; the dashboard lists but does not draw them."""
+    Geometry is the cell as the map draws it (the web-mercator grid, grid.cell.geom_3857)."""
     cl = cells(q, gj)
     out = {'type': 'FeatureCollection', 'features': [], 'n_cells': len(cl), 'cells_sum': _r(sum(f for _, f in cl), 3),
            'too_many': len(cl) > MAX_SHOWN_CELLS}
