@@ -93,7 +93,7 @@ const OVERLAYS = [
   ['contours', 'Depth contours (50–4,000 m; 200 m bold)', 'ref_depth_contours', 'line',
     {'line-color':'#5f7d8c','line-width':['match', ['get', 'elev_m'], -200, 1.2, 0.5],'line-opacity':0.7}, true],
   ['survey', 'NEFSC aerial survey track lines (design)', 'nefsc_aerial_survey_lines', 'line', {'line-color':'#8e24aa','line-width':1,'line-dasharray':[3,1]}, true],
-  ['obs', 'OBIS sightings (survey records)', 'sightings', 'circle', {'circle-radius':['interpolate', ['linear'], ['zoom'], 4, 2.2, 9, 4], 'circle-color': MONTH_COLOR_EXPR, 'circle-opacity':0.85,
+  ['obs', 'OBIS sightings (survey records), coloured by month', 'sightings', 'circle', {'circle-radius':['interpolate', ['linear'], ['zoom'], 4, 2.2, 9, 4], 'circle-color': MONTH_COLOR_EXPR, 'circle-opacity':0.85,
      'circle-stroke-color':'#1a1a1a', 'circle-stroke-width':0.5, 'circle-stroke-opacity':0.6}, true, false,
     ['==', ['get', 'source_group'], 'survey/other']],
   // iNaturalist: the circle is the published location uncertainty (~28 km; locations are obscured for this endangered species)
@@ -249,7 +249,6 @@ function addLabels(overlays, ov0) {
 const GROUPS = [
   ['Regulations and management', ['sma', 'dma', 'ca', 'ch', 'prop']],
   ['Shipping and ocean use', ['ship', 'tss', 'wind']],
-  ['Whale observations', ['obs', 'inat', 'survey']],
   ['Science and analysis areas', ['dfo', 'dfo2', 'footprint']],
   ['Reference', ['labels', 'contours', 'seafeat', 'eez']],
 ];
@@ -277,6 +276,9 @@ function buildGroups() {
     dets.push(det);
   }
   box.prepend(...dets);                                   // anything not in GROUPS stays below
+  // whale observations have their own section above the overlays (their month tools are added by initTime)
+  const wb = document.getElementById('whales');
+  ['obs', 'survey', 'inat'].forEach(id => { const r = row(id); if (r) wb.appendChild(r); });
 }
 
 let AVAIL = {};
@@ -367,11 +369,25 @@ const M0 = +(new URLSearchParams(location.search).get('month') || 0);       // d
 const T = { m: M0 >= 1 && M0 <= 12 ? M0 : 4, playing: false, only: false, trail: false, counts: null };
 function monthly() { return (AVAIL[current()[1]] || []).includes('01'); }   // the grid layer has monthly values
 function obsOn() { const c = document.getElementById('ov-obs'); return !!(c && c.checked); }
+function updateBadge() {               // the month on the map, whenever the map shows a single month
+  const b = document.getElementById('monthbadge'); if (!b) return;
+  const gridMonth = monthly() && MONTHS.includes(document.getElementById('period').value), obsMonth = obsOn() && T.only;
+  b.style.display = gridMonth || obsMonth ? 'block' : 'none';   // the stylesheet hides it by default
+  b.textContent = MNAME[mm(T.m)];
+  const sub = document.createElement('small'); sub.textContent = gridMonth && obsMonth ? 'grid layer + sightings' : gridMonth ? 'grid layer' : 'sightings';
+  b.appendChild(sub);
+}
+function setShow(v) {                   // sightings: 'all' months, the slider's 'month', or 'trail' (+ the two months before it)
+  T.only = v !== 'all'; T.trail = v === 'trail';
+  const r = document.querySelector(`input[name="obs-show"][value="${v}"]`); if (r) r.checked = true;
+  applySightings();
+}
 function updateTimeNote() {
   document.getElementById('t-fixedbox').style.display = monthly() ? '' : 'none';
   document.getElementById('t-note').textContent = monthly()
     ? (obsOn() ? 'Moves the grid layer and the OBIS sightings.' : 'Moves the grid layer (and the OBIS sightings when that layer is on).')
     : (obsOn() ? 'This grid layer has no monthly values; the slider moves the sightings only.' : 'This grid layer has no monthly values.');
+  updateBadge();
 }
 function applySightings() {                       // month colours always; optionally only the slider's month (+ two fainter before it)
   if (!map.getLayer('obs')) return;
@@ -387,8 +403,8 @@ function applySightings() {                       // month colours always; optio
     map.setPaintProperty('obs', 'circle-stroke-opacity', T.trail ? ['match', ['get', 'month'], T.m, 0.7, 0.15] : 0.7);
     map.setLayoutProperty('obs', 'circle-sort-key', T.trail ? ['match', ['get', 'month'], T.m, 2, prev(1), 1, 0] : 0);   // this month on top
   }
-  document.getElementById('t-trail').disabled = !T.only;
   document.querySelectorAll('#obs-legend .mbars button').forEach((b, i) => b.classList.toggle('on', T.only && i + 1 === T.m));
+  updateBadge();
 }
 async function setMonth(m, src) {                 // src 'period': the Period menu already shows this month
   T.m = ((m - 1) % 12 + 12) % 12 + 1;
@@ -397,6 +413,7 @@ async function setMonth(m, src) {                 // src 'period': the Period me
   applySightings();
   const p = document.getElementById('period');
   if (src !== 'period' && monthly() && p.value !== mm(T.m) && [...p.options].some(o => o.value === mm(T.m))) { p.value = mm(T.m); await applyLayer(); }
+  updateBadge();
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const mapIdle = ms => new Promise(r => { const t = setTimeout(r, ms); map.once('idle', () => { clearTimeout(t); r(); }); map.triggerRepaint(); });
@@ -417,7 +434,7 @@ async function togglePlay() {
   T.playing = !T.playing; b.textContent = T.playing ? '❚❚' : '▶';
   b.setAttribute('aria-label', T.playing ? 'Pause' : 'Play through the months'); b.title = b.getAttribute('aria-label');
   if (!T.playing) { if (map.getLayer('gridpre')) map.setLayoutProperty('gridpre', 'visibility', 'none'); return; }
-  if (obsOn() && !T.only) { T.only = true; document.getElementById('t-only').checked = true; }   // playing shows one month of sightings at a time
+  if (obsOn() && !T.only) setShow('month');      // playing shows one month of sightings at a time ('All months' brings them back)
   while (T.playing) {
     await setMonth(T.m + 1);
     await mapIdle(8000);                           // the frame waits for its tiles rather than flashing blank
@@ -429,7 +446,8 @@ async function initTime() {
   sl.value = T.m; document.getElementById('t-label').textContent = MNAME[mm(T.m)];
   sl.oninput = () => setMonth(+sl.value);
   document.getElementById('t-play').onclick = togglePlay;
-  document.getElementById('t-fixed').onchange = applyLayer;
+  document.getElementsByName('t-scale').forEach(r => r.onchange = applyLayer);
+  const badge = document.createElement('div'); badge.id = 'monthbadge'; badge.setAttribute('aria-live', 'polite'); map.getContainer().appendChild(badge);
   // the sightings' month legend under the OBIS checkbox: bars = records per month (click = that month), options, caveat
   const row = document.getElementById('ov-obs').closest('.chk'), leg = document.createElement('div'); leg.id = 'obs-legend';
   let counts = [];
@@ -443,20 +461,20 @@ async function initTime() {
     b.type = 'button'; b.style.background = c; b.style.height = Math.max(2, Math.round(42 * n / mx)) + 'px';
     b.title = `${MNAME[mm(i + 1)]}: ${n.toLocaleString()} records; click to show this month only`;
     b.setAttribute('aria-label', b.title);
-    b.onclick = () => { T.only = true; document.getElementById('t-only').checked = true; setMonth(i + 1); };
+    b.onclick = () => { if (!T.only) setShow('month'); setMonth(i + 1); };
     bars.appendChild(b);
     const l = document.createElement('span'); l.textContent = ML[i]; labs.appendChild(l);
   });
-  const opt = (id, text, sub) => { const d = document.createElement('div'); d.className = 'opt' + (sub ? ' sub' : '');
-    const i = document.createElement('input'), l = document.createElement('label'); i.type = 'checkbox'; i.id = id; l.htmlFor = id; l.textContent = text;
-    d.append(i, l); return d; };
+  const show = document.createElement('div'); show.className = 'radios'; show.setAttribute('role', 'radiogroup'); show.setAttribute('aria-label', 'Which sightings to show');
+  const cap = document.createElement('span'); cap.textContent = 'Show:'; show.appendChild(cap);
+  [['all', 'All months'], ['month', "The slider's month"], ['trail', "The slider's month + the two before it, fainter"]].forEach(([v, text]) => {
+    const l = document.createElement('label'), i = document.createElement('input'); i.type = 'radio'; i.name = 'obs-show'; i.value = v; i.checked = v === 'all';
+    i.onchange = () => setShow(v); l.append(i, ' ' + text); show.appendChild(l); });
   const note = document.createElement('p'); note.className = 'note';
   note.textContent = `Colour = month of the record (${total.toLocaleString()} survey records` + (byM.none ? `; grey = no month, ${byM.none.toLocaleString()}` : '') +
     '). Records show where surveys looked as well as where whales were.';
-  leg.append(bars, labs, opt('t-only', "Only the slider's month"), opt('t-trail', '…with the two months before it, fainter', true), note);
+  leg.append(bars, labs, show, note);
   row.after(leg);
-  document.getElementById('t-only').onchange = e => { T.only = e.target.checked; applySightings(); };
-  document.getElementById('t-trail').onchange = e => { T.trail = e.target.checked; applySightings(); };
   const showLeg = () => { leg.style.display = obsOn() ? '' : 'none'; updateTimeNote(); };
   document.getElementById('ov-obs').addEventListener('change', showLeg); showLeg();
   applySightings();
