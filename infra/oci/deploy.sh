@@ -22,7 +22,9 @@
 #      count) or with --db: pg_dump -Fc on the Mac, rsync, then on the server stop api+martin, recreate the
 #      database (template0), create/alter the reader role (roles are not in a dump), pg_restore, re-apply
 #      REVOKE TEMPORARY, ANALYZE, and compare the fingerprint. The site is down for the few minutes of the restore.
-#   8. docker compose up -d (all services).
+#   8. docker compose up -d (all services). If infra/Caddyfile changed since the deployed commit, the new file is
+#      validated in a throwaway container and web (Caddy) is restarted: a single-file bind mount keeps showing the
+#      old file to a running container after git replaces it, so neither up -d nor `caddy reload` would apply it.
 #   9. Checks over HTTPS from the Mac (pinned to the server IP, so they work before DNS points there).
 #
 # Options: --dry-run  --db (force restore)  --no-db  --no-data  --delete-data  --force (deploy despite the checks
@@ -132,6 +134,12 @@ if [[ "$S_APP" == 1 && "$S_SHA" != "$SHA" ]]; then
     git diff --stat "$S_SHA" "$SHA" -- infra sql | sed 's/^/      /'
   fi
 elif [[ "$S_APP" == 1 ]]; then note "server already at this commit"; fi
+CADDY_CHANGED=0
+if [[ "$S_APP" == 1 && "$S_SHA" != "$SHA" ]]; then
+  if ! git cat-file -e "$S_SHA^{commit}" 2>/dev/null || ! git diff --quiet "$S_SHA" "$SHA" -- infra/Caddyfile; then
+    CADDY_CHANGED=1; note "infra/Caddyfile changed: Caddy will be validated and restarted in step 8"
+  fi
+fi
 
 # ---- 2. deploy key -------------------------------------------------------------------------------------------------
 say "2. GitHub deploy key (read-only)"
@@ -302,10 +310,23 @@ fi
 
 # ---- 8. start --------------------------------------------------------------------------------------------------------
 say "8. Start the stack"
-if [[ $DRY -eq 1 ]]; then would "docker compose up -d --remove-orphans (db, martin, titiler, api, web on 80/443)"
+if [[ $DRY -eq 1 ]]; then
+  would "docker compose up -d --remove-orphans (db, martin, titiler, api, web on 80/443)"
+  [[ $CADDY_CHANGED -eq 1 ]] && would "validate the new Caddyfile, then restart web (Caddy) so it reads it"
 else
-  rrun 'cd "$1/infra"; docker compose up -d --remove-orphans --wait 2>&1 | tail -3 | sed "s/^/    /"
-        docker compose ps --format "    {{.Service}}: {{.Status}}"' "$APP" </dev/null
+  rrun 'cd "$1/infra"
+        if [[ $2 == 1 ]]; then
+          if ! out=$(docker compose run --rm --no-deps -T web caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1); then
+            echo "$out" | tail -15 | sed "s/^/    /"
+            echo "    ERROR: the new Caddyfile does not validate; Caddy was NOT restarted and still runs the previous config."
+            echo "    Fix infra/Caddyfile, push, and deploy again. Do not restart web until then."; exit 1
+          fi
+          echo "    Caddyfile valid"
+        fi
+        docker compose up -d --remove-orphans --wait 2>&1 | tail -3 | sed "s/^/    /"
+        if [[ $2 == 1 ]]; then docker compose restart web >/dev/null; echo "    web (Caddy) restarted with the new Caddyfile"; fi
+        docker compose ps --format "    {{.Service}}: {{.Status}}"' "$APP" "$CADDY_CHANGED" </dev/null \
+    || die "step 8 failed (output above)"
 fi
 
 # ---- 9. checks -------------------------------------------------------------------------------------------------------
