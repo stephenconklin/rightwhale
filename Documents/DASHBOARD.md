@@ -144,6 +144,9 @@ How the panel behaves:
 - **Default overlays (2026-12-07):** on at start: SMAs, DMA/Slow Zones, Canadian zones, critical habitat; ENC shipping layers, wind leases; OBIS sightings; DFO habitat (both versions), Duke footprint; place names, contours, seafloor features, EEZ. Off: 2022 proposed zones, Boston TSS corridors, iNaturalist, NEFSC survey lines (off from 2026-12-07 12:25), both source images. Set by the `visible` flag in `OVERLAYS` (`static/index.js`); `?ov=` adds layers on top.
 - The page is served with `Cache-Control: no-cache`, so browsers pick up dashboard updates on reload.
 
+## Selection drawn as a halo under the boundaries (2026-12-07)
+On the dashboard map and the report map, the selected area (cyan line on a dark casing, now 4 px on 7 px) and the "Show cells used" layer are drawn **below** the reference overlays (critical habitat is the lowest) and above the grid layer. When the selection's edge coincides with a boundary (picking an SMA or a critical habitat unit), that boundary still shows, down the middle of the cyan band.
+
 ## Label clarity pass (2026-12-07)
 Labels now say what each number is per (time base, spatial base, count vs percent), checked against how each value is computed:
 landings *per year, 2020–24 average (lbs, average 500 m cell)*; AIS transits *per year, 2025 (average 100 m cell)*; segment layers *count per 5 km cell per month*;

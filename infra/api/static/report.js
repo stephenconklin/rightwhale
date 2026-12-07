@@ -29,9 +29,11 @@ function drawMap(res, vintage) {
     vec('sma', 'speed_zones_us_sma', 'line', { 'line-color': '#1565c0', 'line-width': 1.2 });
     vec('wind', 'wind_leases_boem', 'line', { 'line-color': '#2e7d32', 'line-width': 1 });
     map.addSource('area', { type: 'geojson', data: { type: 'Feature', geometry: res.geometry, properties: {} } });
-    map.addLayer({ id: 'af', type: 'fill', source: 'area', paint: { 'fill-color': '#00e5ff', 'fill-opacity': 0.10 } });
-    map.addLayer({ id: 'ac', type: 'line', source: 'area', paint: { 'line-color': '#00363f', 'line-width': 5, 'line-opacity': 0.85 } });
-    map.addLayer({ id: 'al', type: 'line', source: 'area', paint: { 'line-color': '#00e5ff', 'line-width': 2.5 } });
+    // the selection is a halo UNDER the reference boundaries, so a critical habitat or SMA line that coincides with the
+    // selected area's edge (picking that SMA or habitat unit) still shows, running down the middle of the cyan band
+    map.addLayer({ id: 'af', type: 'fill', source: 'area', paint: { 'fill-color': '#00e5ff', 'fill-opacity': 0.10 } }, 'ch');
+    map.addLayer({ id: 'ac', type: 'line', source: 'area', paint: { 'line-color': '#00363f', 'line-width': 7, 'line-opacity': 0.8 } }, 'ch');
+    map.addLayer({ id: 'al', type: 'line', source: 'area', paint: { 'line-color': '#00e5ff', 'line-width': 4 } }, 'ch');
     if (res.area.kind === 'port') {                 // corridors: draw the routing measures inside the cell outline
       vec('ship', 'shipping_regs_enc', 'line', { 'line-color': '#6d4c41', 'line-width': 1.1 },
           { filter: ['in', ['get', 'themelayer'], ['literal', ['Traffic Separation Schemes', 'Traffic Separation Schemes/Traffic Lanes',

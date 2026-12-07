@@ -28,15 +28,18 @@
   // ---------- map layers: selected area + drawing sketch
   function initLayers() {
     // 'Show cells used': the 5 km cells the analysis counts, shaded by the share of each cell inside the area (under the outline)
+    // cells and selection sit UNDER the reference overlays (critical habitat is the lowest), above the grid layer: a boundary
+    // that coincides with the selected area's edge (picking that SMA or habitat unit) still shows, down the middle of the halo
+    const below = map.getLayer('ch') ? 'ch' : undefined;
     map.addSource('acells', { type: 'geojson', data: EMPTY });
     map.addLayer({ id: 'acells-fill', type: 'fill', source: 'acells',
-                   paint: { 'fill-color': '#00e5ff', 'fill-opacity': ['interpolate', ['linear'], ['get', 'f'], 0, 0.04, 1, 0.38] } });
-    map.addLayer({ id: 'acells-line', type: 'line', source: 'acells', paint: { 'line-color': '#00363f', 'line-width': 0.6, 'line-opacity': 0.7 } });
+                   paint: { 'fill-color': '#00e5ff', 'fill-opacity': ['interpolate', ['linear'], ['get', 'f'], 0, 0.04, 1, 0.38] } }, below);
+    map.addLayer({ id: 'acells-line', type: 'line', source: 'acells', paint: { 'line-color': '#00363f', 'line-width': 0.6, 'line-opacity': 0.7 } }, below);
     map.addSource('asel', { type: 'geojson', data: EMPTY });
     // selection style: bright cyan (as selected features in ArcGIS Pro) on a dark casing, visible on the yellow-orange-red ramps
-    map.addLayer({ id: 'asel-fill', type: 'fill', source: 'asel', paint: { 'fill-color': '#00e5ff', 'fill-opacity': 0.08 } });
-    map.addLayer({ id: 'asel-case', type: 'line', source: 'asel', paint: { 'line-color': '#00363f', 'line-width': 5, 'line-opacity': 0.85 } });
-    map.addLayer({ id: 'asel-line', type: 'line', source: 'asel', paint: { 'line-color': '#00e5ff', 'line-width': 2.5 } });
+    map.addLayer({ id: 'asel-fill', type: 'fill', source: 'asel', paint: { 'fill-color': '#00e5ff', 'fill-opacity': 0.08 } }, below);
+    map.addLayer({ id: 'asel-case', type: 'line', source: 'asel', paint: { 'line-color': '#00363f', 'line-width': 7, 'line-opacity': 0.8 } }, below);
+    map.addLayer({ id: 'asel-line', type: 'line', source: 'asel', paint: { 'line-color': '#00e5ff', 'line-width': 4 } }, below);
     map.addSource('adraw', { type: 'geojson', data: EMPTY });
     map.addLayer({ id: 'adraw-case', type: 'line', source: 'adraw', paint: { 'line-color': '#00363f', 'line-width': 4, 'line-opacity': 0.8 } });
     map.addLayer({ id: 'adraw-line', type: 'line', source: 'adraw', paint: { 'line-color': '#00e5ff', 'line-width': 2, 'line-dasharray': [2, 1] } });
