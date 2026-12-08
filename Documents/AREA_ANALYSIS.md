@@ -96,14 +96,17 @@ The rules for the wording:
   7. methods summary and data sources with versions;
   8. a footer stating that it is a practice analysis, not a regulatory product.
 - **Data bundle (zip):**
-  - 8 files: `area.geojson`;
+  - 10 files: `area.geojson`;
   - `monthly_results.csv`;
   - `overlap.csv`;
   - `sightings_by_year.csv`;
   - `temperature_by_water_year.csv`;
   - `summary.txt` (the summary sentences and caveats);
   - `results.json` (everything, as the API returns it);
-  - `README.txt`, with the column definitions, units and sources.
+  - `README.txt`, with the column definitions, units and sources;
+  - `LICENSES.txt` (2026-12-08): the bundle's own license (derived results CC BY 4.0, SDM numbers CC BY-NC 4.0, non-commercial site), then each source of the result with its license, exact required credit, conditions and terms URL;
+  - `obis_datasets.csv` (2026-12-08): every OBIS dataset behind the sighting records and the SDM, with its license and citation (OBIS asks that every dataset used be cited).
+  - The Sources lines of `README.txt` and `summary.txt`, `LICENSES.txt` and the results' `licenses` list all come from `infra/api/sources.csv` (credits.py), so they always match. The Results tab and the report show the same list as a *Sources and licenses* table.
 
 ## 6. How it is built
 | Part | File | What it does |

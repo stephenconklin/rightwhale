@@ -39,6 +39,7 @@ if (window.Chart) {
   }
   const pct = (x, d = 1) => (x === null || x === undefined) ? '–' : x.toFixed(d) + '%';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const link = (u, t) => /^https?:\/\//.test(String(u)) ? `<a href="${esc(u)}" rel="noopener">${esc(t)}</a>` : esc(t);   // only http(s) links
   const el = (tag, html, cls) => { const e = document.createElement(tag); if (html !== undefined) e.innerHTML = html; if (cls) e.className = cls; return e; };
 
   function chart(parent, title, note, cfg, height = 190) {
@@ -231,10 +232,27 @@ if (window.Chart) {
     // caveats and sources
     const sc2 = section(root, 'Limitations');
     const cl = el('ul', '', 'ar-small'); res.caveats.forEach(t => cl.appendChild(el('li', esc(t)))); sc2.appendChild(cl);
-    const ss = section(root, 'Data sources');
-    const sl = el('ul', '', 'ar-small'); res.sources.forEach(t => sl.appendChild(el('li', esc(t)))); ss.appendChild(sl);
+    // sources and licenses (workstream L): from the tracked source list, the same rows as LICENSES.txt in the data ZIP
+    const ss = section(root, 'Sources and licenses', 'Derived results: CC BY 4.0, Conklin Geospatial (SDM suitability: CC BY-NC 4.0, trained partly on CC BY-NC records). ' +
+      'Each source keeps its own license and requires the credit shown. Non-commercial site; not a regulatory product; not for navigation.');
+    if (res.licenses && res.licenses.length) {
+      table(ss, ['Source', 'License', 'Required credit'], res.licenses.map(x => [
+        `<b>${esc(x.name)}</b><br><span class="ar-note">${esc(x.provider)}</span>`,
+        link(x.license_url, x.license_name) + (x.conditions ? `<br><span class="ar-note">${esc(x.conditions)}</span>` : ''),
+        esc(x.credit) + (x.terms_url ? `<br><span class="ar-note">Terms: ${link(x.terms_url, x.terms_url)}</span>` : '')]), 'ar-table ar-sources');
+    } else {
+      const sl = el('ul', '', 'ar-small'); res.sources.forEach(t => sl.appendChild(el('li', esc(t)))); ss.appendChild(sl);
+    }
     ss.appendChild(el('p', 'Method and definitions: Documents/AREA_ANALYSIS.md. Area results use the 5 km grid; edge cells count by the fraction inside; land is excluded.', 'ar-note'));
   }
 
-  window.AreaRender = { renderArea, sig, pct, MN, table };
+  // credits for map sources from /api/sources: kind 'var' (grid variable), 'cog' (path under the vintage folder) or 'tile' (view);
+  // the same var:/cog:/tile: glob patterns as infra/api/credits.py (fnmatch: * matches any text, ? one character)
+  const globRe = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+  function sourcesFor(src, kind, name) {
+    return ((src && src.sources) || []).filter(s => s.feeds.some(f => { const i = f.indexOf(':');
+      return i > 0 && f.slice(0, i) === kind && globRe(f.slice(i + 1)).test(name); }));
+  }
+  const attribution = (src, kind, name) => [...new Set(sourcesFor(src, kind, name).map(s => esc(s.short_credit)))].join(' · ');   // once each
+  window.AreaRender = { renderArea, sig, pct, MN, table, sourcesFor, attribution, esc, link };
 })();

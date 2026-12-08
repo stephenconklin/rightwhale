@@ -1,12 +1,16 @@
 """Step 34. Apply sql/03_dashboard.sql: web-mercator grid geometry, Martin tile function (grid.cell_tiles) and
 grid.current_vintage(), compliance view, cumulative scenario function, web views and label tables, undersea shapes,
 shipping approach corridors, the ready-made analysis areas and management pieces, and the tile-source views (schema tiles);
-then the read-only role's grants and default privileges. Checks: the scenario with the pipeline's weights (1, 1, 0.3) must reproduce
-results.cumulative__cumulative_index_monthly, and the tile function must return a tile for the action area.
+then the read-only role's grants and default privileges; then loads the tracked source list (infra/api/sources.csv) and the
+OBIS dataset licenses (infra/api/obis_datasets.csv, step s40c) into catalog.sources / catalog.obis_datasets (workstream L;
+the API reads the same files from its image, the reader role gets no access to them). Checks: the scenario with the pipeline's weights (1, 1, 0.3) must reproduce
+results.cumulative__cumulative_index_monthly, and the tile function must return a tile for the action area; every source has a
+license, credit and terms URL; every grid variable, tile view and COG maps to at least one source (upstream, not only the
+project's own row).
 Verification mode (RW_VERIFY=1): read-only session; the SQL is NOT re-applied and roles are not touched, only the checks run."""
 PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
-import psycopg2, csv, math
+import psycopg2, csv, math, sys
 os.environ.setdefault('PGSERVICEFILE', PROJ + '/infra/pg_service.conf')
 con = psycopg2.connect(service='rightwhale'); con.set_session(readonly=VERIFY, autocommit=True); cur = con.cursor()
 if not VERIFY:
@@ -33,7 +37,44 @@ if 'READER_PASSWORD' in envcfg and not VERIFY:
         cur.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA {sch} GRANT SELECT ON TABLES TO {R}")
     cur.execute(f"REVOKE TEMPORARY ON DATABASE {envcfg.get('POSTGRES_DB', 'rightwhale')} FROM PUBLIC")
     cur.execute(f"ALTER ROLE {R} SET default_transaction_read_only = on")
+# ---- sources and licenses (workstream L): tracked files -> catalog tables (rebuilt every run; nothing else writes them)
+sys.path.insert(0, PROJ + '/infra/api'); import credits as CR
+if not VERIFY:
+    cur.execute("""DROP TABLE IF EXISTS catalog.sources;
+        CREATE TABLE catalog.sources (source_id text PRIMARY KEY, name text NOT NULL, provider text NOT NULL, license_spdx text NOT NULL,
+          license_name text NOT NULL, license_url text, terms_url text NOT NULL, credit text NOT NULL, short_credit text, doi text,
+          conditions text, checked date NOT NULL, feeds text[] NOT NULL);
+        COMMENT ON TABLE catalog.sources IS 'Data sources, licenses and required credits; loaded by s34 from infra/api/sources.csv (workstream L)';
+        DROP TABLE IF EXISTS catalog.obis_datasets;
+        CREATE TABLE catalog.obis_datasets (dataset_id text PRIMARY KEY, title text, license text NOT NULL, redistribute boolean NOT NULL,
+          used_for text, narw_records int, citation text, url text);
+        COMMENT ON TABLE catalog.obis_datasets IS 'OBIS datasets behind the sightings and the SDM, with license and citation; s34 from infra/api/obis_datasets.csv (s40c)';""")
+    for x in CR.SOURCES:
+        cur.execute('INSERT INTO catalog.sources VALUES (' + ','.join(['%s'] * len(CR.FIELDS)) + ')',
+                    [x[k] if k == 'feeds' else (x[k] or None) for k in CR.FIELDS])
+    for x in CR.OBIS_DATASETS:
+        cur.execute('INSERT INTO catalog.obis_datasets VALUES (%s,%s,%s,%s,%s,%s,%s,%s)',
+                    (x['dataset_id'], x['title'], x['license'], x['redistribute'] == 'yes', x['used_for'], int(x['narw_records'] or 0), x['citation'], x['url']))
 res = []
+cur.execute("SELECT count(*) FILTER (WHERE license_spdx <> '' AND credit <> '' AND terms_url <> ''), count(*) FROM catalog.sources"); ok_n, n_src = cur.fetchone()
+res.append(['PASS' if n_src == len(CR.SOURCES) and ok_n == n_src else 'FAIL', 'catalog.sources = sources.csv, each with license, credit and terms URL',
+            f'{ok_n} of {n_src} complete; {len(CR.SOURCES)} rows in the file'])
+cur.execute('SELECT count(*), count(*) FILTER (WHERE NOT redistribute) FROM catalog.obis_datasets'); n_ob, n_nored = cur.fetchone()
+res.append(['PASS' if n_ob == len(CR.OBIS_DATASETS) else 'FAIL', 'catalog.obis_datasets = obis_datasets.csv', f'{n_ob} datasets ({n_nored} not redistributed: no license stated)'])
+upstream = lambda ids: [i for i in ids if i not in (CR.PROJECT, CR.PROJECT_NC)]
+cur.execute('SELECT DISTINCT variable FROM grid.layer WHERE vintage = grid.current_vintage()'); gv = [r[0] for r in cur.fetchall()]
+miss = [v for v in gv if not upstream(CR.match('var', v))]
+res.append(['PASS' if gv and not miss else 'FAIL', 'every grid variable maps to an upstream source', f'{len(gv) - len(miss)} of {len(gv)}; missing: {miss[:5]}'])
+cur.execute("SELECT table_name FROM information_schema.views WHERE table_schema = 'tiles'"); tv = [r[0] for r in cur.fetchall()]
+miss = [v for v in tv if not CR.match('tile', v)]
+res.append(['PASS' if tv and not miss else 'FAIL', 'every tile view maps to a source', f'{len(tv) - len(miss)} of {len(tv)}; missing: {miss}'])
+cur.execute("SELECT grid.current_vintage()"); vint = cur.fetchone()[0]
+cdir = PROJ + '/Data/cogs/' + vint + '/'
+cogs = sorted(os.path.relpath(os.path.join(d, f), cdir) for d, _, fs in os.walk(cdir) for f in fs if f.endswith('.tif'))
+cur.execute("SELECT path FROM catalog.files WHERE kind = 'cog' AND vintage = %s", (vint,))
+cogs = sorted(set(cogs) | {p.split('/cogs/' + vint + '/', 1)[-1] for (p,) in cur.fetchall()})
+miss = [c for c in cogs if not upstream(CR.match('cog', c))]
+res.append(['PASS' if cogs and not miss else 'FAIL', 'every COG (catalog.files and on disk) maps to an upstream source', f'{len(cogs) - len(miss)} of {len(cogs)}; missing: {miss[:5]}'])
 cur.execute('SELECT month, index_total FROM results.cumulative_scenario(1, 1, 0.3)'); sc = dict(cur.fetchall())
 cur.execute("SELECT column_name FROM information_schema.columns WHERE table_schema='results' AND table_name='cumulative__cumulative_index_monthly'")
 cols = [r[0] for r in cur.fetchall()]; tcol = next(c for c in cols if 'total' in c or 'index' in c and c != 'month')

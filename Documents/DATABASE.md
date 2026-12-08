@@ -34,7 +34,7 @@ python3 setup_db.py              # first time only: writes .env (random password
 ## Layout (`sql/01_schema.sql`)
 | Schema | Holds |
 |---|---|
-| `catalog` | `runs` (one row per load, with git commit and the rw_config versions), `files` (every processed file and COG, with sha256 and footprint), `layers` (every loaded table; the `unofficial` flag marks digitized or hand-typed layers), `verification` |
+| `catalog` | `runs` (one row per load, with git commit and the rw_config versions), `files` (every processed file and COG, with sha256 and footprint), `layers` (every loaded table; the `unofficial` flag marks digitized or hand-typed layers), `verification`, `sources` (every data source: license, required credit, terms URL, what it feeds; rebuilt by s34 from `infra/api/sources.csv`) and `obis_datasets` (license and citation per OBIS dataset; s34 from `infra/api/obis_datasets.csv`, written by s40c). The reader role cannot read them: the API serves the same files from its image |
 | `reference` | land, boundaries, states, EEZ, contours, labels |
 | `regulatory` | critical habitat (U.S. + Canada), U.S. SMAs, Canada 2026 zones, Boston TSS corridors, BOEM wind leases, NOAA ENC shipping layers, DMA/Slow Zone snapshot, 2022 proposed speed zones (schema chosen by `rw_common.schema_for`) |
 | `science` | action area, DFO 2025 habitat (unofficial), Duke JJA footprint, temperature regions, NEFSC aerial survey lines and strata |

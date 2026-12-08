@@ -149,6 +149,7 @@ body.wide { grid-template-columns:620px 1fr; }
 .ar-table { border-collapse:collapse; width:100%; font-size:var(--fs-note); margin:var(--s2) 0; font-variant-numeric:tabular-nums; }
 .ar-table th, .ar-table td { border-bottom:1px solid var(--line-2); padding:var(--s1) 6px var(--s1) 0; text-align:left; vertical-align:top; }
 .ar-table th { color:var(--muted); font-weight:600; }
+.ar-sources td { overflow-wrap:anywhere; }   /* sources and licenses: long credits and URLs wrap in the panel */
 .ar-kv td:first-child { color:var(--muted); width:46%; }
 
 /* loading and error states */
@@ -338,3 +339,11 @@ body.collapsed aside { visibility:hidden; border:0; }
   #legendcard, #monthbadge { box-shadow:none; }
   #legendcard { bottom:12px; }
 }
+
+/* sources and licenses (About tab, workstream L) */
+.srclist { list-style:none; padding:0; margin:var(--s2) 0; }
+.srclist li { padding:var(--s2) 0; border-bottom:1px solid var(--line-2); overflow-wrap:anywhere; }
+.srclist .srcprov { color:var(--muted); }
+/* the map credits, when opened, stay clear of the map key at the bottom left */
+#map .maplibregl-ctrl-attrib.maplibregl-compact-show { max-width:max(45%, calc(100% - 360px)); }
+#map .maplibregl-ctrl-attrib a.attr-about { text-decoration:underline; }   /* a link must not rely on color alone (axe link-in-text-block) */

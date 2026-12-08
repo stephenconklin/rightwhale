@@ -24,7 +24,7 @@ Scripts/pipeline/rw.sh --verify --set KEY=VALUE --loud
 # tests
 zsh Scripts/tests/run_area_checks.sh > Data/_verify/area_checks.log 2>&1   # engine tests -> s35 -> API rebuild -> API tests (~5 min); exit 1 on any FAIL
 Scripts/tests/py.sh Scripts/tests/test_area_analysis.py   # engine tests only (T1–T14)
-Scripts/tests/py.sh Scripts/tests/test_area_api.py        # API tests only (A1–A19), against the running stack on :8080
+Scripts/tests/py.sh Scripts/tests/test_area_api.py        # API tests only (A1–A19, A23), against the running stack on :8080
 Scripts/tests/py.sh some_script.py                        # any script with QGIS's Python (GDAL 3.13, pyarrow, geopandas, rasterio, duckdb)
 node --check infra/api/static/index.js                    # syntax check for the static JS
 

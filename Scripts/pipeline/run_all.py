@@ -25,7 +25,7 @@ Order (STEPS below; `rw.sh` without --verify OVERWRITES Data/processed and RELOA
   zones, speed, risk   s14 speed zones; s15 SMA coverage; s16 Canadian zones; s18 speed-weighted risk; s18b monthly traffic;
                        s19 uncertainty
   temperature          s20 water-year trend/change; s21 eMOLT check
-  SDM                  s40a target-group pull; s40b iNaturalist pull; s40 model
+  SDM                  s40a target-group pull; s40b iNaturalist pull; s40c OBIS dataset licenses (writes infra/api/obis_datasets.csv); s40 model
   outputs, project     s22 figure export; s23 ISO metadata; s12 style export; s13 project rebuild check
   database, dashboard  s30 PostGIS load; s31 COGs; s32 views; s33 PostGIS project; s34 dashboard SQL + grants; s35 area catalog
                        (s32, s34, s35 are added whenever s30 runs)
@@ -41,10 +41,10 @@ STEPS = ['s00_setup', 's01_download_sources', 's01b_check_data_updates', 's01c_n
          's04_boston_tss', 's05a_fishing_regionwide', 's05_fishing_cumulative', 's06_bathymetry', 's05c_stressors_rangewide', 's07a_dfo_ais_points', 's07c_dfo_ais_raster', 's07_critical_habitat',
          's08_reference_layers', 's09_dfo_2025_habitat', 's10_temperature_eras', 's11_density_change',
          's14_speed_zones', 's15_speed_zone_coverage', 's16_speed_zone_canada', 's18_risk_speed_weighted', 's18b_risk_monthly_traffic',
-         's19_uncertainty_ranges', 's20_temperature_trend', 's21_emolt_check', 's40a_obis_targetgroup', 's40b_inat_sightings', 's40_sdm', 's22_export_figures', 's23_iso_metadata',
+         's19_uncertainty_ranges', 's20_temperature_trend', 's21_emolt_check', 's40a_obis_targetgroup', 's40b_inat_sightings', 's40c_obis_licenses', 's40_sdm', 's22_export_figures', 's23_iso_metadata',
          's12_export_styles', 's13_build_project', 's30_load_postgis', 's31_cogs', 's32_db_views', 's33_project_postgis', 's34_dashboard_db', 's35_area_catalog']
 # s07b (DFO AIS sampler) and s17 (AIS track speeds) are long downloads run separately in the background; see their docstrings.
-NO_COMPARE = {'s35_area_catalog', 's40a_obis_targetgroup', 's40b_inat_sightings', 's34_dashboard_db', 's33_project_postgis', 's32_db_views', 's30_load_postgis', 's31_cogs', 's01c_noaa_services', 's01b_check_data_updates', 's22_export_figures', 's23_iso_metadata', 's00_setup', 's01_download_sources', 's07a_dfo_ais_points', 's12_export_styles', 's13_build_project'}   # checked by other means
+NO_COMPARE = {'s35_area_catalog', 's40c_obis_licenses', 's40a_obis_targetgroup', 's40b_inat_sightings', 's34_dashboard_db', 's33_project_postgis', 's32_db_views', 's30_load_postgis', 's31_cogs', 's01c_noaa_services', 's01b_check_data_updates', 's22_export_figures', 's23_iso_metadata', 's00_setup', 's01_download_sources', 's07a_dfo_ais_points', 's12_export_styles', 's13_build_project'}   # checked by other means
 
 
 def _inventory(ver_dir, gpkg):

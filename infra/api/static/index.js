@@ -2,6 +2,12 @@
 const O = location.origin;
 const api = p => fetchJSON(O + p);                 // friendly errors (area_render.js)
 let VINTAGE = null, charts = {};
+// sources and licenses (/api/sources, workstream L): every map source carries the short credits of the data it draws, so the
+// attribution control shows the credits of the visible layers; the About tab lists every source with its license
+let SRC = null;
+const ATTR = (kind, name) => AreaRender.attribution(SRC, kind, name);
+// change a source's tiles and its credit together (MapLibre re-reads the attribution from the source options on reload)
+function setTilesAttr(id, tiles, attribution) { const s = map.getSource(id); s._options.attribution = attribution; s.setTiles(tiles); }
 
 // friendly layer catalog: [label, variable, default period, kind]  kind: seq | div | pct
 const LAYERS = [   // [label, variable, default period, kind, group]  kind: seq | div
@@ -129,11 +135,14 @@ const OV_DESC = {
 const HASH0 = location.hash;   // the map position in the link, read before the map writes its own (area.js keeps it when an area is also given)
 const map = new maplibregl.Map({
   container: 'map', center: [-66, 42.5], zoom: 4.6, hash: true, preserveDrawingBuffer: true,   // the map prints (print stylesheet)
+  attributionControl: { compact: true, customAttribution: '<a href="/?tab=about" class="attr-about">Sources and licenses</a>' },
   style: { version: 8, glyphs: location.origin + '/static/fonts/{fontstack}/{range}.pbf',   // served locally (from demotiles.maplibre.org; OFL/Apache fonts)
     sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dde8ef' } }] }
 });
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+document.getElementById('map').addEventListener('click', e => {      // the credits' "Sources and licenses" link opens the About tab
+  if (!e.target.closest('a.attr-about')) return; e.preventDefault(); document.getElementById('about-link').click(); });
 
 // 'ais2025_duke12.2_glorys2026-09_obis2026-12-04' -> 'Dec 2026' (the latest year-month in the version tag)
 function asOf(tag) { const ym = [...String(tag).matchAll(/(\d{4})-(\d{2})/g)].map(m => m[1] + m[2]).sort().pop();
@@ -143,31 +152,33 @@ function tiles(path) { return [O + '/tiles/' + path + '/{z}/{x}/{y}']; }
 
 map.on('load', async () => {
   try { const h = await api('/api/health'); VINTAGE = h.vintage;
-        document.getElementById('vintage').textContent = 'Data as of ' + asOf(h.vintage); document.getElementById('vintage-full').textContent = h.vintage; }
+        document.getElementById('vintage').textContent = 'Data as of ' + asOf(h.vintage); document.getElementById('vintage-full').textContent = h.vintage;
+        SRC = await api('/api/sources').catch(() => null); drawSources(); }
   catch (e) { document.getElementById('vintage').textContent = 'Data service not answering';
               mapMessage('The data service is not answering right now (' + e.message.replace(/\.$/, '') + '). Try reloading the page in a minute.'); return; }
   // relief from the GEBCO hillshade COG (TiTiler)
   const hs = `/cogs/${VINTAGE}/covariates/gebco2026_hillshade_1km_range_laea.tif`;
   map.addSource('hillshade', { type: 'raster', tileSize: 256,
-    tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'] });
+    tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'],
+    attribution: ATTR('cog', 'covariates/gebco2026_hillshade_1km_range_laea.tif') });
   map.addLayer({ id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-opacity': 0.35 } });
-  map.addSource('land', { type: 'vector', tiles: tiles('ref_land_ne10m'), maxzoom: 10 });
+  map.addSource('land', { type: 'vector', tiles: tiles('ref_land_ne10m'), maxzoom: 10, attribution: ATTR('tile', 'ref_land_ne10m') });
   // low zooms: raster tiles from the layer's COG (TiTiler); zoom >= 7: vector cells (Martin)
   map.addSource('grid', { type: 'vector', tiles: [O + '/tiles/cell_tiles/{z}/{x}/{y}?variable=x'], maxzoom: 10 });
   map.addLayer({ id: 'grid', type: 'fill', source: 'grid', 'source-layer': 'cells', minzoom: 7, paint: { 'fill-color': '#ccc', 'fill-opacity': 0.65 } });
   map.addLayer({ id: 'land', type: 'fill', source: 'land', 'source-layer': 'ref_land_ne10m', paint: { 'fill-color': '#e8e4da', 'fill-outline-color': '#b9b3a6' } });
   // state/province and country boundaries (Natural Earth 10m)
-  map.addSource('stl', { type: 'vector', tiles: tiles('ref_states_provinces_lines_ne10m'), maxzoom: 10 });
+  map.addSource('stl', { type: 'vector', tiles: tiles('ref_states_provinces_lines_ne10m'), maxzoom: 10, attribution: ATTR('tile', 'ref_states_provinces_lines_ne10m') });
   map.addLayer({ id: 'stl', type: 'line', source: 'stl', 'source-layer': 'ref_states_provinces_lines_ne10m',
     paint: { 'line-color': '#a39b8c', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.5, 9, 1.2], 'line-dasharray': [4, 2] } });
-  map.addSource('cbl', { type: 'vector', tiles: tiles('ref_country_boundary_ne10m'), maxzoom: 10 });
+  map.addSource('cbl', { type: 'vector', tiles: tiles('ref_country_boundary_ne10m'), maxzoom: 10, attribution: ATTR('tile', 'ref_country_boundary_ne10m') });
   map.addLayer({ id: 'cbl', type: 'line', source: 'cbl', 'source-layer': 'ref_country_boundary_ne10m',
     paint: { 'line-color': '#7d7568', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.9, 9, 1.8], 'line-dasharray': [6, 2, 1, 2] } });
   const box = document.getElementById('overlays');
   const OV0 = (new URLSearchParams(location.search).get('ov') || '').split(',');   // deep link: ?ov=inat,obs
   for (let [id, label, src, type, paint, vis, unoff, filter] of OVERLAYS) {
     vis = vis || OV0.includes(id);
-    map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12 });
+    map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12, attribution: ATTR('tile', src) });
     map.addLayer({ id, type, source: id, 'source-layer': src, paint, layout: { visibility: vis ? 'visible' : 'none' }, ...(filter ? { filter } : {}) });
     const d = document.createElement('div'); d.className = 'chk';
     d.innerHTML = `<input type="checkbox" id="ov-${id}" ${vis ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${swatch(id, type, paint)}${label}${unoff ? `<span class="tag">${unoff === true ? 'unofficial' : unoff}</span>` : ''}${OV_DESC[id] ? '<span class="info" aria-hidden="true">ⓘ</span>' : ''}</label>`;
@@ -183,7 +194,8 @@ map.on('load', async () => {
     ['fig33', 'Source image: DFO CSAS 2025/059 Fig. 33', 'images/dfo_csas_2025_059_fig33.tif'],
   ];
   for (const [id, label, rel] of IMAGES) {
-    map.addSource(id, { type: 'raster', tileSize: 256, tiles: [`${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent('/cogs/' + VINTAGE + '/' + rel)}`] });
+    map.addSource(id, { type: 'raster', tileSize: 256, tiles: [`${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent('/cogs/' + VINTAGE + '/' + rel)}`],
+                        attribution: ATTR('cog', rel) });
     map.addLayer({ id, type: 'raster', source: id, layout: { visibility: OV0.includes(id) ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.75 } }, 'stl');
     const d = document.createElement('div'); d.className = 'chk';
     d.innerHTML = `<input type="checkbox" id="ov-${id}" ${OV0.includes(id) ? 'checked' : ''}><label for="ov-${id}" style="margin:0;font-weight:400">${label}<span class="tag img">image</span></label>`;
@@ -244,7 +256,8 @@ map.on('load', async () => {
 const FONT_R = ['Noto Sans Regular'], FONT_I = ['Noto Sans Italic'], FONT_B = ['Open Sans Semibold'];   // glyphs in static/fonts (ranges 0-255, 256-511, 8192-8447)
 const BASE_LABELS = [];
 function lbl(id, src, layout, paint, opts = {}) {
-  if (!map.getSource('L-' + src)) map.addSource('L-' + src, { type: 'vector', tiles: tiles(src), maxzoom: 12 });
+  // label sources credit their own data; label_zones only repeats names of the overlays, which credit themselves
+  if (!map.getSource('L-' + src)) map.addSource('L-' + src, { type: 'vector', tiles: tiles(src), maxzoom: 12, attribution: src === 'label_zones' ? '' : ATTR('tile', src) });
   map.addLayer(Object.assign({ id, type: 'symbol', source: 'L-' + src, 'source-layer': src,
     layout: Object.assign({ 'text-font': FONT_R, 'text-size': 11, 'text-max-width': 9, 'text-padding': 3 }, layout),
     paint: Object.assign({ 'text-color': '#444', 'text-halo-color': 'rgba(255,255,255,0.85)', 'text-halo-width': 1.2 }, paint) }, opts));
@@ -432,8 +445,8 @@ function updatePmask() {
   if (!rel) { if (map.getLayer('pmask')) map.setLayoutProperty('pmask', 'visibility', 'none'); return; }
   const cm = [[[-1, 0.05], [0, 0, 0, 0]], [[0.05, 2], [236, 236, 236, 205]]];
   const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent('/cogs/' + VINTAGE + '/' + rel)}&colormap=${encodeURIComponent(JSON.stringify(cm))}`;
-  if (map.getSource('pmask')) map.getSource('pmask').setTiles([url]);
-  else { map.addSource('pmask', { type: 'raster', tileSize: 256, tiles: [url] });
+  if (map.getSource('pmask')) setTilesAttr('pmask', [url], ATTR('cog', rel));
+  else { map.addSource('pmask', { type: 'raster', tileSize: 256, tiles: [url], attribution: ATTR('cog', rel) });
          map.addLayer({ id: 'pmask', type: 'raster', source: 'pmask', paint: { 'raster-resampling': 'nearest' } }, 'land'); }
   map.setLayoutProperty('pmask', 'visibility', on ? 'visible' : 'none');
 }
@@ -453,7 +466,7 @@ async function applyLayer() {
   if (kind === 'div') { const m = st.q[6] !== null ? Math.max(Math.abs(st.q[0]), Math.abs(st.q[6])) : st.maxabs; breaks = [-0.75,-0.5,-0.25,0,0.25,0.5,0.75].map(f => f * m); cols = DIV; }
   else { const q = (st.qpos || st.q).filter(x => x !== null); breaks = [...new Set(q.map(x => +x.toPrecision(2)))]; cols = SEQ.slice(SEQ.length - breaks.length - 1); }
   const expr = ['step', ['get', 'value'], cols[0]]; breaks.forEach((b, i) => expr.push(b, cols[i + 1]));
-  map.getSource('grid').setTiles([`${O}/tiles/cell_tiles/{z}/{x}/{y}?variable=${encodeURIComponent(v)}&period=${per}&vintage=${encodeURIComponent(VINTAGE)}`]);
+  setTilesAttr('grid', [`${O}/tiles/cell_tiles/{z}/{x}/{y}?variable=${encodeURIComponent(v)}&period=${per}&vintage=${encodeURIComponent(VINTAGE)}`], ATTR('var', v));
   map.setPaintProperty('grid', 'fill-color', kind === 'seq' ? ['case', ['<=', ['get', 'value'], 0], 'rgba(0,0,0,0)', expr] : expr);
   // the same classes as a TiTiler interval colormap for the low-zoom raster view
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -465,8 +478,8 @@ async function applyLayer() {
     if (my !== APPLY) return;
     LAST_CM = pooled ? JSON.stringify(cm) : null;
     const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(JSON.stringify(cm))}`;
-    if (map.getSource('gridr')) map.getSource('gridr').setTiles([url]);
-    else { map.addSource('gridr', { type: 'raster', tileSize: 256, tiles: [url] });
+    if (map.getSource('gridr')) setTilesAttr('gridr', [url], ATTR('var', v));
+    else { map.addSource('gridr', { type: 'raster', tileSize: 256, tiles: [url], attribution: ATTR('var', v) });
            map.addLayer({ id: 'gridr', type: 'raster', source: 'gridr', maxzoom: 7, paint: { 'raster-opacity': +document.getElementById('opacity').value, 'raster-resampling': 'nearest' } }, 'grid'); }
     map.setLayoutProperty('gridr', 'visibility', 'visible'); map.setLayerZoomRange('grid', 7, 24);
   } catch (e) { if (map.getLayer('gridr')) map.setLayoutProperty('gridr', 'visibility', 'none'); map.setLayerZoomRange('grid', 5, 24); }   // cell tiles start at z5 (SEC-05)
@@ -626,8 +639,8 @@ async function prefetchNext() {
   try {
     const c = await apiMemo(`/api/layer_cog?variable=${encodeURIComponent(current()[1])}&period=${mm(T.m % 12 + 1)}`);
     const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(LAST_CM)}`;
-    if (map.getSource('gridpre')) map.getSource('gridpre').setTiles([url]);
-    else { map.addSource('gridpre', { type: 'raster', tileSize: 256, tiles: [url] });
+    if (map.getSource('gridpre')) setTilesAttr('gridpre', [url], ATTR('var', current()[1]));
+    else { map.addSource('gridpre', { type: 'raster', tileSize: 256, tiles: [url], attribution: ATTR('var', current()[1]) });
            map.addLayer({ id: 'gridpre', type: 'raster', source: 'gridpre', maxzoom: 7, paint: { 'raster-opacity': 0 } }, 'gridr'); }
     map.setLayoutProperty('gridpre', 'visibility', 'visible');
   } catch (e) { /* prefetch is only a speed-up */ }
@@ -854,6 +867,33 @@ async function drawRuns() {
   const el = document.getElementById('runs'); el.textContent = '';      // text only (SEC-09); the API no longer sends commits or notes (SEC-11)
   r.forEach((x, i) => { if (i) el.append(document.createElement('br')); el.append(`run ${x.run_id}: ${String(x.started).slice(0, 16)} · ${x.status} · ${x.vintage}`); });
 }
+// About tab: every source with its license and required credit (from /api/sources; the same list as LICENSES.txt in the ZIP)
+function drawSources() {
+  const box = document.getElementById('sources'); if (!box) return;
+  if (!SRC) { box.textContent = 'The list of sources could not be loaded.'; return; }
+  box.replaceChildren();
+  const R = AreaRender, p = SRC.project, nc = SRC.project_nc, ob = SRC.obis_datasets, lic = ob.right_whale_datasets_by_license || {};
+  const intro = document.createElement('p');
+  intro.innerHTML = `This site and its downloads are non-commercial. Derived data (risk, traffic, cumulative index, temperature and other grids, area results): ` +
+    `${R.link(p.license_url, p.license_name)}, credit “${R.esc(p.credit)}” SDM suitability layers: ${R.link(nc.license_url, nc.license_name)}, ` +
+    `because the model is trained partly on CC BY-NC records. Sighting records keep their own licenses: the ${(lic['CC0-1.0'] || 0) + (lic['CC-BY-4.0'] || 0) + (lic['CC-BY-NC-4.0'] || 0) + (lic.none || 0)} OBIS datasets of right whale records ` +
+    `are CC0 (${lic['CC0-1.0'] || 0}), CC BY (${lic['CC-BY-4.0'] || 0}) or CC BY-NC (${lic['CC-BY-NC-4.0'] || 0}; non-commercial use only)` +
+    `${lic.none ? `, and ${lic.none} states no license (shown, not redistributed)` : ''}; every OBIS dataset used, with its citation: ` +
+    `<a href="${R.esc(ob.url)}">obis_datasets.csv</a>. iNaturalist observations carry each observer's license (map popup).`;
+  box.appendChild(intro);
+  // one block per source (the panel is too narrow for a three-column table): name and provider, license and notes, credit, terms
+  const list = document.createElement('ul'); list.className = 'srclist';
+  for (const s of SRC.sources.filter(s => s.source_id !== p.source_id && s.source_id !== nc.source_id)) {
+    const li = document.createElement('li');
+    li.innerHTML = `<b>${R.esc(s.name)}</b> <span class="srcprov">${R.esc(s.provider)}</span><br>` +
+      `License: ${R.link(s.license_url, s.license_name)}${s.conditions ? ` · ${R.esc(s.conditions)}` : ''}<br>` +
+      `<span class="srccredit">Credit: ${R.esc(s.credit)}</span><br>` +
+      `<span class="srcprov">Terms: ${R.link(s.terms_url, s.terms_url)} (checked ${R.esc(s.checked)})</span>`;
+    list.appendChild(li);
+  }
+  box.appendChild(list);
+}
+
 // open a tab from the link, e.g. /?tab=charts
 const T0 = new URLSearchParams(location.search).get('tab');
 if (T0) { const b = [...document.querySelectorAll('nav button[data-tab]')].find(x => x.dataset.tab === T0); if (b) b.click(); }   // no selector built from the URL (SEC-12)

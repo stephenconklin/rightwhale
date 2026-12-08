@@ -10,6 +10,7 @@ Record every processing step as it happens: date, tool/algorithm, inputs, parame
 | Analysis grid | Duke 5 km grid (408 x 518 cells, origin -337000, 1519000) | All stressor rasters are aggregated to this grid | 2026-12-04 |
 | Density era / months | 2010-2019 era, all 12 months | Duke README recommends the most recent era for management use; NARW distribution shifted around 2010 | 2026-12-04 |
 | Vessel traffic | AIS Vessel Transit Counts 2025 (MarineCadastre, all vessel types, 100 m, EPSG:3857) | Most recent year | 2026-12-04 |
+| Project data license | Derived data CC BY 4.0, credit "North Atlantic Right Whale Exposure Explorer, Conklin Geospatial"; SDM suitability layers CC BY-NC 4.0; sighting records keep their own licenses; the site and its downloads are non-commercial | License audit of every source on the providers' terms pages (DATA_SOURCES.md, "License audit"): all allow CC BY 4.0 derived data, but 35 of the 141 OBIS datasets are CC BY-NC 4.0 and the SDM is trained partly on them (Steve's decision) | 2026-12-08 |
 | Database | GeoPackage first; PostGIS optional | ArcGIS Pro (file geodatabase) is Windows-only; see README for QGIS equivalents. **Update 2026-12-05:** PostGIS built (DATABASE.md) and used by the dashboard | 2026-12-04 |
 
 ## 2. Known limitations (carry into the write-up)

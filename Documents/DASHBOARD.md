@@ -53,6 +53,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 | sma_coverage, compliance, ch_units, sdm_response | Chart data |
 | runs | Load history: run id, times, vintage, status (no commits or notes) |
 | areas, area_at, area, area/bundle | Area analysis (below) |
+| sources, sources/obis_datasets.csv | Every data source with its license, exact required credit, conditions, terms URL and what it feeds; every OBIS dataset with its license and citation (2026-12-08, below) |
 
 ## Checks (2026-12-05)
 - **Every route through Caddy answered 200:** the 9 API endpoints, 19 Martin sources, the grid tile function, a TiTiler tile, and the page. A 204 means the tile has no features.
@@ -270,3 +271,10 @@ The eight temperature analysis boxes are no longer on the dashboard (overlay, la
 
 ## Checks (2026-12-06)
 After the code-review fixes and the API rebuild, checked in a browser at http://127.0.0.1:8080: the map, grid layers and overlays load; picking Cape Cod Bay SMA shows its area results; its report page renders all charts with no console errors; the data zip downloads (8 files). Tiles outside the raster's extent answer 404 "tile not available" (Caddy replaces TiTiler's error body), which MapLibre ignores. API tests 15 of 15; see VERIFICATION.md.
+
+## Sources, licenses and credits (2026-12-08, cloud-native workstream L)
+- **One list:** `infra/api/sources.csv` (30 rows: the project's own CC BY 4.0 and CC BY-NC 4.0 rows, then each source) and `infra/api/obis_datasets.csv` (349 OBIS datasets, written by step s40c). `infra/api/credits.py` reads both for the API, the area engine and s34. The files are baked into the API image, so a credit change reaches the live site with a normal deploy, without a database restore (the server's database changes only by restore, and its fingerprint does not include these tables).
+- **Map credits:** every MapLibre source carries the short credits of what it draws (`attribution`, matched by the `var:`/`cog:`/`tile:` patterns of the list), so the compact attribution control (the ⓘ at the bottom right) lists the credits of the visible layers only. The grid source's credit changes with the chosen layer (`setTilesAttr()` in index.js). The control ends with a *Sources and licenses* link that opens the About tab. Label sources credit their own data; `label_zones` only repeats overlay names, so it carries none. When opened, the control stays clear of the map key.
+- **About tab:** *Sources and licenses*: the site is non-commercial; derived data CC BY 4.0, SDM layers CC BY-NC 4.0; OBIS datasets by license with the link to `obis_datasets.csv`; then one block per source (license, conditions, required credit, terms URL and the date it was checked).
+- **Results tab and report:** a *Sources and licenses* table (source, license, required credit, terms) for the sources behind the area result (`licenses` in the API answer). The report adds the sources of its own map (Natural Earth, place labels, routing layers) and shows the map credits in full, so they print. Printed PDF checked (9 pages; the credits and the section are in the text).
+- **Checks:** test A23; in headless Chrome the credits change when the Canada 2026 zones are switched on and off and when the grid layer changes to an SDM layer (the CC BY-NC credit appears, the Duke credit goes); no script errors (TiTiler 404s outside COG footprints only); axe: no violations on the About tab and the report.

@@ -37,9 +37,12 @@ CREATE TABLE IF NOT EXISTS catalog.runs (
   status      text NOT NULL DEFAULT 'running',    -- running | ok | failed
   notes       text
 );
+-- sources and licenses: rebuilt by pipeline step s34 from infra/api/sources.csv (workstream L, 2026-12-08); same columns here
 CREATE TABLE IF NOT EXISTS catalog.sources (
-  source_id   text PRIMARY KEY,                   -- D01, D02 ... (DATA_SOURCES.md)
-  title       text, provider text, url text, version text, licence text, local_path text, notes text
+  source_id   text PRIMARY KEY,                   -- D01, D02 ... (DATA_SOURCES.md); CG / CG-SDM = the project's own derived data
+  name text NOT NULL, provider text NOT NULL, license_spdx text NOT NULL, license_name text NOT NULL, license_url text,
+  terms_url text NOT NULL, credit text NOT NULL, short_credit text, doi text, conditions text, checked date NOT NULL,
+  feeds text[] NOT NULL                           -- var:/cog:/tile:/sightings:/api: patterns and 'area' (infra/api/credits.py)
 );
 CREATE TABLE IF NOT EXISTS catalog.files (
   file_id     serial PRIMARY KEY,

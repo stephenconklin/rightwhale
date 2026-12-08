@@ -10,6 +10,8 @@ Endpoints (all GET, JSON):
   /api/ch_units                     expected whales and traffic per critical-habitat unit and month
   /api/runs                         load history (catalog.runs: id, times, vintage, status)
   /api/area_cells?id (GET) or {geometry} (POST)  the cells an area analysis counts, with the fraction inside ('Show cells used')
+  /api/sources                      every data source: license, required credit, terms URL, what it feeds (sources.csv, credits.py)
+  /api/sources/obis_datasets.csv    every OBIS dataset behind the sightings and the SDM, with its license and citation
 Area analysis (POST /api/area, /api/area/bundle) is limited per worker: 2 analyses at a time, 10 per client per minute,
 a whole-request deadline and a per-statement timeout (POST /api/area_cells shares the 2 slots, with its own 20 per minute); drawn shapes are validated before any SQL (code review SEC-02/04).
 /api/docs and /api/openapi.json are served only with API_DOCS=1 (SEC-11).
@@ -23,6 +25,7 @@ from fastapi import FastAPI, HTTPException, Query, Body, Request
 from fastapi.responses import FileResponse, Response
 import io, zipfile, re
 import area_analysis as AA
+import credits as CR
 from fastapi.staticfiles import StaticFiles
 
 DSN = (f"host={os.environ.get('PGHOST', 'db')} port={os.environ.get('PGPORT', '5432')} dbname={os.environ['POSTGRES_DB']} "
@@ -185,6 +188,23 @@ def ch_units():
     return q('SELECT * FROM results.critical_habitat_monthly_whales_traffic ORDER BY density_era, ch_unit, month')
 
 
+@app.get('/api/sources')
+def sources():
+    """Sources and licenses from the tracked list in the image (no database read: the server's database changes only with
+    a restore, the image with every deploy). feeds: var:/cog:/tile:/sightings:/api: patterns and 'area'."""
+    lic = collections.Counter(d['license'] for d in CR.OBIS_DATASETS if int(d['narw_records'] or 0) > 0)
+    return {'project': CR.public(CR.BY_ID[CR.PROJECT]), 'project_nc': CR.public(CR.BY_ID[CR.PROJECT_NC]),
+            'sources': [CR.public(s) for s in CR.SOURCES],
+            'obis_datasets': {'url': '/api/sources/obis_datasets.csv', 'count': len(CR.OBIS_DATASETS),
+                              'right_whale_datasets_by_license': dict(lic)}}
+
+
+@app.get('/api/sources/obis_datasets.csv')
+def obis_datasets():
+    return Response(CR.obis_csv(), media_type='text/csv; charset=utf-8',
+                    headers={'Content-Disposition': 'attachment; filename="obis_datasets.csv"'})
+
+
 @app.get('/api/runs')
 def runs():
     return q('SELECT run_id, started, finished, vintage, status FROM catalog.runs ORDER BY run_id')
@@ -240,7 +260,7 @@ def _stored(area_id):
              FROM results.area_catalog c JOIN web.analysis_areas a USING (area_id) WHERE area_id = %s""", area_id)
     if not r: raise HTTPException(404, 'no such area')
     res = r[0]['summary']
-    res['caveats'], res['sources'] = AA.CAVEATS, AA.SOURCES   # current wording, not the copy stored when s35 ran
+    res['caveats'], res['sources'], res['licenses'] = AA.CAVEATS, AA.SOURCES, AA.LICENSES   # current wording, not the copy stored when s35 ran
     return res, r[0]['geom']
 
 

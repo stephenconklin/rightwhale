@@ -58,7 +58,8 @@ with section('A7'):
     check('A7', 'area name is sanitised', st == 200 and '<' not in er['area']['name'], repr(er['area']['name']))
 with section('A8'):
     s, h, b = get('/api/area/bundle?id=sma:cape-cod-bay', raw=True); z = zipfile.ZipFile(io.BytesIO(b)); names = set(z.namelist())
-    need = {'area.geojson', 'results.json', 'summary.txt', 'README.txt', 'monthly_results.csv', 'overlap.csv', 'sightings_by_year.csv', 'temperature_by_water_year.csv'}
+    need = {'area.geojson', 'results.json', 'summary.txt', 'README.txt', 'monthly_results.csv', 'overlap.csv', 'sightings_by_year.csv', 'temperature_by_water_year.csv',
+            'LICENSES.txt', 'obis_datasets.csv'}
     rows = list(csv.reader(io.StringIO(z.read('monthly_results.csv').decode())))
     check('A8', 'GET bundle: zip with all files; 12 monthly rows', s == 200 and need <= names and len(rows) == 13 and 'zip' in h.get('content-type', h.get('Content-Type', '')), f"{sorted(names)}; {len(rows) - 1} rows")
 with section('A9'):
@@ -204,5 +205,68 @@ with section('A19'):
             except OSError: pass
     check('A19', 'static publishing: files, Range 206 (no encoding), no listings/dotfiles/escapes, Cache-Control and CORS per path; COGs by /vsicurl/; TiTiler locked; tile caching',
           not bad, '; '.join(bad[:6]) or 'stac, pmtiles, parquet, cogs ok')
+
+with section('A23'):
+    # A23 licenses and credits (CLOUD_NATIVE_PLAN workstream L): one tracked list (infra/api/sources.csv) served by /api/sources and
+    # loaded into catalog.sources by s34; every source has a license, credit and terms URL; every grid variable, tile view and COG
+    # maps to an upstream source; the OBIS dataset list; LICENSES.txt in the ZIP (ready-made and drawn) names every source of
+    # the result's Sources list; the report and the About tab render "Sources and licenses"
+    sys.path.insert(0, ROOT + '/infra/api'); import credits as CR, fnmatch
+    import psycopg2
+    bad = []
+    src = get('/api/sources'); rows = src.get('sources') or []
+    with open(ROOT + '/infra/api/sources.csv', newline='', encoding='utf-8') as fh: filerows = list(csv.DictReader(fh))
+    if [r['source_id'] for r in rows] != [r['source_id'] for r in filerows]: bad.append('/api/sources differs from sources.csv')
+    for r in rows:
+        if not (r.get('license_spdx') and r.get('license_name') and r.get('credit') and str(r.get('terms_url', '')).startswith('https://') and r.get('checked')):
+            bad.append(f"{r.get('source_id')}: incomplete")
+    if src.get('project', {}).get('license_spdx') != 'CC-BY-4.0' or src.get('project_nc', {}).get('license_spdx') != 'CC-BY-NC-4.0':
+        bad.append('project licenses')
+    con = psycopg2.connect(service='rightwhale'); cur = con.cursor()
+    cur.execute('SELECT source_id, license_spdx, credit, terms_url FROM catalog.sources ORDER BY source_id')
+    if sorted((r['source_id'], r['license_spdx'], r['credit'], r['terms_url']) for r in rows) != cur.fetchall(): bad.append('catalog.sources differs from /api/sources (re-run s34)')
+    up = lambda ids: [i for i in ids if i not in (CR.PROJECT, CR.PROJECT_NC)]
+    def feeds(kind, name):
+        return [r['source_id'] for r in rows if any(f.split(':', 1)[0] == kind and fnmatch.fnmatchcase(name, f.split(':', 1)[1]) for f in r['feeds'] if ':' in f)]
+    gv = [l['variable'] for l in get('/api/layers')]
+    miss = [v for v in gv if not up(feeds('var', v))]
+    if miss or not gv: bad.append(f'grid variables without a source: {miss[:4]}')
+    if any(not up(feeds('var', v)) or 'CG-SDM' not in feeds('var', v) for v in gv if v.startswith('sdm__')): bad.append('SDM layers not CC BY-NC')
+    cur.execute("SELECT table_name FROM information_schema.views WHERE table_schema = 'tiles'"); tv = [r[0] for r in cur.fetchall()]
+    miss = [t for t in tv if not feeds('tile', t)]
+    if miss or len(tv) != 23: bad.append(f'tile views without a source: {miss}')
+    vin = get('/api/health')['vintage']; cdir = ROOT + '/Data/cogs/' + vin + '/'
+    cogs = [os.path.relpath(os.path.join(d, f), cdir) for d, _, fs in os.walk(cdir) for f in fs if f.endswith('.tif')]
+    miss = [c for c in cogs if not up(feeds('cog', c))]
+    if miss or len(cogs) < 300: bad.append(f'COGs without a source: {len(miss)} {miss[:3]}')
+    con.close()
+    # OBIS datasets: every right whale record covered, licenses from the accepted set
+    s_, h, b = get('/api/sources/obis_datasets.csv', raw=True)
+    ob = list(csv.DictReader(io.StringIO(b.decode('utf-8')))) if s_ == 200 else []
+    if s_ != 200 or 'text/csv' not in h.get('content-type', h.get('Content-Type', '')): bad.append(f'obis_datasets.csv {s_}')
+    if sum(int(r['narw_records']) for r in ob) != 24148 or {r['license'] for r in ob} - {'CC0-1.0', 'CC-BY-4.0', 'CC-BY-NC-4.0', 'none'}:
+        bad.append('obis_datasets.csv records or licenses')
+    if any(r['redistribute'] != ('no' if r['license'] == 'none' else 'yes') for r in ob): bad.append('obis_datasets.csv redistribute flag')
+    # data ZIPs: ready-made (GET) and drawn (POST)
+    zips = {'sma:cape-cod-bay': (get('/api/area/bundle?id=sma:cape-cod-bay', raw=True)[2], get('/api/area?id=sma:cape-cod-bay'))}
+    st, zb, _ = post('/api/area/bundle', {'geometry': box(-70.6, 41.8, -70.0, 42.2), 'name': 'Test box'}, raw=True)
+    st2, dres, _ = post('/api/area', {'geometry': box(-70.6, 41.8, -70.0, 42.2), 'name': 'Test box'})
+    zips['drawn'] = (zb, dres)
+    for k, (zbytes, res) in zips.items():
+        z = zipfile.ZipFile(io.BytesIO(zbytes)); L = z.read('LICENSES.txt').decode(); R = z.read('README.txt').decode()
+        ids = [x['source_id'] for x in res.get('licenses') or []]
+        if not ids or ids != [x['source_id'] for x in json.loads(z.read('results.json'))['licenses']]: bad.append(f'{k}: licenses missing from the result')
+        for i in ids:
+            if i not in ('CG', 'CG-SDM') and (f'{i}  ' not in L or CR.BY_ID[i]['credit'] not in L): bad.append(f'{k}: LICENSES.txt lacks {i}')
+            if CR.BY_ID[i]['name'] not in R: bad.append(f'{k}: README Sources lacks {i}')
+        if 'CC BY-NC 4.0' not in L.replace('CC-BY-NC-4.0', 'CC BY-NC 4.0') or 'CC-BY-4.0' not in L: bad.append(f'{k}: project licenses not in LICENSES.txt')
+        if z.read('obis_datasets.csv').decode('utf-8') != b.decode('utf-8'): bad.append(f'{k}: obis_datasets.csv differs')
+    # the pages: report and Results tab render the section; the About tab has its container; the map has a credits link
+    js = get('/static/area_render.js', raw=True)[2].decode(); ix = get('/', raw=True)[2].decode(); ij = get('/static/index.js', raw=True)[2].decode()
+    rj = get('/static/report.js', raw=True)[2].decode()
+    if "'Sources and licenses'" not in js or 'id="sources"' not in ix or 'attr-about' not in ij or "attributionControl: { compact: false }" not in rj:
+        bad.append('page code without the sources section or credits')
+    check('A23', 'licenses and credits: /api/sources = sources.csv = catalog.sources, complete; every layer, view and COG has a source; OBIS list; LICENSES.txt in both ZIPs; pages',
+          not bad, '; '.join(bad[:6]) or f'{len(rows)} sources, {len(gv)} variables, {len(tv)} views, {len(cogs)} COGs, {len(ob)} OBIS datasets')
 
 nf = sum(r[3] == 'FAIL' for r in RES); print(f'{len(RES)} checks, {nf} failed'); sys.exit(1 if nf else 0)

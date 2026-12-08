@@ -13,15 +13,23 @@ async function load() {
   throw new Error('no area in the link (use ?area=<id> or open the report from the dashboard)');
 }
 
-function drawMap(res, vintage) {
-  const map = new maplibregl.Map({ container: 'map', interactive: false, attributionControl: false, preserveDrawingBuffer: true,
+// the vector tables and the COG the report map draws (also listed in "Sources and licenses", workstream L)
+const HILLSHADE = 'covariates/gebco2026_hillshade_1km_range_laea.tif';
+const mapTables = res => ['ref_land_ne10m', 'ref_states_provinces_lines_ne10m', 'narw_critical_habitat_us_ca', 'speed_zones_us_sma', 'wind_leases_boem',
+  'label_places', ...(res.area.kind === 'port' ? ['shipping_regs_enc'] : res.area.kind === 'tss' ? ['boston_tss_corridors'] : [])];
+
+function drawMap(res, vintage, src) {
+  const A = (kind, name) => AreaRender.attribution(src, kind, name);
+  // credits in full (not collapsed), so they print with the map
+  const map = new maplibregl.Map({ container: 'map', interactive: false, attributionControl: { compact: false }, preserveDrawingBuffer: true,
     style: { version: 8, glyphs: O + '/static/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dde8ef' } }] } });
   const tiles = p => [O + '/tiles/' + p + '/{z}/{x}/{y}'];
   map.on('load', () => {
-    const hs = `/cogs/${vintage}/covariates/gebco2026_hillshade_1km_range_laea.tif`;
-    map.addSource('hs', { type: 'raster', tileSize: 256, tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'] });
+    const hs = `/cogs/${vintage}/${HILLSHADE}`;
+    map.addSource('hs', { type: 'raster', tileSize: 256, tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'],
+                          attribution: A('cog', HILLSHADE) });
     map.addLayer({ id: 'hs', type: 'raster', source: 'hs', paint: { 'raster-opacity': 0.35 } });
-    const vec = (id, src, type, paint, extra = {}) => { map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12 }); map.addLayer(Object.assign({ id, type, source: id, 'source-layer': src, paint }, extra)); };
+    const vec = (id, src, type, paint, extra = {}) => { map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12, attribution: A('tile', src) }); map.addLayer(Object.assign({ id, type, source: id, 'source-layer': src, paint }, extra)); };
     vec('land', 'ref_land_ne10m', 'fill', { 'fill-color': '#e8e4da', 'fill-outline-color': '#b9b3a6' });
     vec('stl', 'ref_states_provinces_lines_ne10m', 'line', { 'line-color': '#a39b8c', 'line-width': 0.6, 'line-dasharray': [4, 2] });
     vec('ch', 'narw_critical_habitat_us_ca', 'line', { 'line-color': '#c62828', 'line-width': 1.2, 'line-dasharray': [3, 2] });
@@ -42,7 +50,7 @@ function drawMap(res, vintage) {
       vec('tssc', 'boston_tss_corridors', 'line', { 'line-color': '#00695c', 'line-width': 1.2, 'line-dasharray': [2, 1] });
       document.querySelector('.maplegend').insertAdjacentHTML('beforeend', ' <span style="background:#00695c"></span>Boston TSS corridors (pre-2007 and current)');
     }
-    map.addSource('lp', { type: 'vector', tiles: tiles('label_places'), maxzoom: 12 });
+    map.addSource('lp', { type: 'vector', tiles: tiles('label_places'), maxzoom: 12, attribution: A('tile', 'label_places') });
     map.addLayer({ id: 'lp', type: 'symbol', source: 'lp', 'source-layer': 'label_places', filter: ['!=', ['get', 'map_scale'], 'action'],
       layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 10.5, 'text-max-width': 8 },
       paint: { 'text-color': '#444', 'text-halo-color': 'rgba(255,255,255,.85)', 'text-halo-width': 1.2 } });
@@ -56,14 +64,21 @@ function drawMap(res, vintage) {
 
 (async () => {
   try {
-    const [res, h] = await Promise.all([load(), fetch(O + '/api/health').then(r => r.json())]);
+    const [res, h, src] = await Promise.all([load(), fetch(O + '/api/health').then(r => r.json()),
+                                             fetch(O + '/api/sources').then(r => r.ok ? r.json() : null).catch(() => null)]);
+    // the sources behind the report map that the area result does not already list (Natural Earth, labels, ...)
+    if (src && res.licenses) {
+      const have = new Set(res.licenses.map(x => x.source_id));
+      for (const s of [...mapTables(res).flatMap(t => AreaRender.sourcesFor(src, 'tile', t)), ...AreaRender.sourcesFor(src, 'cog', HILLSHADE)])
+        if (!have.has(s.source_id)) { have.add(s.source_id); res.licenses.push(s); }
+    }
     document.title = 'Area report: ' + res.area.name + ' · North Atlantic Right Whale Exposure Explorer';
     $('r-title').textContent = res.area.name;
     $('r-meta').textContent = `${AreaRender.sig(res.area.area_km2)} km² · ${AreaRender.sig(res.area.ocean_km2)} km² of ocean on the 5 km analysis grid · data vintage ${res.area.vintage}`;
     $('r-date').textContent = new Date().toISOString().slice(0, 10);
     $('r-link').textContent = 'Link: ' + location.href;
     AreaRender.renderArea($('results'), res);
-    await drawMap(res, h.vintage);
+    await drawMap(res, h.vintage, src);
     $('b-print').disabled = false;
   } catch (e) { $('r-title').textContent = 'Report could not be made'; $('msg').textContent = e.message + ' You can go back to the dashboard and try again.'; }
 })();

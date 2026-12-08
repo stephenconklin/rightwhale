@@ -78,6 +78,7 @@ The first-pass steps were originally run interactively. They are now scripts, an
 | s34_dashboard_db.py | Applies sql/03_dashboard.sql (web tables, labels, ready-made areas, shipping corridors, tile function), grants, checks | `web` schema |
 | s35_area_catalog.py | Precomputes the area analysis for all ready-made areas (AREA_ANALYSIS.md) | results.area_catalog |
 | s40a_obis_targetgroup.py / s40b_inat_sightings.py / s40_sdm.py | SDM v1: target-group background pull, iNaturalist pull, model fit and validation (SDM.md) | sdm/ |
+| s40c_obis_licenses.py | License and citation of every OBIS dataset behind the right whale records and the SDM background, from the OBIS API (cached in Data/raw/obis/) | infra/api/obis_datasets.csv (tracked) |
 | s22_export_figures.py | Exports every layout (PDF 300 dpi, PNG 200 dpi); in verify mode compares with Exports/figures | Exports/figures/ |
 | s23_iso_metadata.py | ISO 19115-2 record from the result CSVs | Documents/metadata/ |
 | s12_export_styles.py | QML for every layer, layout templates, manifest | RightWhaleMap/styles/ |
@@ -122,7 +123,7 @@ The project folder is a git repository, created once with `Scripts/git_setup.sh`
    - habitat and reference: s06 (GEBCO), s05c (range-wide stressors; after s06 because it uses s06's depth as the land mask), s07a, s07c (DFO traffic rasters), s07 (critical habitat), s08, s09, s10, s11
    - speed zones, speed and risk: s14, s15, s16, s18, s18b, s19
    - temperature: s20, s21
-   - SDM: s40a, s40b, s40
+   - SDM: s40a, s40b, s40c, s40
    - outputs: s22 (figures), s23 (metadata)
    - project: s12 (style export), s13 (rebuild check)
    - database and dashboard: s30 (PostGIS load), s31 (COGs), s32 (views), s33 (PostGIS project), s34 (dashboard SQL, grants), s35 (area catalog). `run_all` always adds s32, s34 and s35 when s30 runs.

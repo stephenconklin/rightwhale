@@ -16,6 +16,7 @@ Method (all on the Duke 5 km grid, CetMap_NA equal-area, SRID 910001):
   * products (e.g. whales x stressor) are summed per cell, never multiplied after aggregation.
 """
 import calendar, json, math
+import credits as CR           # sources.csv: licenses and credits (shared with the API and s34)
 
 CELL_KM2 = 25.0
 K = CELL_KM2 / 100.0                 # density (animals / 100 km2) -> animals per 5 km cell
@@ -237,7 +238,7 @@ def summarize(q, gj, name='Drawn area', area_id=None, kind='drawn', limit=True, 
         for k in ('whales', 'risk', 'vessels', 'gear', 'cumulative', 'environment', 'sdm'): res[k] = None
     context_results(q, res, gj, geo['km2'])
     res['summary'] = sentences(res)
-    res['caveats'], res['sources'] = CAVEATS, SOURCES
+    res['caveats'], res['sources'], res['licenses'] = CAVEATS, SOURCES, LICENSES
     return res
 
 
@@ -534,17 +535,11 @@ CAVEATS = [
     "Areas are summarized on the 5 km grid: cells cut by the boundary count by the fraction inside; land is excluded. Each cell's values are spread evenly over the cell, so for areas narrower than a few cells (a single shipping lane) traffic and risk can be understated; shipping approach corridors use whole cells for this reason.",
     "Independent analysis by Conklin Geospatial, https://conklingeospatial.com. Not a regulatory product; not for navigation.",
 ]
-SOURCES = [
-    "Duke MGEL North Atlantic right whale density model v12.2 (Roberts et al.), 2010–2019 and 2003–2009 eras",
-    "MarineCadastre AIS Vessel Transit Counts 2025 and AIS vessel tracks 2025 (speed, lethality after Vanderlaan & Taggart 2007)",
-    "DFO / Transport Canada NW Atlantic AIS vessel density 2025",
-    "NOAA Fisheries Seasonal Management Areas (50 CFR 224.105); NOAA DMA / Slow Zone service (snapshot)",
-    "Critical habitat: NOAA (50 CFR 226.203) and DFO (SOR/2017-262)",
-    "BOEM wind lease outlines; NOAA ENC Direct shipping lanes and regulations",
-    "NOAA NMFS Fishing Footprints 2020–2024 (Northeast Ocean Data)",
-    "OBIS occurrence records; iNaturalist research-grade observations",
-    "Copernicus GLORYS12 reanalysis; GEBCO 2026 bathymetry",
-]
+# sources and licenses behind every area result: from the tracked list infra/api/sources.csv (credits.py, workstream L)
+SOURCE_IDS = CR.AREA_IDS
+SOURCES = [f"{CR.BY_ID[i]['name']} ({CR.BY_ID[i]['provider']}); {CR.BY_ID[i]['license_name']}" for i in SOURCE_IDS]
+LICENSES = [{k: CR.BY_ID[i][k] for k in ('source_id', 'name', 'provider', 'license_spdx', 'license_name', 'license_url', 'credit',
+                                       'conditions', 'terms_url')} for i in SOURCE_IDS]
 
 
 # ---------------------------------------------------------------- download bundle (files for the zip)
@@ -559,6 +554,8 @@ Files
 -----
 area.geojson             the area analyzed (EPSG:4326)
 summary.txt              plain-language summary, limitations and sources
+LICENSES.txt             the license, required credit and terms of every source, and this bundle's own license
+obis_datasets.csv        every OBIS dataset behind the sighting records and the SDM, with its license and citation
 monthly_results.csv      one row per month (definitions below)
 overlap.csv              overlap with management and ocean-use areas (km2 and % of the area)
 sightings_by_year.csv    sighting records by year and source
@@ -609,6 +606,11 @@ Limitations
 Sources
 -------
 {sources}
+
+Licenses
+--------
+Derived results are CC BY 4.0 (Conklin Geospatial); the SDM suitability numbers are CC BY-NC 4.0. Each source keeps its own
+license and credit: see LICENSES.txt. Not a regulatory product; not for navigation.
 """
 
 
@@ -616,14 +618,17 @@ def bundle_files(res, geojson):
     """{filename: text} for the data bundle."""
     import io, csv as _csv
     a = res['area']; files = {}
+    ids = [x['source_id'] for x in res.get('licenses') or []] or SOURCE_IDS    # the sources this result lists (workstream L)
     files['area.geojson'] = json.dumps({'type': 'Feature', 'properties': {'id': a['id'], 'name': a['name'], 'area_km2': a['area_km2']},
                                         'geometry': json.loads(geojson) if isinstance(geojson, str) else geojson})
     files['results.json'] = json.dumps(res, indent=1)
     files['summary.txt'] = (a['name'] + '\n\n' + '\n\n'.join(res['summary']) + '\n\nLimitations\n' + '\n'.join('- ' + c for c in res['caveats'])
-                            + '\n\nSources\n' + '\n'.join('- ' + s for s in res['sources']) + '\n')
+                            + '\n\nSources\n' + '\n'.join('- ' + CR.line(i) for i in ids) + '\n')
     files['README.txt'] = README.format(name=a['name'], id=a['id'] or 'drawn', area_km2=a['area_km2'], ocean_km2=a['ocean_km2'], model_km2=a.get('model_km2'),
                                         vintage=a['vintage'], caveats='\n'.join('- ' + c for c in res['caveats']),
-                                        sources='\n'.join('- ' + s for s in res['sources']))
+                                        sources='\n'.join('- ' + CR.line(i) for i in ids))
+    files['LICENSES.txt'] = CR.licenses_txt(ids)
+    files['obis_datasets.csv'] = CR.obis_csv()          # OBIS: cite every dataset used (license and citation per dataset)
     cols = ['month', 'expected_whales', 'range_corr_low', 'range_corr_high', 'range_indep_low', 'range_indep_high', 'share_of_model_pct',
             'model_coverage_pct', 'cv_mean', 'expected_whales_2003_2009', 'whales_in_critical_habitat', 'whales_in_sma', 'whales_in_wind_leases',
             'risk_annual_traffic', 'risk_monthly_traffic', 'risk_speed_weighted', 'share_of_domain_risk_pct', 'pct_in_active_sma',
