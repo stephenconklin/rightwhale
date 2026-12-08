@@ -86,7 +86,7 @@ if (window.Chart) {
     // header
     const h = el('div', '', 'ar-head');
     h.appendChild(el('h2', esc(a.name)));
-    h.appendChild(el('p', `${sig(a.area_km2)} km² · ${sig(a.ocean_km2)} km² of ocean on the 5 km grid (${a.n_cells.toLocaleString()} cells) · data ${esc(a.vintage)}`, 'ar-note'));
+    h.appendChild(el('p', `${sig(a.area_km2)} km² · ${sig(a.ocean_km2)} km² of ocean on the 5 km grid (${a.n_cells.toLocaleString()} cell${a.n_cells === 1 ? '' : 's'}) · data ${esc(a.vintage)}`, 'ar-note'));
     root.appendChild(h);
 
     // summary
