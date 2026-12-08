@@ -24,7 +24,7 @@ Scripts/pipeline/rw.sh --verify --set KEY=VALUE --loud
 # tests
 zsh Scripts/tests/run_area_checks.sh > Data/_verify/area_checks.log 2>&1   # engine tests -> s35 -> API rebuild -> API tests (~5 min); exit 1 on any FAIL
 Scripts/tests/py.sh Scripts/tests/test_area_analysis.py   # engine tests only (T1–T14)
-Scripts/tests/py.sh Scripts/tests/test_area_api.py        # API tests only (A1–A19, A23), against the running stack on :8080
+Scripts/tests/py.sh Scripts/tests/test_area_api.py        # API tests only (A1–A20, A23), against the running stack on :8080
 Scripts/tests/py.sh some_script.py                        # any script with QGIS's Python (GDAL 3.13, pyarrow, geopandas, rasterio, duckdb)
 node --check infra/api/static/index.js                    # syntax check for the static JS
 
@@ -42,7 +42,7 @@ There is no linter or formatter configured. The individual tests are not selecta
 
 - **Versions:** every data version (Duke model, AIS year, GLORYS, OBIS pull, …) lives only in `Scripts/pipeline/rw_config.py`. `F(key)` builds file names from it. Together they make the **vintage** tag (e.g. `ais2025_duke12.2_glorys2026-09_obis2026-12-04`). Grid values keep every vintage. COGs live in `Data/cogs/<vintage>/`. The dashboard serves `grid.current_vintage()`, the latest load with status `ok`, so a half-loaded vintage is never shown.
 - **Verification mode** (`--verify`, `RW_VERIFY=1`): steps write to `Data/_verify/` and `verify_outputs.py` compares them with `Data/processed`. Steps checked by other means are in `NO_COMPARE`. Verification runs must stay read-only.
-- **Step coupling:** s30 reloads tables with `DROP … CASCADE`, so `run_all` always adds s32 (views), s34 (dashboard SQL, grants, `tiles` schema) and s35 (area catalog) after s30. A new step that depends on the reload must be added to that rule too.
+- **Step coupling:** s30 reloads tables with `DROP … CASCADE`, so `run_all` always adds s32 (views), s34 (dashboard SQL, grants, `tiles` schema) and s35 (area catalog) after s30, and s36 (STAC catalog of the COGs) after s30 or s31. A new step that depends on the reload must be added to that rule too.
 - **Shared code:** `rw_common.py` (paths, CRSs, Duke grid, helpers). `infra/api/area_analysis.py` is the area engine for **both** the API and pipeline step s35 (which imports it by path to precompute the 98 ready-made areas), so a change there affects both. Run the full area checks.
 - **CRSs:** the Duke grid uses custom SRIDs 910001 (CetMap_NA Albers) and 910002 (range LAEA), registered by s00 and in the database. `grid.cell` is 408 × 518 cells of 5 km; `in_model` marks the ~45,000 modeled cells and `ocean` the ~156,000 ocean cells. `grid.cell_value` (~34 M rows) holds values for cells `in_model OR ocean`, keyed by integer `layer_id`/`cell_id` for size. Whale-based layers exist only inside the model; the area engine divides risk per area by the modeled part (`model_km2`).
 - **Old scripts:** the scripts directly in `Scripts/` (not `pipeline/`) are superseded by pipeline steps, apart from the figure authoring tools (`fig1`–`fig5`, `rw_layout.py`, `style_sightings.py`). Don't run them.
@@ -50,7 +50,7 @@ There is no linter or formatter configured. The individual tests are not selecta
 **Dashboard request path** (`infra/docker-compose.yml`, profile `dashboard`; Caddy is the single entry point):
 - `/tiles/*` goes to **Martin**. It publishes only the views in schema `tiles` (one per layer the page draws, listed in `sql/03_dashboard.sql`) plus the function `grid.cell_tiles` (5 km cells by `variable`/`period`/`vintage`, zoom 7 and up). `/tiles/catalog` returns 404.
 - `/cog/tiles/WebMercatorQuad/*` with exactly one `url=/cogs/…` goes to **TiTiler**, which sits on an internal network with no outbound access. It serves the grid below zoom 7 and the hillshade. Every other `/cog/*` path returns 403.
-- `/stac/`, `/pmtiles/`, `/parquet/` (from `Data/public`, written by the pipeline) and `/cogs/` (COG downloads from `Data/cogs`) are read-only `file_server` routes with Range requests and no listings. Each path has its own `Cache-Control`; `handle_errors` makes every error `no-store`, so a 404 is never cached. Test A19 checks all of this.
+- `/stac/`, `/pmtiles/`, `/parquet/` (from `Data/public`, written by the pipeline) and `/cogs/` (COG downloads from `Data/cogs`) are read-only `file_server` routes with Range requests and no listings. Each path has its own `Cache-Control`; `handle_errors` makes every error `no-store`, so a 404 is never cached. Test A19 checks all of this. Step s36 writes the STAC catalog of the COGs to `Data/public/stac` (test A20).
 - Everything else goes to the **FastAPI** app (`infra/api/app.py`), which serves JSON plus `static/` (index, report, area tools). The API connects as the read-only role.
 - On the server, `docker-compose.server.yml` adds HTTPS (Caddy + Let's Encrypt on `RW_SITE`). `deploy.sh` deploys `origin/main` (refuses unpushed or uncommitted `infra/`/`sql/` changes), rsyncs `Data/cogs` and `Data/public`, and restores the database by `pg_dump`/`pg_restore` only when its fingerprint changed. A restore takes the site down for a few minutes.
 

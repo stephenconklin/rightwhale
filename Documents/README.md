@@ -77,6 +77,7 @@ The first-pass steps were originally run interactively. They are now scripts, an
 | s30_load_postgis.py ... s33_project_postgis.py | PostGIS load, COGs, analysis views, PostGIS copy of the project (see DATABASE.md). `run_all` adds s32, s34 and s35 whenever s30 runs | database `rightwhale`, Data/cogs/, RightWhaleMap_postgis.qgz |
 | s34_dashboard_db.py | Applies sql/03_dashboard.sql (web tables, labels, ready-made areas, shipping corridors, tile function), grants, checks | `web` schema |
 | s35_area_catalog.py | Precomputes the area analysis for all ready-made areas (AREA_ANALYSIS.md) | results.area_catalog |
+| s36_stac.py | STAC 1.1 catalog of the COGs (license, credits, checksums, download and tile links); added by `run_all` whenever s30 or s31 runs | Data/public/stac/ (served at /stac/) |
 | s40a_obis_targetgroup.py / s40b_inat_sightings.py / s40_sdm.py | SDM v1: target-group background pull, iNaturalist pull, model fit and validation (SDM.md) | sdm/ |
 | s40c_obis_licenses.py | License and citation of every OBIS dataset behind the right whale records and the SDM background, from the OBIS API (cached in Data/raw/obis/) | infra/api/obis_datasets.csv (tracked) |
 | s22_export_figures.py | Exports every layout (PDF 300 dpi, PNG 200 dpi); in verify mode compares with Exports/figures | Exports/figures/ |
@@ -129,6 +130,11 @@ The project folder is a git repository, created once with `Scripts/git_setup.sh`
    - database and dashboard: s30 (PostGIS load), s31 (COGs), s32 (views), s33 (PostGIS project), s34 (dashboard SQL, grants), s35 (area catalog). `run_all` always adds s32, s34 and s35 when s30 runs.
    - A step that raises stops the run (`--keep-going` to continue); the exit code is 1 if a step raised or recorded a FAIL.
 3. **Authoring tools, only when a figure or style design changes:** `Scripts/fig1..fig5*.py`, `rw_layout.py`, `style_sightings.py`. They rebuild layouts in the open project; save the project afterwards and re-run s12 and s22.
+
+## Data access
+- **Dashboard:** https://rightwhale.conklingeospatial.com/ (About tab: sources, licenses and the data catalog).
+- **Rasters:** every COG is downloadable at `/cogs/<vintage>/<path>.tif` and readable in place over HTTP (Range requests; `/vsicurl/` in GDAL and QGIS). The STAC catalog at `/stac/catalog.json` lists each one with its units, time span, footprint, checksum, license and credits (step s36; DASHBOARD.md "Data catalog (STAC)").
+- **Licenses:** derived data CC BY 4.0, SDM layers CC BY-NC 4.0, upstream data under their own terms; the site is non-commercial (DATA_SOURCES.md "License audit").
 
 ## Key decisions
 See METHODS.md section 1.

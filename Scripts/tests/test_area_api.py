@@ -206,6 +206,52 @@ with section('A19'):
     check('A19', 'static publishing: files, Range 206 (no encoding), no listings/dotfiles/escapes, Cache-Control and CORS per path; COGs by /vsicurl/; TiTiler locked; tile caching',
           not bad, '; '.join(bad[:6]) or 'stac, pmtiles, parquet, cogs ok')
 
+with section('A20'):
+    # A20 STAC catalog (CLOUD_NATIVE_PLAN workstream A, step s36): /stac/catalog.json is JSON with CORS; following the relative
+    # links reaches the current vintage, its collections and three sample items (a monthly whale density, a water-year
+    # temperature, the hillshade); each item's COG answers a Range request with its file:size, matches its sha256 (the two
+    # small ones, downloaded), and its xyz link gives a map tile
+    import hashlib
+    from urllib.parse import urljoin
+    bad = []
+    s, h, b = get('/stac/catalog.json', raw=True); h = {k.lower(): v for k, v in h.items()}
+    root = json.loads(b) if s == 200 else {}
+    if s != 200 or 'json' not in h.get('content-type', '') or h.get('access-control-allow-origin') != '*' or h.get('cache-control') != 'public, max-age=300':
+        bad.append(f"root {s} {h.get('content-type')} {h.get('access-control-allow-origin')} {h.get('cache-control')}")
+    vin = get('/api/health')['vintage']
+    def fetch(url):   # absolute path -> parsed JSON
+        st, _, bb = get(url, raw=True); return json.loads(bb) if st == 200 else {'_status': st}
+    child = [l for l in root.get('links', []) if l['rel'] == 'child' and vin in l['href']]
+    vurl = urljoin('/stac/catalog.json', child[0]['href']) if child else None
+    vcat = fetch(vurl) if vurl else {}
+    if not vcat.get('id', '').endswith(vin): bad.append(f'vintage catalog for {vin} not found from the root')
+    want = {'duke_density_2010_2019_month04': 'whales', 'bottomT_wy_mean_5km_cetmap_wy2020': 'temperature', 'gebco2026_hillshade_1km_range_laea': 'covariates'}
+    found = {}; ncol = 0
+    for l in vcat.get('links', []):
+        if l['rel'] != 'child': continue
+        curl = urljoin(vurl, l['href']); col = fetch(curl); ncol += 1
+        if col.get('type') != 'Collection' or not col.get('license') or not col.get('providers'): bad.append(f'{curl}: not a collection with license and providers')
+        for il in col.get('links', []):
+            if il['rel'] == 'item' and any(il['href'].endswith(f'/{w}.json') for w in want): found[il['href'].split('/')[-1][:-5]] = urljoin(curl, il['href'])
+    if set(found) != set(want): bad.append(f'sample items not found: {sorted(set(want) - set(found))}')
+    for iid, iurl in found.items():
+        it = fetch(iurl); a = it['assets']['data']
+        if it['properties'].get('rw:vintage') != vin or not it['properties'].get('license') or not it['properties'].get('providers'): bad.append(f'{iid}: properties')
+        durl = urljoin(iurl, a['href'])
+        if not durl.startswith(f'/cogs/{vin}/'): bad.append(f'{iid}: data href {durl}'); continue
+        s, h, b = get(durl.replace(' ', '%20'), raw=True) if a['file:size'] < 2e6 else (None, None, None)
+        if s is not None and (s != 200 or '1220' + hashlib.sha256(b).hexdigest() != a['file:checksum']): bad.append(f'{iid}: download {s} or checksum')
+        req = urllib.request.Request(B + durl, headers={'Range': 'bytes=0-1023'})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            if r.status != 206 or r.headers.get('Content-Range') != f"bytes 0-1023/{a['file:size']}": bad.append(f"{iid}: Range {r.status} {r.headers.get('Content-Range')}")
+        local = ROOT + '/Data' + durl
+        if os.path.getsize(local) != a['file:size']: bad.append(f'{iid}: size differs from the file')
+        xyz = next(l['href'] for l in it['links'] if l['rel'] == 'xyz')
+        s, h, b = get(urljoin(iurl, xyz.replace('{z}', '5').replace('{x}', '9').replace('{y}', '11')), raw=True)   # z5 tile over the Gulf of Maine
+        if s != 200 or not b.startswith(b'\x89PNG'): bad.append(f'{iid}: xyz tile {s}')
+    check('A20', 'STAC: root (JSON, CORS, 5 min cache) -> vintage -> collections -> 3 sample items by relative links; COG Range = file:size, sha256, xyz tile 200',
+          not bad, '; '.join(bad[:5]) or f'{ncol} collections; items {", ".join(sorted(found))}')
+
 with section('A23'):
     # A23 licenses and credits (CLOUD_NATIVE_PLAN workstream L): one tracked list (infra/api/sources.csv) served by /api/sources and
     # loaded into catalog.sources by s34; every source has a license, credit and terms URL; every grid variable, tile view and COG

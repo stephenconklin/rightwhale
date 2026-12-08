@@ -24,12 +24,13 @@ python3 setup_db.py              # first time only: writes .env (random password
 | Step | Does |
 |---|---|
 | s30_load_postgis | Loads GeoPackage layers, observations, result tables and the 5 km grid values. Records the run in `catalog.runs` and every file in `catalog.files`. 428 checks (counts and sums against the files; 2026-12-06). Tables whose columns are unchanged are refilled in place in one transaction, so dependent views and grants stay; a grid-layer name collision stops the load; layers of the vintage without a raster are deleted |
-| s31_cogs | Every processed raster → `Data/cogs/<vintage>/…` (COG); registered in `catalog.files` (kind `cog`) |
+| s31_cogs | Every processed raster → `Data/cogs/<vintage>/…` (COG); every COG of the vintage folder registered in `catalog.files` (kind `cog`) with its size, sha256 and WGS 84 footprint (since 2026-12-08; before, COG rows had neither and the DFO Fig. 33 image was missing) |
 | s32_db_views | (Re)creates `sql/02_views.sql` and compares the views with the pipeline's tables |
+| s36_stac | STAC 1.1 catalog of the COGs of the current vintage → `Data/public/stac/` (served at `/stac/`), from `catalog.files`, `grid.layer` and the files; writes nothing to the database (DASHBOARD.md, "Data catalog (STAC)") |
 | s35_area_catalog | Precomputes area-analysis results for the 98 ready-made areas, then replaces `results.area_catalog` in one transaction, and checks one against a fresh computation (AREA_ANALYSIS.md) |
 | s33_project_postgis | Writes `RightWhaleMap_postgis.qgz` and checks it renders like the working project |
 
-`run_all.py` adds s32, s34 and s35 whenever s30 runs, because a table whose columns change is re-created with CASCADE. Run them with `Scripts/pipeline/rw.sh --steps s30 s31 s32 s33` (they also run at the end of a full `rw.sh`). **Verification mode writes nothing to the database** (read-only sessions; since 2026-12-06): s30, s32, s34 and s35 only check, s31 checks the existing COGs, s33 writes its project copy to `Data/_verify/`.
+`run_all.py` adds s32, s34 and s35 whenever s30 runs, because a table whose columns change is re-created with CASCADE, and s36 whenever s30 or s31 runs, so the STAC catalog never describes stale COGs. Run them with `Scripts/pipeline/rw.sh --steps s30 s31 s32 s33` (they also run at the end of a full `rw.sh`). **Verification mode writes nothing to the database** (read-only sessions; since 2026-12-06): s30, s32, s34 and s35 only check, s31 checks the existing COGs, s33 writes its project copy to `Data/_verify/`.
 
 ## Layout (`sql/01_schema.sql`)
 | Schema | Holds |
@@ -56,6 +57,9 @@ python3 setup_db.py              # first time only: writes .env (random password
 | `results.area_catalog` | one row per ready-made area: area and ocean km², on_grid, annual risk per 1,000 km², peak expected whales, full results (`summary` jsonb), vintage, computed_at |
 | grid layers `temperature__{bottomt,sst}_wy_mean_5km_cetmap`, periods `wy2004`…`wy2026` | GLORYS12 water-year means on the 5 km grid (s20), for the area analysis's temperature-by-year chart |
 | grid layers `duke_*_se`, `_p05`, `_p95` (2010–2019) | Duke standard error and 5th/95th percentiles, used for the uncertainty ranges |
+
+## Data catalog (STAC)
+The COGs are described by a static STAC catalog (step s36; DASHBOARD.md, "Data catalog (STAC)"), at `/stac/catalog.json`. Its item metadata comes from `catalog.files` (path, size, sha256, footprint), `grid.layer` (which variable and period each COG holds; `catalog.files.variable`/`period`/`units` stay empty for COGs) and the files themselves (bands, nodata, statistics, projection). The database is not changed by s36, and the reader role still cannot read `catalog.files`.
 
 ## Example queries
 ```sql

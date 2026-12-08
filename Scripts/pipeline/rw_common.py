@@ -250,3 +250,25 @@ def nc_year_month(ds, band):
 def log(*a):
     s = time.strftime('%H:%M:%S ') + ' '.join(map(str, a))
     print(s, flush=True)
+
+
+def sha256_file(path):
+    """Hex sha256 of a file, read in 4 MB blocks."""
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, 'rb') as fh:
+        for blk in iter(lambda: fh.read(1 << 22), b''): h.update(blk)
+    return h.hexdigest()
+
+
+def raster_footprint(ds, n=100):
+    """The raster's outline in WGS 84 (lon/lat order) as an OGR MultiPolygon: its extent in its own CRS, each edge cut into
+    n pieces before reprojecting (an Albers or LAEA rectangle is curved in lon/lat; with 100 pieces the 5 km grid's outline is
+    within 0.0001° of the cells' own extent). Same method as s30's file catalog (which uses 20 pieces)."""
+    g = ds.GetGeoTransform(); xs = [g[0], g[0] + ds.RasterXSize * g[1]]; ys = [g[3], g[3] + ds.RasterYSize * g[5]]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    srs = osr.SpatialReference(); srs.ImportFromWkt(ds.GetProjection()); srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    w84 = osr.SpatialReference(); w84.ImportFromEPSG(4326); w84.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    ring = ogr.CreateGeometryFromWkt(f'POLYGON(({x0} {y0},{x1} {y0},{x1} {y1},{x0} {y1},{x0} {y0}))')
+    ring.Segmentize(max(x1 - x0, y1 - y0) / n); ring.AssignSpatialReference(srs); ring.TransformTo(w84)
+    return ogr.ForceToMultiPolygon(ring)

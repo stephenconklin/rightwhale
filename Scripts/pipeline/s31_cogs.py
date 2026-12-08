@@ -3,7 +3,11 @@ Data/processed/<path>.tif -> Data/cogs/<vintage>/<path>.tif   (DEFLATE, 512 px t
 Overview resampling: NEAREST for p-values, masks, fractions and class-like layers; AVERAGE otherwise.
 Each COG is checked (opens as a valid COG layout, same size, values identical to the source) and registered in
 PostGIS catalog.files (kind 'cog'). Existing COGs for the same vintage are rebuilt only if the source is newer, or FORCE.
-Verification mode (RW_VERIFY=1): writes nothing; checks the existing COGs against their sources (results to the CSV only)."""
+A last pass registers every COG of the vintage folder, rebuilt or not, with its size, sha256 and WGS 84 footprint
+(the STAC catalog, step s36, reads them; until 2026-12-08 COG rows had no checksum or footprint and the source image
+was not registered).
+Verification mode (RW_VERIFY=1): writes nothing; checks the existing COGs against their sources and that catalog.files
+lists every COG with its current size and sha256 (read-only session; results to the CSV only)."""
 PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import numpy as np, psycopg2, csv
@@ -46,6 +50,16 @@ if VERIFY:
     o = gdal.Open(dst) if os.path.exists(dst) else None
     _vchk(rel, bool(o) and o.GetMetadataItem('LAYOUT', 'IMAGE_STRUCTURE') == 'COG' and o.GetSpatialRef() is not None, 'georeferenced source image'); o = None
     skipped = 0
+    # catalog.files: one row per COG on disk, with its current size and sha256 and a footprint (read-only session)
+    con = psycopg2.connect(service='rightwhale'); con.set_session(readonly=True); cur = con.cursor()
+    cur.execute("SELECT path, bytes, sha256, footprint IS NOT NULL FROM catalog.files WHERE kind='cog' AND vintage=%s", (VINTAGE,))
+    rows = {p: (b, h, f) for p, b, h, f in cur.fetchall()}; con.close()
+    disk = sorted(os.path.relpath(os.path.join(r, f), PROJ) for r, _, fs in os.walk(DST) for f in fs if f.endswith('.tif'))
+    stale = [p for p in disk if p not in rows or rows[p][0] != os.path.getsize(PROJ + '/' + p) or not rows[p][2] or not rows[p][1]
+             or rows[p][1] != sha256_file(PROJ + '/' + p)]
+    res.append([time.strftime('%Y-%m-%d %H:%M'), 's31', 'catalog.files: every COG with size, sha256, footprint',
+                'PASS' if not stale and len(rows) == len(disk) else 'FAIL',
+                f'{len(disk)} COGs on disk, {len(rows)} rows; missing or out of date: {len(stale)} {stale[:3]} (verify, read-only)'])
 else:
     con = psycopg2.connect(service='rightwhale'); cur = con.cursor()
     cur.execute("SELECT max(run_id) FROM catalog.runs WHERE kind='load' AND vintage=%s", (VINTAGE,)); RUN = cur.fetchone()[0]
@@ -105,6 +119,28 @@ else:
         o = gdal.Open(dst); ok = o.GetMetadataItem('LAYOUT', 'IMAGE_STRUCTURE') == 'COG' and o.GetSpatialRef() is not None; o = None
         done += ok; bad += (not ok)
         res.append([time.strftime('%Y-%m-%d %H:%M'), 's31', f'cog:images/{name}.tif', 'PASS' if ok else 'FAIL', 'georeferenced source image'])
+    # every COG of the vintage folder (rebuilt or up to date) registered with its size, sha256 and WGS 84 footprint
+    SRC_IMG = {'images/dfo_csas_2025_059_fig33.tif': os.path.relpath(RAW + '/dfo_reports/fig33/CSAS_2025_059_fig33.jpg', PROJ)}
+    n_upd = n_new = 0
+    for root, _, fs in os.walk(DST):
+        for f in sorted(fs):
+            if not f.endswith('.tif'): continue
+            p = os.path.join(root, f); rel = os.path.relpath(p, DST); path = os.path.relpath(p, PROJ)
+            o = gdal.Open(p); fp = 'SRID=4326;' + raster_footprint(o).ExportToWkt()
+            crs = o.GetSpatialRef().GetName() if o.GetSpatialRef() else None; nb = o.RasterCount; o = None
+            vals = (os.path.getsize(p), sha256_file(p), fp, crs, nb)
+            cur.execute("UPDATE catalog.files SET bytes=%s, sha256=%s, footprint=ST_GeomFromEWKT(%s), crs=%s, bands=%s "
+                        "WHERE kind='cog' AND path=%s AND vintage=%s", vals + (path, VINTAGE))
+            if cur.rowcount: n_upd += 1; continue
+            cur.execute("INSERT INTO catalog.files (run_id, path, kind, theme, vintage, bytes, sha256, footprint, crs, bands, loaded_as) "
+                        "VALUES (%s,%s,'cog',%s,%s,%s,%s,ST_GeomFromEWKT(%s),%s,%s,%s)",
+                        (RUN, path, rel.split('/')[0] if '/' in rel else 'root', VINTAGE) + vals + (SRC_IMG.get(rel, 'Data/processed/' + rel),))
+            n_new += 1
+    con.commit()
+    cur.execute("SELECT count(*), count(sha256), count(footprint) FROM catalog.files WHERE kind='cog' AND vintage=%s", (VINTAGE,)); nr, nh, nf = cur.fetchone()
+    n_disk = sum(f.endswith('.tif') for _, _, fs in os.walk(DST) for f in fs)
+    res.append([time.strftime('%Y-%m-%d %H:%M'), 's31', 'catalog.files: every COG with size, sha256, footprint',
+                'PASS' if nr == nh == nf == n_disk else 'FAIL', f'{n_disk} COGs on disk; {nr} rows ({n_upd} updated, {n_new} added), {nh} with sha256, {nf} with footprint'])
 with open(PROJ + '/Data/_verify/verification_results.csv', 'a', newline='') as fh: csv.writer(fh).writerows(res)
 for r in res:
     if r[3] != 'PASS': print('FAIL', r[2], r[4])
