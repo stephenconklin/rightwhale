@@ -1,6 +1,6 @@
 # Roadmap: North Atlantic Right Whale Exposure Explorer (RightWhale project)
 
-Updated 2026-12-07. Phases 0–5 are done; the work now turns from building to presenting. The detailed plans for the finished phases are in git history (this file before 2026-12-06).
+Updated 2026-12-08. Phases 0–5 are done; the work now turns from building to presenting. The detailed plans for the finished phases are in git history (this file before 2026-12-06).
 
 ## Decisions (standing)
 - **Purpose:** a practice analysis for a job presentation and portfolio; not a regulatory product. **Presentation date:** not yet set.
@@ -46,6 +46,17 @@ Decisions needed from Steve: presentation date and audience (hiring panel, techn
 ### 8. Reliability
 - One-command check before a demo: `Scripts/pipeline/rw.sh --verify` plus `Scripts/tests/run_area_checks.sh`.
 - Scheduled monthly data-update check (s01b) with a short report.
+
+### 9. Cloud-native formats (planned 2026-12-08)
+Plan, checked facts and a ready-to-paste session prompt: **Documents/CLOUD_NATIVE_PLAN.md** (run it in a new Claude Code session in VS Code on `RightWhale.code-workspace`).
+| Workstream | What | Effort | Status |
+|---|---|---|---|
+| A STAC | static STAC 1.0 catalog of the 324 COGs (from `catalog.files` + `grid.layer`), served at `/stac/`, linked from About; new step s36, test A19 | about half a session | not started |
+| B GeoParquet | `area.parquet` (GeoParquet 1.1) and Parquet tables in the area data download, next to the CSVs; `pyarrow` in the API image; test A20 | half to one session | not started |
+| C PMTiles | the 21 static vector sources from one PMTiles file served by Caddy (Range requests, same origin); sightings and grid cells stay on Martin; new step s37, test A21 | one to two sessions | not started |
+| D COGs from object storage | not now: small gain with one server, touches a security rule | | deferred |
+| E Zarr | not needed: PostGIS answers per-cell time series in milliseconds | | not planned |
+Order A → B → C; each ships on its own. A and B deploy without a database restore; removing Martin's static views (end of C) restores it.
 
 ## Waiting on others
 | Request | To | Status |
