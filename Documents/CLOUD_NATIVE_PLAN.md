@@ -62,7 +62,7 @@ Use **high** effort for the implementation sessions. This work touches security 
 
 ### Database
 - `grid.layer`: 363 rows, 99 variables, current vintage. Columns: `layer_id, variable, period, vintage, units, source_path, run_id, n_cells, sum_value`.
-- `grid.cell`: 408 × 518 = 211,344 cells, about 45,000 `in_model`. `grid.cell_value`: 14.8 M rows, 2.1 GB.
+- `grid.cell`: 408 × 518 = 211,344 cells, about 45,000 `in_model` and 155,800 `ocean`. `grid.cell_value`: 33.8 M rows (cells `in_model OR ocean`, since 2026-12-08), database 3.4 GB.
 - `catalog.files`: `file_id, run_id, path, kind, theme, variable, period, vintage, crs, units, bands, bytes, sha256, footprint, loaded_as, created`.
 - Vintage: `ais2025_duke12.2_glorys2026-09_obis2026-12-04`. Read it from `/api/health` or `grid.current_vintage()`.
 - COGs: `Data/cogs/<vintage>/…`, 324 files, 1.1 GB.
@@ -354,7 +354,7 @@ The area engine already knows which layers it read. Make it return that list in 
 - **Writing:** use QGIS's Python (`geopandas.to_parquet(schema_version='1.1.0', write_covering_bbox=True, compression='zstd')`, or pyarrow with the `geo` metadata written by the step). The API image doesn't change.
 - **Files**, in `Data/public/parquet/<vintage>/`:
   - `grid_<vintage>.parquet`:
-    - one row per in-model cell (about 45,000): `cell_id`, the cell polygon in EPSG:4326 and one float32 column per grid layer (363, named `<variable>__<period>`)
+    - one row per cell with data (`in_model OR ocean`, about 156,100): `cell_id`, the cell polygon in EPSG:4326 and one float32 column per grid layer (363, named `<variable>__<period>`)
     - rows sorted along a space-filling curve, so the bbox covering column lets readers skip row groups
   - `grid_layers_<vintage>.parquet`: one row per layer (`layer_id`, `variable`, `period`, `units`, `n_cells`, `sum_value`), the data dictionary for the wide file.
   - `areas_<vintage>.parquet`: the 98 ready-made areas with their geometry and headline results from `results.area_catalog`.

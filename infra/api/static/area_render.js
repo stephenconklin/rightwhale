@@ -113,6 +113,10 @@ if (window.Chart) {
       ];
       table(s, ['Key numbers', 'Value'], kv.map(([k, x]) => [esc(k), x]), 'ar-table ar-kv');
 
+      // outside the whale model (a.in_model false): whales, relative risk and the cumulative index are unknown there, not zero
+      const inM = a.in_model !== false;
+      if (!inM) section(root, 'Whales and relative risk', 'This area lies outside the Duke whale density model, so expected whales, relative strike risk and the cumulative index are not estimated here (unknown, not zero). Ocean temperature, habitat suitability (SDM), vessel traffic and sighting records are shown below.');
+      if (inM) {
       // whales
       const sw = section(root, 'Whales (Duke model v12.2)', 'Expected numbers are model values, not counts. The shaded band is the rough range (per-cell 5th–95th percentiles summed: too wide); the dashed lines the independent-cells range (too narrow).');
       chart(sw, 'Expected whales by month', null, { type: 'line', data: { labels: MN, datasets: [
@@ -147,6 +151,8 @@ if (window.Chart) {
         { label: 'Speed-weighted risk', data: r.monthly.map(x => x.pct_speed_weighted_in_active_sma), backgroundColor: C.sma } ] },
         options: { scales: { y: { min: 0, max: 100, title: { display: true, text: '%' } } } } }, 170);
 
+      }
+
       // vessels
       const act = v.active_sma || {};
       const sv = section(root, 'Vessel traffic and speed (2025 AIS)', 'U.S. AIS track segments (speed = segment length / duration). The 10-knot rule applies to vessels 65 ft or longer inside active SMAs, so the dashed line (months the SMA is active all month) is the one to read for the rule' +
@@ -162,7 +168,7 @@ if (window.Chart) {
       // cumulative
       const sc = section(root, 'Cumulative index', `Expected whales × weighted stressors (0–1, fixed range-wide references). Weights: vessels ${W.vessel}, fixed gear ${W.gear}, wind ${W.wind} (stated assumptions).` +
         (res.gear.coverage_pct >= 99.5 ? '' : res.gear.coverage_pct > 0 ? ` Fixed-gear data cover ${pct(res.gear.coverage_pct, 0)} of the area (U.S. waters, Maine to North Carolina); gear is left out elsewhere.` : ' There are no fixed-gear data here (Canadian or southeastern U.S. waters), so gear is left out; that does not mean there is no gear.'));
-      chart(sc, 'Cumulative index by month, by stressor', null, { type: 'bar', data: { labels: MN, datasets: [
+      if (inM) chart(sc, 'Cumulative index by month, by stressor', null, { type: 'bar', data: { labels: MN, datasets: [
         { label: 'Vessel traffic', data: cu.monthly.map(x => (x.S_vessel || 0) * W.vessel), backgroundColor: C.vessel },
         { label: 'Fixed gear', data: cu.monthly.map(x => (x.S_gear || 0) * W.gear), backgroundColor: C.gear },
         { label: 'Wind leases', data: cu.monthly.map(x => (x.S_wind || 0) * W.wind), backgroundColor: C.wind } ] },

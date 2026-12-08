@@ -6,8 +6,11 @@ same code and give the same numbers.
 
 Method (all on the Duke 5 km grid, CetMap_NA equal-area, SRID 910001):
   * cells: grid cells intersecting the area; weight f = fraction of the cell inside the area (exact intersection);
-    'ocean' cells = cells of the Duke model domain (grid.cell.in_model): the database stores grid values only there, by
-    design (decided 2026-12-06, code review PIPE-07). Cells outside the model (offshore, Scotian Shelf) count as no data.
+    'ocean' cells = cells in the Duke model domain or in the ocean (grid.cell.in_model OR grid.cell.ocean, GEBCO depth < 0):
+    the database stores grid values there (since 2026-12-08; model-domain cells only before). Whale-based layers (density,
+    risk, cumulative index) have values only inside the model, so their sums are unchanged; temperature, SDM, traffic and gear
+    now count beyond it. Risk per area is divided by the modeled ocean area (model_km2), because risk outside the model is
+    unknown, not zero.
   * sums  = sum(value x f); means = sum(value x f) / sum(f) over cells that have a value; coverage = that sum(f) / ocean sum(f).
   * expected whales per cell = Duke density (per 100 km2) x 25 km2 / 100.
   * products (e.g. whales x stressor) are summed per cell, never multiplied after aggregation.
@@ -83,7 +86,7 @@ def cells(q, gj, clip_key=None, centre=False, ocean_only=True):
                  {clip.rstrip().rstrip(',')}
               SELECT c.cell_id, {fexpr} AS f
               FROM x JOIN grid.cell c ON c.geom_cm && x.g AND ST_Intersects(c.geom_cm, x.g)
-              WHERE NOT ST_IsEmpty(x.g) AND ({'c.in_model' if ocean_only else 'TRUE'})
+              WHERE NOT ST_IsEmpty(x.g) AND ({'(c.in_model OR c.ocean)' if ocean_only else 'TRUE'})
               GROUP BY c.cell_id""",
              (gj, *((clip_key,) if clip_key else ())))    # parameter order follows the SQL text
     return [(r['cell_id'], min(1.0, float(r['f']))) for r in rows if r['f'] and r['f'] > MIN_F]
@@ -212,14 +215,24 @@ def summarize(q, gj, name='Drawn area', area_id=None, kind='drawn', limit=True, 
     cl = cells(q, gj, centre=centre)
     focean = sum(f for _, f in cl)
     ocean_km2 = focean * CELL_KM2
+    # the part of the area's ocean that the whale model covers: the denominator for risk per area
+    mids = {r['cell_id'] for r in q('SELECT cell_id FROM grid.cell WHERE cell_id = ANY(%s) AND in_model', ([c for c, _ in cl],))} if cl else set()
+    model_km2 = sum(f for c, f in cl if c in mids) * CELL_KM2
     # share of the area that lies in cells it only partly covers: grid values are cell averages spread evenly over each
     # cell, so a narrow area (a shipping lane) gets an even share of its cells' traffic even if the traffic is all inside it
     partial = 100 * sum(f for _, f in cl if f < PARTIAL_F) / focean if focean else None
     res = {'area': {'id': area_id, 'name': name, 'kind': kind, 'area_km2': _r(geo['km2'], 1), 'ocean_km2': _r(ocean_km2, 1),
-                    'n_cells': len(cl), 'vintage': vintage, 'centroid': [_r(geo['lon'], 4), _r(geo['lat'], 4)],
+                    'model_km2': _r(model_km2, 1), 'in_model': model_km2 > 0, 'n_cells': len(cl), 'vintage': vintage, 'centroid': [_r(geo['lon'], 4), _r(geo['lat'], 4)],
                     'on_grid': bool(cl), 'touches_grid': bool(geo['on_grid']),
                     'partial_cell_share_pct': _r(partial, 1), 'narrow': bool(partial is not None and partial > NARROW_PCT)}}
-    if cl: grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre)
+    if cl:
+        grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre, model_km2)
+        if not model_km2 and res.get('whales'):           # outside the whale model: no whale numbers (unknown, not zero)
+            res['whales'].update(annual_mean=None, max_expected=None, peak_months=[])
+            res['cumulative'] = None                      # the index is expected whales x stressors
+            for rows in (res['whales'].get('inside') or {}).values():
+                for x in rows: x['expected'] = None
+            if res.get('gear'): res['gear']['whale_gear_overlap_monthly'] = [{'month': p, 'value': None} for p in MONTHS]
     else:
         for k in ('whales', 'risk', 'vessels', 'gear', 'cumulative', 'environment', 'sdm'): res[k] = None
     context_results(q, res, gj, geo['km2'])
@@ -228,9 +241,10 @@ def summarize(q, gj, name='Drawn area', area_id=None, kind='drawn', limit=True, 
     return res
 
 
-def grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre=False):
+def grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre=False, model_km2=None):
     """Everything computed from the 5 km grid (whales, risk, vessels, gear, cumulative index, environment, SDM)."""
     a = agg(q, cl, vintage, V.values())
+    if model_km2 is None: model_km2 = ocean_km2           # risk per area: per modeled ocean km2 (risk outside the model is unknown)
     dom = domain_totals(q, vintage, [V['dens'], V['risk'], V['risk_mt'], V['risk_sw']])
 
     # ---- whales
@@ -258,7 +272,7 @@ def grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre=False):
         r1, r2, r3 = (_g(a, V[k], p) for k in ('risk', 'risk_mt', 'risk_sw'))
         rm.append({'month': p, 'risk_annual_traffic': _sig(r1, 4), 'risk_monthly_traffic': _sig(r2, 4), 'risk_speed_weighted': _sig(r3, 4),
                    'share_of_domain_risk_pct': _r(100 * r1 / dom[(V['risk'], p)], 2) if r1 is not None and dom.get((V['risk'], p)) else None,
-                   'risk_per_1000km2': _sig(1000 * r1 / ocean_km2, 4) if r1 is not None and ocean_km2 else None})
+                   'risk_per_1000km2': _sig(1000 * r1 / model_km2, 4) if r1 is not None and model_km2 else None})
     res['risk'] = {'monthly': rm}
 
     # risk inside active SMAs: risk in (area ∩ zone) x share of the month the zone is active
@@ -280,7 +294,7 @@ def grid_results(q, res, gj, cl, vintage, focean, ocean_km2, centre=False):
     rr = [_g(a, V['risk'], p) or 0 for p in MONTHS]          # unrounded monthly values (API-11)
     res['risk']['peak_months'] = [MONTHS[i] for i in sorted(range(12), key=lambda i: -rr[i])[:3] if rr[i] > 0]
     res['risk']['annual_sum'] = _sig(sum(rr), 4)
-    res['risk']['annual_per_1000km2'] = _sig(1000 * sum(rr) / ocean_km2, 4) if ocean_km2 else None
+    res['risk']['annual_per_1000km2'] = _sig(1000 * sum(rr) / model_km2, 4) if model_km2 else None
 
     # ---- vessels
     vm = []
@@ -426,6 +440,9 @@ def sentences(r):
     elif not r['area']['on_grid']:
         out.append('This area lies outside the 5 km analysis grid (the Duke density model and the U.S. AIS products), so whale, '
                    'risk and vessel results are not available; overlap with management areas and sighting records are shown instead.')
+    elif not r['area'].get('in_model', True):
+        out.append('This area lies outside the Duke whale density model, so expected whales, relative strike risk and the cumulative index '
+                   'are not estimated here (unknown, not zero); ocean temperature, habitat suitability (SDM) and vessel traffic are shown where they cover it.')
     elif w and w['peak_months']:
         p = w['peak_months'][0]; m = next(x for x in w['monthly'] if x['month'] == p)
         rng = m['range_correlated'] or [None, None]
@@ -434,7 +451,7 @@ def sentences(r):
                    f"Expected numbers are highest in {_mlist(w['peak_months'])}.")
     else:
         out.append('The Duke density model expects essentially no right whales in this area in any month.')
-    if w:
+    if w and r['area'].get('in_model', True):
         cov = [x['model_coverage_pct'] or 0 for x in w['monthly']]
         if min(cov) < 90:
             out.append(f"The density model covers {min(cov):.0f}–{max(cov):.0f}% of the area's ocean depending on the month; "
@@ -477,8 +494,8 @@ def sentences(r):
                        "so gear is left out of the cumulative index there")
             out.append(s_ + '.')
         else:
-            out.append('There are no fixed-gear data for this area (the Fishing Footprints cover U.S. waters from Maine to North Carolina), '
-                       'so the cumulative index here leaves gear out; that does not mean there is no gear.')
+            out.append('There are no fixed-gear data for this area (the Fishing Footprints cover U.S. waters from Maine to North Carolina)'
+                       + (', so the cumulative index here leaves gear out' if r.get('cumulative') else '') + '; that does not mean there is no gear.')
     if r['area'].get('kind') == 'port':
         out.append('This shipping approach corridor is every 5 km grid cell that the routing measures (traffic lanes, separation zones, '
                    'precautionary areas, recommended routes or fairways) cross, so it includes whales and vessels near the lanes as well as in them; '
@@ -534,7 +551,7 @@ SOURCES = [
 README = """North Atlantic Right Whale Exposure Explorer: area data bundle
 ======================================
 Area: {name}
-Area id: {id}   |   Area: {area_km2} km2 (ocean on the 5 km grid: {ocean_km2} km2)   |   Data vintage: {vintage}
+Area id: {id}   |   Area: {area_km2} km2 (ocean on the 5 km grid: {ocean_km2} km2; inside the whale model: {model_km2} km2)   |   Data vintage: {vintage}
 Generated by the North Atlantic Right Whale Exposure Explorer, an independent analysis by Conklin Geospatial
 (https://conklingeospatial.com). Not a regulatory product; not for navigation.
 
@@ -604,7 +621,7 @@ def bundle_files(res, geojson):
     files['results.json'] = json.dumps(res, indent=1)
     files['summary.txt'] = (a['name'] + '\n\n' + '\n\n'.join(res['summary']) + '\n\nLimitations\n' + '\n'.join('- ' + c for c in res['caveats'])
                             + '\n\nSources\n' + '\n'.join('- ' + s for s in res['sources']) + '\n')
-    files['README.txt'] = README.format(name=a['name'], id=a['id'] or 'drawn', area_km2=a['area_km2'], ocean_km2=a['ocean_km2'],
+    files['README.txt'] = README.format(name=a['name'], id=a['id'] or 'drawn', area_km2=a['area_km2'], ocean_km2=a['ocean_km2'], model_km2=a.get('model_km2'),
                                         vintage=a['vintage'], caveats='\n'.join('- ' + c for c in res['caveats']),
                                         sources='\n'.join('- ' + s for s in res['sources']))
     cols = ['month', 'expected_whales', 'range_corr_low', 'range_corr_high', 'range_indep_low', 'range_indep_high', 'share_of_model_pct',
@@ -616,7 +633,7 @@ def bundle_files(res, geojson):
     buf = io.StringIO(); w = _csv.writer(buf); w.writerow(cols)
     if res.get('whales'):
         for i, p in enumerate(MONTHS):
-            wm, rm, vm, cm = res['whales']['monthly'][i], res['risk']['monthly'][i], res['vessels']['monthly'][i], res['cumulative']['monthly'][i]
+            wm, rm, vm, cm = res['whales']['monthly'][i], res['risk']['monthly'][i], res['vessels']['monthly'][i], (res['cumulative'] or {}).get('monthly', [{}] * 12)[i]
             ins = res['whales']['inside']
             rc, ri = wm['range_correlated'] or [None, None], wm['range_independent'] or [None, None]
             w.writerow([MNAME[p], wm['expected'], rc[0], rc[1], ri[0], ri[1], wm['share_of_model_pct'], wm['model_coverage_pct'], wm['cv_mean'],
@@ -625,7 +642,7 @@ def bundle_files(res, geojson):
                         rm['share_of_domain_risk_pct'], rm['pct_in_active_sma'], rm['pct_speed_weighted_in_active_sma'], vm['segments_all'],
                         vm['segments_ge65ft'], vm['pct_ge65ft_over_10kn'], vm['segments_ge65ft_in_active_sma'],
                         vm['pct_ge65ft_over_10kn_in_active_sma'], vm['mean_p_lethal_ge65ft'], vm['dfo_vessels_per_day_mean'],
-                        cm['S_vessel'], cm['S_gear'], cm['S_wind']])
+                        cm.get('S_vessel'), cm.get('S_gear'), cm.get('S_wind')])   # empty outside the whale model
     files['monthly_results.csv'] = buf.getvalue()
     buf = io.StringIO(); w = _csv.writer(buf); w.writerow(['group', 'name', 'km2', 'pct_of_area', 'detail', 'note'])
     for o in res['overlap']: w.writerow([o['group'], o['name'], o['km2'], o['pct_of_area'], o['detail'] or '', o['note'] or ''])

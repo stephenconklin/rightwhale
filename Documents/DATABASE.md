@@ -40,12 +40,12 @@ python3 setup_db.py              # first time only: writes .env (random password
 | `science` | action area, DFO 2025 habitat (unofficial), Duke JJA footprint, temperature regions, NEFSC aerial survey lines and strata |
 | `tiles` | one view per vector layer the dashboard draws (23); Martin publishes only this schema (rebuilt by s34) |
 | `obs` | `sightings_obis` (24,148; `source_group` = survey/other, iNaturalist, Happywhale, SanctSound acoustic; `coordinateuncertaintyinmeters` kept), `sightings_inat` (405 iNaturalist research-grade, obscured locations; 322 also in OBIS), `emolt_tows` (points, EPSG:4326) |
-| `grid` | `cell` (Duke 408 × 518 grid, 5 km, CetMap SRID 910001 + WGS84; `in_model` marks the ~45,000 cells the whale model covers); `layer` (one row per raster layer: variable × period × vintage, with cell count and sum); `cell_value` (layer_id, cell_id, value, model-domain cells only); view `v_cell_value` |
+| `grid` | `cell` (Duke 408 × 518 grid, 5 km, CetMap SRID 910001 + WGS84; `in_model` marks the ~45,200 cells the whale model covers, `ocean` the ~155,800 cells with GEBCO 5 km mean depth < 0, set by s30); `layer` (one row per raster layer: variable × period × vintage, with cell count and sum); `cell_value` (layer_id, cell_id, value; cells in the model or the ocean, since 2026-12-08: about 33.8 M rows); view `v_cell_value` |
 | `results` | each CSV from `Data/processed` as a table, e.g. `results.risk_index_monthly_action_area` |
 
 - **Projections:** custom SRIDs 910001 (CetMap_NA, the Duke model's Albers) and 910002 (range LAEA).
 - **Vintage:** the current tag is `ais2025_duke12.2_glorys2026-09_obis2026-12-04`, built from `rw_config.py`. The dashboard serves `grid.current_vintage()`: the vintage of the latest load with status `ok` in `catalog.runs`, so a partly loaded new vintage is never shown. Grid values are kept for every vintage, so later refreshes can be compared. Vector and result tables hold the current version and carry `vintage` and `run_id` columns.
-- **Size design:** the first design stored text keys on every value row; that load reached 7.8 GB and was stopped. Using integer layer IDs, 4-byte values and model-domain cells only, the database was about 0.8 GB at first; with the Duke uncertainty layers, SDM, gear and area tables it is about 2.1 GB (2,127 MB, 2026-12-06: 363 grid layers, 99 variables).
+- **Size design:** the first design stored text keys on every value row; that load reached 7.8 GB and was stopped. Using integer layer IDs, 4-byte values and model-domain cells only, the database was about 0.8 GB at first; with the Duke uncertainty layers, SDM, gear and area tables it is about 2.1 GB (2,127 MB, 2026-12-06: 363 grid layers, 99 variables). Storing values for ocean cells beyond the whale model too (2026-12-08) took `cell_value` from 14.8 M to 33.8 M rows and the database to about 3.4 GB.
 
 ## Area analysis tables (`sql/03_dashboard.sql`, s35)
 | Object | Holds |

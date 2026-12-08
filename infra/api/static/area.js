@@ -208,7 +208,9 @@
     }
     if (!res.cumulative) {
       if (charts['c-cum']) { charts['c-cum'].destroy(); delete charts['c-cum']; }
-      $('cum-note').textContent = `${res.area.name} has no cells on the 5 km analysis grid, so there is no cumulative index. Choose or draw an area on the grid.`; return;
+      $('cum-note').textContent = res.area.in_model === false && res.area.on_grid
+        ? `${res.area.name} lies outside the whale density model, so there is no cumulative index (it is expected whales × stressors). Choose or draw an area inside the model.`
+        : `${res.area.name} has no cells on the 5 km analysis grid, so there is no cumulative index. Choose or draw an area on the grid.`; return;
     }
     const cm = res.cumulative.monthly, idx = (x, k) => (x.S_vessel || 0) * k.vessel + (x.S_gear || 0) * k.gear + (x.S_wind || 0) * k.wind;
     const d0 = res.cumulative.weights_default;

@@ -275,7 +275,8 @@ with section('T9'):
 # ---------------- T11  fixed-gear coverage and totals (region-wide sampling, step 05a)
 with section('T11'):
     gear_names = {'lob': 'pot_lobster', 'pot': 'pot_other', 'gill': 'gillnet_sink'}
-    cells = q("SELECT row, col FROM grid.cell WHERE in_model"); R = np.array([c['row'] for c in cells]); Cc = np.array([c['col'] for c in cells])
+    # the engine's cell domain: model or ocean cells (grid values are stored there since 2026-12-08)
+    cells = q("SELECT row, col FROM grid.cell WHERE in_model OR ocean"); R = np.array([c['row'] for c in cells]); Cc = np.array([c['col'] for c in cells])
     worst = 0.0
     for k, nm in gear_names.items():
         a = rd_(PROCD + f'fishing_{nm}_landings_lbs_2020_2024.tif')[R, Cc]
@@ -287,7 +288,7 @@ with section('T11'):
     dshare = 100 * np.nansum(dom) / len(dom)
     check('T11', 'whole grid: gear coverage share matches the domain raster (within 1 percentage point)',      # asserted (TEST-04)
           0 < rd['gear']['coverage_pct'] < 100 and abs(rd['gear']['coverage_pct'] - dshare) <= 1.0,
-          f"engine {rd['gear']['coverage_pct']}% of ocean area; domain {dshare:.1f}% of model cells")
+          f"engine {rd['gear']['coverage_pct']}% of ocean area; domain {dshare:.1f}% of model or ocean cells")
     cca = 'ch:roseway-basin-bassin'                     # Canadian critical habitat on the model grid (the 2026 Gulf zones are off it)
     rca = AA.summarize(q, area_gj(cca), area_id=cca)
     ok = (rca['gear'] is None or not rca['gear']['coverage_pct']) and all(c['S_gear'] is None for c in (rca['cumulative'] or {}).get('monthly', [])) \

@@ -201,7 +201,19 @@ def grid_rasters():
                 yield (pg_ident(var), per, 'Data/processed/' + rel, (lambda pp=p, bb=b: read(pp, bb)), '', rel)
 
 
-cur.execute('SELECT cell_id FROM grid.cell WHERE in_model'); DOMAIN = np.zeros(W * H, bool); DOMAIN[[r[0] for r in cur.fetchall()]] = True
+# values are stored for cells in the Duke model OR in the ocean (GEBCO 5 km mean depth < 0, step 06), so layers that reach
+# beyond the whale model (temperature, SDM, traffic, gear, covariates) keep their values there (popups, zoom >= 7 cells and
+# area results work everywhere the map shows them); land cells never get values (AIS rasters carry zeros on land)
+depth5 = read(SRC + '/covariates/cov_depth_m_5km.tif').ravel()
+OCEAN = np.isfinite(depth5) & (depth5 < 0)
+if not VERIFY:
+    cur.execute('ALTER TABLE grid.cell ADD COLUMN IF NOT EXISTS ocean boolean NOT NULL DEFAULT false')
+    cur.execute('UPDATE grid.cell SET ocean = c.o FROM unnest(%s::int[], %s::bool[]) AS c(id, o) WHERE cell_id = c.id AND ocean IS DISTINCT FROM c.o',
+                (list(range(W * H)), OCEAN.tolist()))
+    con.commit()
+    cur.execute('SELECT count(*) FILTER (WHERE ocean) FROM grid.cell'); n_oc = cur.fetchone()[0]
+    chk('table:grid.cell ocean', n_oc == int(OCEAN.sum()), f'ocean cells {n_oc} vs {int(OCEAN.sum())} in cov_depth_m_5km')
+cur.execute('SELECT cell_id FROM grid.cell WHERE in_model'); DOMAIN = OCEAN.copy(); DOMAIN[[r[0] for r in cur.fetchall()]] = True
 vars_seen = set(); nl = 0; seen = {}
 for var, per, path, getter, units, note in grid_rasters():
     if (var, per) in seen:     # pg_ident() cuts names to 60 characters: two rasters must never load into one layer (PIPE-12)

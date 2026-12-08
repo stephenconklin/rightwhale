@@ -20,6 +20,7 @@ Updated 2026-12-08. Phases 0–5 are done; the work now turns from building to p
 | 4 SDM v1 | presence–background (target-group vs random), spatial-block CV, temporal test, Duke benchmark; maps and response curves on the dashboard | SDM.md |
 | 5 Area analysis | pick one of 98 ready-made areas (all modeled waters, SMAs, critical habitat, wind leases, Canadian zones, DFO habitat, 16 shipping approach corridors, Boston TSS before/after 2007) or draw one; whales with uncertainty, relative risk, vessel speeds, gear, cumulative index, overlap, sightings, environment and temperature by water year; summary sentences, printable report, data zip; tests T1–T14 and A1–A17; a "Show cells used" map layer | AREA_ANALYSIS.md |
 | 5a Fixed gear region-wide | NOAA Fishing Footprints for all U.S. waters Maine–North Carolina (s05a); range-wide stressors and cumulative index (s05c) | AREA_ANALYSIS.md, "Fixed gear" |
+| 5b Fixes before cloud-native (2026-12-08) | month slider also drives the community sightings and fades seasonal speed zones outside their season; layer notes say why whale-based and era layers end in 2019/2020; grid values stored for every ocean cell (not only the whale model), so temperature, SDM and traffic popups, zoom ≥ 7 cells and area results work beyond the model (risk per area over the modeled part; no whale or risk value changed). **Live site:** needs a deploy with a database restore | DASHBOARD.md, AREA_ANALYSIS.md, DATABASE.md, QA_LOG.md |
 
 ## Next
 ### 6. Presentation (recommended next)

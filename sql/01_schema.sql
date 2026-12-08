@@ -70,12 +70,14 @@ CREATE TABLE IF NOT EXISTS grid.cell (
   row      int NOT NULL, col int NOT NULL,
   geom_cm  geometry(Polygon, 910001) NOT NULL,    -- 5 km square in CetMap_NA
   geom     geometry(Polygon, 4326) NOT NULL,      -- same cell in WGS84 (for web maps)
-  in_model boolean NOT NULL DEFAULT false         -- valid in at least one month of the Duke model
+  in_model boolean NOT NULL DEFAULT false,        -- valid in at least one month of the Duke model
+  ocean    boolean NOT NULL DEFAULT false         -- GEBCO 2026 mean depth < 0 on the 5 km grid (s06 cov_depth_m_5km; set by s30)
 );
 CREATE INDEX IF NOT EXISTS cell_geom_gix ON grid.cell USING gist (geom);
 CREATE INDEX IF NOT EXISTS cell_geomcm_gix ON grid.cell USING gist (geom_cm);
--- One row per loaded raster layer (variable x period x vintage); values in grid.cell_value, model-domain cells only
--- (grid.cell.in_model). Redesigned 2026-12-05: text keys per value row made the first load 7.8 GB.
+-- One row per loaded raster layer (variable x period x vintage); values in grid.cell_value for cells in the Duke model
+-- or in the ocean (grid.cell.in_model OR ocean; model-domain cells only until 2026-12-08, which left temperature, SDM and
+-- traffic beyond the whale model without values). Redesigned 2026-12-05: text keys per value row made the first load 7.8 GB.
 CREATE TABLE IF NOT EXISTS grid.layer (
   layer_id    serial PRIMARY KEY,
   variable    text NOT NULL,
