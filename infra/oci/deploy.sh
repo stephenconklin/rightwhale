@@ -157,7 +157,8 @@ if [[ "$S_KEY" == 0 ]]; then
   fi
 else
   PUB=$(rrun 'cat ~/.ssh/$1.pub' "$KEYNAME" </dev/null | awk '{print $1" "$2}')
-  REG=$(gh repo deploy-key list -R "$GH_REPO" --json key,readOnly,title --jq ".[] | select(.key == \"$PUB\") | \"\(.title) readOnly=\(.readOnly)\"")
+  # gh 2.97 returns the REST field read_only even for --json readOnly; older gh returns readOnly
+  REG=$(gh repo deploy-key list -R "$GH_REPO" --json key,readOnly,title --jq ".[] | select(.key == \"$PUB\") | \"\(.title) readOnly=\(if has(\"read_only\") then .read_only else .readOnly end)\"")
   if [[ -z "$REG" ]]; then block "the server's key ~/.ssh/$KEYNAME is not a deploy key of $GH_REPO (add it: gh repo deploy-key add)"
   elif [[ "$REG" != *readOnly=true* ]]; then warn "deploy key has write access: $REG (remove it and rerun to make a read-only one)"
   else note "registered: $REG"; fi
