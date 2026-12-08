@@ -62,13 +62,14 @@ const LAYERS = [   // [label, variable, default period, kind, group]  kind: seq 
   ['SDM v1 suitability, fall (random background)', 'sdm__sdm_suitability_random_fall_son', 'all', 'seq', 'Habitat and SDM'],
   ['SDM v1 suitability, winter (random background)', 'sdm__sdm_suitability_random_winter_djf', 'all', 'seq', 'Habitat and SDM'],
 ];
-const SEQ = ['#fff7bc','#fee391','#fec44f','#fe9929','#ec7014','#cc4c02','#993404','#662506'];
+const SEQ = ['#fff7bc','#fee391','#fec44f','#fe9929','#ec7014','#cc4c02','#a3190f','#67000d'];   // top classes dark red, not brown (design plan, finding 11)
 const DIV = ['#2166ac','#4393c3','#92c5de','#d1e5f0','#fddbc7','#f4a582','#d6604d','#b2182b'];
 const MONTHS = ['01','02','03','04','05','06','07','08','09','10','11','12'];
 const MNAME = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'May','06':'Jun','07':'Jul','08':'Aug','09':'Sep','10':'Oct','11':'Nov','12':'Dec','annual':'Annual','all':'—'};
 
-// month colors of the sightings, as in Figure 1 (Scripts/style_sightings.py): Jan dark purple ... Dec blue; gray = no month
-const MONTH_COLORS = ['#3b0f70', '#7b1fa2', '#c2185b', '#e53935', '#f4511e', '#fb8c00', '#f9c80e', '#b5c934', '#66a61e', '#1b7837', '#00897b', '#1e6fd9'];
+// month colors of the sightings: Figure 1's order (Jan purple ... Dec blue; gray = no month), re-tuned 2026-12-07 so every pair of months
+// differs by ΔE ≥ 11 (CAM02-UCS) in normal vision and in simulated deuteranopia and protanopia (was 0.2 for Jun/Sep in protanopia)
+const MONTH_COLORS = ['#513b75', '#8013b5', '#c12063', '#d6223f', '#f45e17', '#ff9800', '#ffd32e', '#adcb67', '#6ca85d', '#1f6f2c', '#00897b', '#2572e3'];
 const NO_MONTH = '#9e9e9e';
 const MONTH_COLOR_EXPR = ['match', ['get', 'month'], ...MONTH_COLORS.flatMap((c, i) => [i + 1, c]), NO_MONTH];
 
@@ -76,25 +77,25 @@ const OVERLAYS = [
   // [id, label, martin source, type, paint, visible, unofficial, filter]
   ['ch', 'Critical habitat (U.S. + Canada)', 'narw_critical_habitat_us_ca', 'line', {'line-color':'#c62828','line-width':1.6,'line-dasharray':[3,2]}, true],
   ['sma', 'U.S. Seasonal Management Areas', 'speed_zones_us_sma', 'line', {'line-color':'#1565c0','line-width':1.4}, true],
-  ['ca', 'Canada 2026 Gulf of St. Lawrence zones', 'speed_zones_ca_tc_2026', 'line', {'line-color':'#6a1b9a','line-width':1.2}, true, true],
+  ['ca', 'Canada 2026 Gulf of St. Lawrence zones', 'speed_zones_ca_tc_2026', 'line', {'line-color':'#6a1b9a','line-width':1.2}, false, true],
   ['tss', 'Boston TSS corridors (pre-2007 vs current)', 'boston_tss_corridors', 'line', {'line-color':'#00695c','line-width':1.5}, false, true],
-  ['dfo', 'DFO 2025 important habitat (as digitized)', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#ef6c00','line-width':1.2}, true, true,
+  ['dfo', 'DFO 2025 important habitat (as digitized)', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#ef6c00','line-width':1.2}, false, true,
     ['==', ['get', 'version'], 'as digitized']],
-  ['dfo2', 'DFO 2025 important habitat (isobath-refined)', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#bf360c','line-width':1.2,'line-dasharray':[3,1]}, true, true,
+  ['dfo2', 'DFO 2025 important habitat (isobath-refined)', 'dfo_2025_important_habitat_digitized', 'line', {'line-color':'#bf360c','line-width':1.2,'line-dasharray':[3,1]}, false, true,
     ['==', ['get', 'version'], 'isobath-refined']],
-  ['footprint', 'Duke model footprint (cells modeled Jun–Aug)', 'duke_model_footprint_jja', 'line', {'line-color':'#37474f','line-width':1.2}, true],
-  ['seafeat', 'Seafloor feature lines and areas (GEBCO)', 'undersea_shapes', 'line', {'line-color':'#4f7f93','line-width':1,'line-dasharray':[2,1]}, true],
+  ['footprint', 'Duke model footprint (cells modeled Jun–Aug)', 'duke_model_footprint_jja', 'line', {'line-color':'#37474f','line-width':1.2}, false],
+  ['seafeat', 'Seafloor feature lines and areas (GEBCO)', 'undersea_shapes', 'line', {'line-color':'#4f7f93','line-width':1,'line-dasharray':[2,1]}, false],
   ['wind', 'BOEM wind lease areas', 'wind_leases_boem', 'line', {'line-color':'#2e7d32','line-width':1.3}, true],
   ['ship', 'Shipping lanes, TSS, precautionary areas (NOAA ENC)', 'shipping_regs_enc', 'line', {'line-color':'#6d4c41','line-width':1}, true, false,
     ['!=', ['get', 'themelayer'], 'Speed Restrictions/Right Whales']],
   ['dma', 'DMA / Slow Zones (NOAA snapshot)', 'speed_zones_us_dma_snapshot', 'line', {'line-color':'#d81b60','line-width':1.6}, true],
   ['prop', '2022 proposed speed zones (withdrawn Jan 2025)', 'speed_zones_us_proposed_2022', 'line', {'line-color':'#0288d1','line-width':1.3,'line-dasharray':[2,2]}, false],
-  ['eez', 'U.S. EEZ / maritime boundary', 'ref_us_eez_maritime_boundaries', 'line', {'line-color':'#455a64','line-width':1,'line-dasharray':[1,2]}, true],
+  ['eez', 'U.S. EEZ / maritime boundary', 'ref_us_eez_maritime_boundaries', 'line', {'line-color':'#455a64','line-width':1,'line-dasharray':[1,2]}, false],
   ['contours', 'Depth contours (50–4,000 m; 200 m bold)', 'ref_depth_contours', 'line',
-    {'line-color':'#5f7d8c','line-width':['match', ['get', 'elev_m'], -200, 1.2, 0.5],'line-opacity':0.7}, true],
+    {'line-color':'#5f7d8c','line-width':['match', ['get', 'elev_m'], -200, 1.2, 0.5],'line-opacity':0.7}, false],
   ['survey', 'NEFSC aerial survey design (planned transect lines)', 'nefsc_aerial_survey_lines', 'line', {'line-color':'#8e24aa','line-width':1,'line-dasharray':[3,1]}, false],
-  ['obs', 'OBIS sightings (survey records), colored by month', 'sightings', 'circle', {'circle-radius':['interpolate', ['linear'], ['zoom'], 4, 2.2, 9, 4], 'circle-color': MONTH_COLOR_EXPR, 'circle-opacity':0.85,
-     'circle-stroke-color':'#1a1a1a', 'circle-stroke-width':0.5, 'circle-stroke-opacity':0.6}, true, false,
+  ['obs', 'OBIS sightings (survey records), colored by month', 'sightings', 'circle', {'circle-radius':['interpolate', ['linear'], ['zoom'], 4, 1.8, 9, 3.4], 'circle-color': MONTH_COLOR_EXPR, 'circle-opacity':0.9,
+     'circle-stroke-color':'#ffffff', 'circle-stroke-width':0.6, 'circle-stroke-opacity':0.9}, true, false,
     ['==', ['get', 'source_group'], 'survey/other']],
   // iNaturalist: the circle is the published location uncertainty (~28 km; locations are obscured for this endangered species)
   ['inat', 'Community sightings (iNaturalist, location generalized ~28 km)', 'inat_sightings', 'circle',
@@ -105,7 +106,7 @@ const OVERLAYS = [
 // a small symbol for each overlay row, drawn from the layer's own paint settings (so it always matches the map)
 function swatch(id, type, paint) {
   const svg = inner => `<svg class="sw" viewBox="0 0 24 12" aria-hidden="true">${inner}</svg>`;
-  if (id === 'obs') return svg([0, 3, 6, 9].map((m, i) => `<circle cx="${3.5 + i * 5.7}" cy="6" r="2.5" fill="${MONTH_COLORS[m]}" stroke="#1a1a1a" stroke-width=".4"/>`).join(''));
+  if (id === 'obs') return svg([0, 3, 6, 9].map((m, i) => `<circle cx="${3.5 + i * 5.7}" cy="6" r="2.6" fill="${MONTH_COLORS[m]}"/>`).join(''));
   if (type === 'circle') {
     const c = typeof paint['circle-color'] === 'string' ? paint['circle-color'] : '#333', st = paint['circle-stroke-color'] || 'none';
     return svg(`<circle cx="12" cy="6" r="4.5" fill="${c}" fill-opacity="${Math.max(0.25, paint['circle-opacity'] || 1)}" stroke="${st}" stroke-width="1"/>`);
@@ -147,7 +148,7 @@ map.on('load', async () => {
   map.addSource('land', { type: 'vector', tiles: tiles('ref_land_ne10m'), maxzoom: 10 });
   // low zooms: raster tiles from the layer's COG (TiTiler); zoom >= 7: vector cells (Martin)
   map.addSource('grid', { type: 'vector', tiles: [O + '/tiles/cell_tiles/{z}/{x}/{y}?variable=x'], maxzoom: 10 });
-  map.addLayer({ id: 'grid', type: 'fill', source: 'grid', 'source-layer': 'cells', minzoom: 7, paint: { 'fill-color': '#ccc', 'fill-opacity': 0.8 } });
+  map.addLayer({ id: 'grid', type: 'fill', source: 'grid', 'source-layer': 'cells', minzoom: 7, paint: { 'fill-color': '#ccc', 'fill-opacity': 0.65 } });
   map.addLayer({ id: 'land', type: 'fill', source: 'land', 'source-layer': 'ref_land_ne10m', paint: { 'fill-color': '#e8e4da', 'fill-outline-color': '#b9b3a6' } });
   // state/province and country boundaries (Natural Earth 10m)
   map.addSource('stl', { type: 'vector', tiles: tiles('ref_states_provinces_lines_ne10m'), maxzoom: 10 });
@@ -183,7 +184,7 @@ map.on('load', async () => {
     d.querySelector('input').onchange = e => map.setLayoutProperty(id, 'visibility', e.target.checked ? 'visible' : 'none');
     box.appendChild(d);
   }
-  buildGroups();
+  buildGroups(); markPreset(); updateLegendKeys();
   await AreaUI.init();
   if (new URLSearchParams(location.search).has('debug')) {     // ?debug=1: rendered label counts and map errors in <body data-debug>
     const errs = []; map.on('error', e => errs.push(String(e.error && e.error.message || e.error).slice(0, 160)));
@@ -268,13 +269,70 @@ function addLabels(overlays, ov0) {
   for (const [id, , , , paint, vis] of overlays) {
     const col = paint['line-color']; if (!col) continue;
     lbl('lbl-' + id, 'label_zones', { 'text-field': ['get', 'label'], 'text-font': FONT_B, 'text-size': 10.5, 'text-max-width': 10,
-        visibility: (vis || ov0.includes(id)) ? 'visible' : 'none' }, { 'text-color': col }, { filter: ['==', ['get', 'overlay'], id], minzoom: ({ wind: 7, ship: 7, survey: 6.5, seafeat: 6.5 })[id] || 5.5 });
+        visibility: (vis || ov0.includes(id)) ? 'visible' : 'none' }, { 'text-color': col }, { filter: ['==', ['get', 'overlay'], id], minzoom: 7 });   // zone names from zoom 7: at range scale they crowded the data
   }
   const d = document.createElement('div'); d.className = 'chk';
   d.innerHTML = '<input type="checkbox" id="ov-labels" checked><label for="ov-labels" style="margin:0;font-weight:400"><span class="sw txt" aria-hidden="true">Aa</span>Place names, states/provinces, seafloor names</label>';
   d.querySelector('input').onchange = e => BASE_LABELS.concat(['stl', 'cbl']).forEach(l => map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'));
   document.getElementById('overlays').prepend(d);
 }
+
+// ---------------- overlay presets ----------------
+const PRESETS = [   // [name, overlay ids (null = every overlay; source images stay off), tooltip]
+  ['Essentials', ['ch', 'sma', 'dma', 'ship', 'wind', 'obs', 'labels'], 'Critical habitat, speed zones, shipping lanes, wind leases and OBIS sightings (the start view)'],
+  ['Regulations', ['ch', 'sma', 'dma', 'ca', 'prop', 'eez', 'labels'], 'Critical habitat, U.S. and Canadian speed zones, the withdrawn 2022 proposal, the EEZ'],
+  ['Shipping', ['ship', 'tss', 'sma', 'dma', 'wind', 'labels'], 'Shipping lanes and TSS, the Boston TSS before and after 2007, speed zones, wind leases'],
+  ['Science', ['obs', 'survey', 'inat', 'dfo', 'dfo2', 'footprint', 'contours', 'seafeat', 'labels'], 'Sightings, survey design, DFO habitat, the model footprint, depth contours, seafloor features'],
+  ['All', null, 'Every overlay'],
+];
+const OV_IDS = () => [...OVERLAYS.map(o => o[0]), 'labels'];
+const ovBoxes = () => OV_IDS().map(id => document.getElementById('ov-' + id)).filter(Boolean);
+function applyPreset(ids) {
+  const want = new Set(ids || OV_IDS());
+  ovBoxes().forEach(c => { const on = want.has(c.id.slice(3)); if (c.checked !== on) { c.checked = on; c.dispatchEvent(new Event('change', { bubbles: true })); } });
+  document.querySelectorAll('details.ovg').forEach(d => d.open = [...d.querySelectorAll('.chk input')].some(c => c.checked));
+  markPreset();
+}
+function markPreset() {
+  const on = new Set(ovBoxes().filter(c => c.checked).map(c => c.id.slice(3)));
+  document.querySelectorAll('#presets button').forEach((b, i) => { const want = PRESETS[i][1] || OV_IDS();
+    b.setAttribute('aria-pressed', want.length === on.size && want.every(x => on.has(x))); });
+}
+
+// ---------------- the map key: grid ramp (applyLayer) plus a symbol for every overlay that is on ----------------
+const KEY_NAME = { ch: 'Critical habitat', sma: 'Seasonal Management Area', dma: 'DMA / Slow Zone', ca: 'Canada 2026 zone', tss: 'Boston TSS corridor',
+  dfo: 'DFO habitat (digitized)', dfo2: 'DFO habitat (isobath)', footprint: 'Model footprint (Jun–Aug)', seafeat: 'Seafloor feature', wind: 'Wind lease',
+  ship: 'Shipping lane, TSS', prop: '2022 proposed zone', eez: 'EEZ / maritime boundary', contours: 'Depth contour', survey: 'Survey design line', inat: 'iNaturalist (~28 km)' };
+const lum = h => { const c = [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };   // relative luminance, for text on a color
+function updateLegendKeys() {
+  const ul = document.getElementById('lc-keys'); if (!ul) return;
+  ul.textContent = '';
+  for (const [id, , , type, paint] of OVERLAYS) {
+    const c = document.getElementById('ov-' + id); if (!c || !c.checked) continue;
+    const li = document.createElement('li'), t = document.createElement('span');
+    if (id === 'obs') {
+      li.className = 'wide';
+      const one = T.only ? `<svg class="sw" viewBox="0 0 24 12" aria-hidden="true"><circle cx="12" cy="6" r="3.6" fill="${MONTH_COLORS[T.m - 1]}"/></svg>` : swatch(id, type, paint);
+      li.innerHTML = one;
+      t.textContent = T.only ? `Sightings, ${FULL_MONTH[T.m - 1]}${T.trail ? ' (+ 2 months before, fainter)' : ''}` : 'Sightings, color = month';
+      li.appendChild(t);
+      if (!T.only) { const strip = document.createElement('div'); strip.className = 'mstrip'; strip.setAttribute('aria-hidden', 'true');
+        MONTH_COLORS.forEach((col, i) => { const b = document.createElement('span'); b.style.background = col; b.textContent = ML[i]; b.style.color = lum(col) < 0.3 ? '#fff' : '#1d2a33'; strip.appendChild(b); });
+        li.appendChild(strip); }
+    } else { li.innerHTML = swatch(id, type, paint); t.textContent = KEY_NAME[id] || id; li.appendChild(t); }
+    ul.appendChild(li);
+  }
+  ul.style.display = ul.children.length ? '' : 'none';
+}
+document.getElementById('panel').addEventListener('change', e => { if (e.target.id && e.target.id.startsWith('ov-')) { markPreset(); updateLegendKeys(); } });
+(() => {
+  const card = document.getElementById('legendcard'), tg = document.getElementById('lc-toggle');
+  const set = open => { card.classList.toggle('collapsed', !open); tg.setAttribute('aria-expanded', open);
+    tg.setAttribute('aria-label', open ? 'Hide the map key' : 'Show the map key'); tg.title = tg.getAttribute('aria-label'); };
+  tg.onclick = () => set(card.classList.contains('collapsed'));
+  set(!window.matchMedia('(max-width: 900px)').matches);          // phones start with the ramp only
+})();
 
 // ---------------- overlay groups (collapsible); a source image sits under the layer digitized from it ----------------
 const GROUPS = [
@@ -311,6 +369,11 @@ function buildGroups() {
     dets.push(wrap);
   }
   box.prepend(...dets);                                   // anything not in GROUPS stays below
+  // presets: one click for a coherent set of overlays; the chip whose set matches what is on shows as pressed
+  const pr = document.createElement('div'); pr.id = 'presets'; pr.setAttribute('role', 'group'); pr.setAttribute('aria-label', 'Overlay presets');
+  PRESETS.forEach(([name, ids, tip]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.title = tip;
+    b.onclick = () => applyPreset(ids); pr.appendChild(b); });
+  box.prepend(pr);
   // whale observations have their own section above the overlays (their month tools are added by initTime)
   const wb = document.getElementById('whales');
   ['obs', 'survey', 'inat'].forEach(id => { const r = row(id); if (r) wb.appendChild(r); });
@@ -329,7 +392,7 @@ async function initLayers() {
   sel.onchange = () => { fillPeriods(); applyLayer(); updateTimeNote(); };
   document.getElementById('period').onchange = () => {            // a month chosen here moves the month slider too
     const v = document.getElementById('period').value; if (MONTHS.includes(v)) setMonth(+v, 'period'); applyLayer(); };
-  document.getElementById('pmask-on').onchange = updatePmask;
+  document.getElementById('pmask-on').onchange = applyLayer;      // applyLayer redraws the mask and the key's note
   document.getElementById('opacity').oninput = e => { map.setPaintProperty('grid', 'fill-opacity', +e.target.value); if (map.getLayer('gridr')) map.setPaintProperty('gridr', 'raster-opacity', +e.target.value); };
   fillPeriods(); applyLayer();
 }
@@ -393,6 +456,9 @@ async function applyLayer() {
   const fmt = x => Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toFixed(1) : x.toPrecision(2);
   document.getElementById('legend').innerHTML = `<div class="bar">${cols.slice(0, breaks.length + 1).map(c => `<div style="background:${c}"></div>`).join('')}</div>
      <div class="ticks"><span>${kind === 'seq' ? '> 0' : fmt(-Math.abs(breaks[0]) * 4 / 3)}</span>${breaks.map(b => `<span>${fmt(b)}</span>`).join('')}<span></span></div>`;
+  document.getElementById('lc-title').textContent = label;
+  document.getElementById('lc-note').textContent = [pooled ? 'Same classes for every month' : (MONTHS.includes(per) && monthly() ? 'Classes fitted to this month' : ''),
+    kind === 'div' ? 'Centered on 0' : '', PMASK[v] && document.getElementById('pmask-on').checked ? 'Pale: change not significant (p ≥ 0.05)' : ''].filter(Boolean).join(' · ');
   document.getElementById('layernote').textContent = (pooled ? `${st.n.toLocaleString()} cell-months (all 12 months); range ${fmt(st.min)} to ${fmt(st.max)}.`
                                                                : `${st.n.toLocaleString()} cells; range ${fmt(st.min)} to ${fmt(st.max)}.`) +
     (kind === 'seq' ? ' Classes are quantiles of non-zero cells; zero cells transparent.' : ' Diverging scale centered on 0.') +
@@ -470,17 +536,18 @@ function updateTimeNote() {
   updateBadge();
 }
 function applySightings() {                       // month colors always; optionally only the slider's month (+ two fainter before it)
+  updateLegendKeys();
   if (!map.getLayer('obs')) return;
   const base = ['==', ['get', 'source_group'], 'survey/other'];
   const prev = k => ((T.m - 1 - k + 12) % 12) + 1;
   if (!T.only) {
-    map.setFilter('obs', base); map.setPaintProperty('obs', 'circle-opacity', 0.85); map.setPaintProperty('obs', 'circle-stroke-opacity', 0.6);
+    map.setFilter('obs', base); map.setPaintProperty('obs', 'circle-opacity', 0.9); map.setPaintProperty('obs', 'circle-stroke-opacity', 0.9);
     map.setLayoutProperty('obs', 'circle-sort-key', 0);
   } else {
     const ms = T.trail ? [T.m, prev(1), prev(2)] : [T.m];
     map.setFilter('obs', ['all', base, ['in', ['get', 'month'], ['literal', ms]]]);
     map.setPaintProperty('obs', 'circle-opacity', T.trail ? ['match', ['get', 'month'], T.m, 0.9, prev(1), 0.4, 0.2] : 0.9);
-    map.setPaintProperty('obs', 'circle-stroke-opacity', T.trail ? ['match', ['get', 'month'], T.m, 0.7, 0.15] : 0.7);
+    map.setPaintProperty('obs', 'circle-stroke-opacity', T.trail ? ['match', ['get', 'month'], T.m, 0.9, 0.2] : 0.9);
     map.setLayoutProperty('obs', 'circle-sort-key', T.trail ? ['match', ['get', 'month'], T.m, 2, prev(1), 1, 0] : 0);   // this month on top
   }
   document.querySelectorAll('#obs-legend .mbars button').forEach((b, i) => b.classList.toggle('on', T.only && i + 1 === T.m));

@@ -148,6 +148,35 @@ body.wide { grid-template-columns:620px 1fr; }
 .ar-table th { color:var(--muted); font-weight:600; }
 .ar-kv td:first-child { color:var(--muted); width:46%; }
 
+/* overlay presets */
+#presets { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 var(--s3); }
+#presets button { height:30px; padding:0 var(--s3); border-radius:15px; border:1px solid var(--ctl); background:var(--surface); font-size:var(--fs-label); cursor:pointer; }
+#presets button:hover { background:var(--surface-2); }
+#presets button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-bg); color:var(--accent); font-weight:600; }
+
+/* map key (legend card) */
+#legendcard { position:absolute; left:var(--s4); bottom:var(--s5); z-index:2; width:300px; max-height:calc(100% - 150px); overflow:auto;
+              background:rgba(255,255,255,.95); border:1px solid var(--line); border-radius:8px; padding:var(--s3) 14px;
+              box-shadow:0 1px 3px rgba(29,42,51,.12); font-size:var(--fs-note); }
+.lc-head { display:flex; align-items:flex-start; gap:var(--s2); }
+#lc-title { flex:1; margin:0; font-size:var(--fs-label); font-weight:600; line-height:1.3; }
+#lc-toggle { width:28px; height:28px; flex:none; margin:-4px -6px 0 0; border:0; border-radius:var(--radius); background:none; color:var(--muted); cursor:pointer;
+             display:flex; align-items:center; justify-content:center; }
+#lc-toggle:hover { background:var(--surface-2); color:var(--ink); }
+#lc-toggle svg { width:12px; height:12px; transition:transform .15s ease; }
+#legendcard.collapsed #lc-toggle svg { transform:rotate(180deg); }
+#legendcard.collapsed #lc-body { display:none; }
+#legendcard #legend { margin-top:var(--s2); }
+#lc-note { margin:var(--s1) 0 0; color:var(--muted); }
+#lc-note:empty { display:none; }
+#lc-keys { list-style:none; margin:var(--s2) 0 0; padding:var(--s2) 0 0; border-top:1px solid var(--line-2); display:grid; grid-template-columns:1fr 1fr; gap:var(--s1) var(--s3); }
+#lc-keys li { display:flex; flex-wrap:wrap; align-items:center; gap:0 6px; line-height:1.25; }
+#lc-keys li > span { flex:1; min-width:0; }
+#lc-keys li.wide { grid-column:1 / -1; }
+#lc-keys .sw { width:20px; height:10px; flex:none; }
+#lc-keys .mstrip { flex-basis:100%; display:flex; gap:2px; margin:3px 0 0 26px; }
+#lc-keys .mstrip span { flex:1; height:16px; border-radius:2px; font-size:var(--fs-note); line-height:16px; text-align:center; font-weight:600; }
+
 /* sheet handle and side-panel toggle (handle shows on phones only) */
 #sheet-handle { display:none; }
 #panel-toggle { position:absolute; top:10px; right:56px; z-index:3; height:36px; padding:0 var(--s3); border:1px solid var(--line); border-radius:8px;
@@ -176,6 +205,8 @@ body.collapsed aside { visibility:hidden; border:0; }
   nav[role=tablist] { position:sticky; top:28px; z-index:5; }
   nav [role=tab] { padding:0 2px; }
   #monthbadge { top:var(--s3); left:var(--s3); }
+  #legendcard { top:84px; bottom:auto; left:var(--s3); width:min(280px, calc(100% - 76px)); max-height:calc(50dvh - 100px); padding:var(--s2) var(--s3); }
+  body[data-sheet=full] #legendcard { display:none; }
   .maplibregl-ctrl-top-right { margin-top:var(--s1); }
   body[data-sheet=full] #monthbadge { display:none !important; }
   #sdm-curves { grid-template-columns:1fr !important; }
