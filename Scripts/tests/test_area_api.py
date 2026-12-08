@@ -59,12 +59,16 @@ with section('A7'):
 with section('A8'):
     s, h, b = get('/api/area/bundle?id=sma:cape-cod-bay', raw=True); z = zipfile.ZipFile(io.BytesIO(b)); names = set(z.namelist())
     need = {'area.geojson', 'results.json', 'summary.txt', 'README.txt', 'monthly_results.csv', 'overlap.csv', 'sightings_by_year.csv', 'temperature_by_water_year.csv',
-            'LICENSES.txt', 'obis_datasets.csv'}
+            'LICENSES.txt', 'obis_datasets.csv', 'DATA_LINKS.txt'}
     rows = list(csv.reader(io.StringIO(z.read('monthly_results.csv').decode())))
-    check('A8', 'GET bundle: zip with all files; 12 monthly rows', s == 200 and need <= names and len(rows) == 13 and 'zip' in h.get('content-type', h.get('Content-Type', '')), f"{sorted(names)}; {len(rows) - 1} rows")
+    ncog = sum(n.startswith('cogs/') and n.endswith('.tif') for n in names)
+    check('A8', 'GET bundle: zip with all files (and clipped COGs); 12 monthly rows', s == 200 and need <= names and ncog > 100 and len(rows) == 13
+          and 'zip' in h.get('content-type', h.get('Content-Type', '')), f"{sorted(n for n in names if not n.startswith('cogs/'))} + {ncog} cogs/; {len(rows) - 1} rows")
 with section('A9'):
     st, b, h = post('/api/area/bundle', {'geometry': box(-70.6, 41.8, -70.0, 42.2), 'name': 'Test box'}, raw=True)
-    check('A9', 'POST bundle for a drawn shape', st == 200 and zipfile.ZipFile(io.BytesIO(b)).testzip() is None, f'{st}, {len(b)} bytes')
+    zn = zipfile.ZipFile(io.BytesIO(b)).namelist() if st == 200 else []
+    check('A9', 'POST bundle for a drawn shape (with DATA_LINKS.txt and clipped COGs)', st == 200 and zipfile.ZipFile(io.BytesIO(b)).testzip() is None
+          and 'DATA_LINKS.txt' in zn and sum(n.startswith('cogs/') for n in zn) > 100, f'{st}, {len(b)} bytes, {len(zn)} files')
 with section('A10'):
     s, h, b = get('/report?area=port:boston', raw=True); check('A10', '/report page served', s == 200 and b'area_render.js' in b, f'{s}, {len(b)} bytes')
 with section('A11'):
@@ -314,5 +318,80 @@ with section('A23'):
         bad.append('page code without the sources section or credits')
     check('A23', 'licenses and credits: /api/sources = sources.csv = catalog.sources, complete; every layer, view and COG has a source; OBIS list; LICENSES.txt in both ZIPs; pages',
           not bad, '; '.join(bad[:6]) or f'{len(rows)} sources, {len(gv)} variables, {len(tv)} views, {len(cogs)} COGs, {len(ob)} OBIS datasets')
+
+with section('A24'):
+    # A24 COG downloads in the report, the PDF and the ZIP (CLOUD_NATIVE_PLAN workstream R): for a ready-made area (Cape Cod Bay SMA)
+    # and a drawn polygon, the result's layers_used names every grid layer the engine reads (area_analysis.V) and the hillshade;
+    # every COG answers a Range request and exists on disk, every STAC item exists; the report renders the downloads; the ZIP's cogs/
+    # has one file per COG, each exactly the full COG's cells in its window (GDAL, same CRS, transform, nodata and band names);
+    # DATA_LINKS.txt and LICENSES.txt list every layer. All modeled waters: links only, under the cap. The map's /api/layer_cog
+    # gives the download and the STAC item (multi-band and Duke uncertainty layers)
+    import numpy as np
+    from osgeo import gdal
+    gdal.UseExceptions()
+    sys.path.insert(0, ROOT + '/infra/api'); import area_analysis as AA
+    bad = []; seen = {}; nfiles = 0
+    pent = {'type': 'Polygon', 'coordinates': [[[-70.55, 41.75], [-69.95, 41.8], [-69.85, 42.15], [-70.3, 42.35], [-70.65, 42.1], [-70.55, 41.75]]]}
+    cases = {'sma:cape-cod-bay': (get('/api/area?id=sma:cape-cod-bay'), get('/api/area/bundle?id=sma:cape-cod-bay', raw=True)[2])}
+    st1, dres, _ = post('/api/area', {'geometry': pent, 'name': 'A24 pentagon'})
+    st2, dzip, _ = post('/api/area/bundle', {'geometry': pent, 'name': 'A24 pentagon'}, raw=True)
+    cases['drawn'] = (dres if st1 == 200 else {}, dzip if st2 == 200 else b'')
+    for k, (res, zb) in cases.items():
+        L = res.get('layers_used') or []
+        vin = res.get('area', {}).get('vintage')
+        if {g['variable'] for g in L if g['use'] == 'analysis'} != set(AA.V.values()) or not any(g['use'] == 'report map' for g in L):
+            bad.append(f'{k}: layers_used does not name every engine layer and the hillshade'); continue
+        cogsl = AA.cog_files(res); nf = sum(len(g['files']) for g in L)
+        for g in L:
+            if not (g['license'].get('name') and g['license'].get('url') and g['units'] and g['title']): bad.append(f"{k}: {g['key']} license/units/title")
+            for f in g['files']:
+                if f['href'] != f'/cogs/{vin}/{f["cog"]}' or not os.path.isfile(ROOT + '/Data' + f['href']): bad.append(f"{k}: {f['href']} not on disk")
+                if not os.path.isfile(ROOT + '/Data/public' + f['stac']): bad.append(f"{k}: {f['stac']} not in the STAC catalog")
+        for f in {f['href'] for g in L for f in g['files']} - set(seen):     # every download link answers (Range: first byte)
+            r_ = urllib.request.Request(B + f, headers={'Range': 'bytes=0-0'})
+            try:
+                with urllib.request.urlopen(r_, timeout=30) as rr: seen[f] = rr.status
+            except urllib.error.HTTPError as e: seen[f] = e.code
+        bad += [f'{f}: {s_}' for f, s_ in seen.items() if s_ != 206][:3]
+        z = zipfile.ZipFile(io.BytesIO(zb)); names = z.namelist()
+        tifs = sorted(n[len('cogs/'):] for n in names if n.startswith('cogs/'))
+        if tifs != sorted(cogsl): bad.append(f'{k}: cogs/ has {len(tifs)} files, layers_used {len(cogsl)} COGs')
+        for rel in tifs:
+            mem = f'/vsimem/a24/{k}/{rel}'; gdal.FileFromMemBuffer(mem, z.read('cogs/' + rel))
+            c = gdal.Open(mem); o = gdal.Open(ROOT + f'/Data/cogs/{vin}/{rel}'); md = c.GetMetadata()
+            x, y, w, h = map(int, md.get('RW_SOURCE_WINDOW', '0,0,0,0').split(','))
+            gt, cg = o.GetGeoTransform(), c.GetGeoTransform()
+            same = (md.get('RW_SOURCE_COG') == f'/cogs/{vin}/{rel}' and (c.RasterXSize, c.RasterYSize, c.RasterCount) == (w, h, o.RasterCount)
+                    and cg == (gt[0] + x * gt[1], gt[1], gt[2], gt[3] + y * gt[5], gt[4], gt[5]) and c.GetSpatialRef().IsSame(o.GetSpatialRef())
+                    and c.GetMetadata('IMAGE_STRUCTURE').get('LAYOUT') == 'COG')
+            for i in range(1, o.RasterCount + 1):
+                cb, ob = c.GetRasterBand(i), o.GetRasterBand(i)
+                same = same and cb.GetNoDataValue() == ob.GetNoDataValue() and cb.GetDescription() == ob.GetDescription() and cb.DataType == ob.DataType \
+                    and np.array_equal(cb.ReadAsArray(), ob.ReadAsArray(x, y, w, h), equal_nan=True)
+            if not same: bad.append(f'{k}: {rel} differs from its window of the full COG')
+            c = o = None; gdal.Unlink(mem)
+        D = z.read('DATA_LINKS.txt').decode(); Lc = z.read('LICENSES.txt').decode(); Rm = z.read('README.txt').decode()
+        miss = [f['href'] for g in L for f in g['files'] if f['href'] not in D or f['stac'] not in D]
+        if miss or not all(g['title'] in D and g['title'] in Lc for g in L): bad.append(f'{k}: DATA_LINKS.txt/LICENSES.txt miss {len(miss)} links {miss[:2]}')
+        if 'DATA_LINKS.txt' not in Rm or 'clipped to the area' not in Rm: bad.append(f'{k}: README does not explain cogs/ and DATA_LINKS.txt')
+        nfiles += nf
+    # all modeled waters: links only
+    s_, h_, zb = get('/api/area/bundle?id=all:model-domain', raw=True)
+    z = zipfile.ZipFile(io.BytesIO(zb)); names = z.namelist(); allres = get('/api/area?id=all:model-domain')
+    if s_ != 200 or any(n.startswith('cogs/') for n in names) or len(zb) > 50 * 2 ** 20 or 'links only' not in z.read('README.txt').decode() \
+            or not all(f['href'] in z.read('DATA_LINKS.txt').decode() for g in allres['layers_used'] for f in g['files']):
+        bad.append(f'all:model-domain: {s_}, {len(zb)} bytes, cogs/ {sum(n.startswith("cogs/") for n in names)}')
+    # the report page renders the downloads (the browser print check reads the rendered PDF); the map's layer link
+    rj = get('/static/report.js', raw=True)[2].decode(); ar = get('/static/area_render.js', raw=True)[2].decode(); rh = get('/report?area=sma:cape-cod-bay', raw=True)[2].decode()
+    if 'renderDownloads' not in rj or "'Data downloads'" not in ar or 'a.dl::after' not in rh: bad.append('report page without the downloads section or its print CSS')
+    for v_, p_, band in (('duke_se_2010_2019', '04', None), ('ais_speed__ais_speed__seg_ge65ft', '04', 'seg_ge65ft'), ('risk__risk_index', '07', None)):
+        c_ = get(f'/api/layer_cog?variable={v_}&period={p_}')
+        ok = c_.get('path', '').startswith('/cogs/') and os.path.isfile(ROOT + '/Data' + c_['path']) and os.path.isfile(ROOT + '/Data/public' + c_.get('stac', '')) and c_.get('band') == band
+        if ok and band:
+            o = gdal.Open(ROOT + '/Data' + c_['path']); ok = o.GetRasterBand(c_['bidx']).GetDescription() == band; o = None
+        if not ok: bad.append(f'layer_cog {v_}: {c_}')
+    if 'layerDownload' not in get('/static/index.js', raw=True)[2].decode(): bad.append('map without the layer download link')
+    check('A24', 'COG downloads: layers_used = every engine layer + hillshade, on disk, in STAC, links 206; ZIP cogs/ one per COG, cells exact (CRS, transform, nodata, bands); DATA_LINKS/LICENSES; all-domain links only; report; map link',
+          not bad, '; '.join(bad[:6]) or f"{nfiles} layer files in 2 results, {len(seen)} distinct COGs answered 206; all-domain zip {len(zb) // 1024} KB, links only")
 
 nf = sum(r[3] == 'FAIL' for r in RES); print(f'{len(RES)} checks, {nf} failed'); sys.exit(1 if nf else 0)

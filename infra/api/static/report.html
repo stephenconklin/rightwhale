@@ -44,6 +44,9 @@
   .ar-sources td { overflow-wrap: anywhere; font-size: 10.5px; }    /* long credits and URLs wrap inside the page */
   .ar-sources td:first-child { width: 28%; } .ar-sources td:nth-child(2) { width: 24%; }
   #map .maplibregl-ctrl-attrib { font-size: 9px; }
+  .ar-downloads td { font-size: 10.5px; }                          /* Data downloads (workstream R) */
+  .ar-downloads td:nth-child(4), .ar-downloads td:nth-child(5) { width: 22%; }
+  .ar-downloads a.dl, .ar-downloads a.stac { white-space: nowrap; }
   footer { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 6px; font-size: 10.5px; color: var(--muted); }
   #msg { color: #a33; }
   @page { size: letter; margin: 0.5in 0.55in; }
@@ -54,6 +57,23 @@
     .ar-chart, .ar-table, .ar-summary, #map { break-inside: avoid; }
     .ar-section h3 { break-after: avoid; }
     a { color: inherit; text-decoration: none; }
+    /* Data downloads: the full address after each COG link, one per line, so the PDF carries working URLs (the CSP is
+       unchanged: this is CSS, not script). STAC items are not printed one by one: the section names the catalog's address. */
+    /* on paper the table becomes a list: per layer one line (name, units, source and license), then one URL per line */
+    .ar-dl { break-before: page; }
+    .ar-dl a.dl::after { content: " " attr(href); }
+    .ar-downloads { break-inside: auto; }
+    .ar-downloads thead, .ar-downloads td:nth-child(5) { display: none; }
+    .ar-downloads tbody, .ar-downloads tr { display: block; }
+    .ar-downloads tr { padding: 5px 0 4px; border-bottom: 1px solid #eceff1; }
+    .ar-downloads td { display: inline; border: 0; padding: 0; width: auto !important; font-size: 10px; }
+    .ar-downloads td:nth-child(1) b { font-size: 10.5px; }
+    .ar-downloads td:nth-child(2)::before, .ar-downloads td:nth-child(3)::before { content: " · "; }
+    .ar-downloads td:nth-child(1) br, .ar-downloads td:nth-child(3) br { display: none; }
+    .ar-downloads td .ar-note { margin-left: 4px; }
+    .ar-downloads td:nth-child(4) { display: block; margin-top: 2px; }
+    .ar-downloads a.dl { display: block; white-space: normal; overflow-wrap: anywhere; font: 7.5px/1.35 ui-monospace, Menlo, Consolas, monospace; }
+    .ar-dl .ar-note a.dl { display: inline; font: inherit; }
   }
 </style>
 </head>

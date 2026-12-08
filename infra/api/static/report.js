@@ -25,7 +25,8 @@ function drawMap(res, vintage, src) {
     style: { version: 8, glyphs: O + '/static/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dde8ef' } }] } });
   const tiles = p => [O + '/tiles/' + p + '/{z}/{x}/{y}'];
   map.on('load', () => {
-    const hs = `/cogs/${vintage}/${HILLSHADE}`;
+    const hg = (res.layers_used || []).find(g => g.use === 'report map');     // the API's list names the hillshade COG (workstream R)
+    const hs = hg ? hg.files[0].href : `/cogs/${vintage}/${HILLSHADE}`;
     map.addSource('hs', { type: 'raster', tileSize: 256, tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'],
                           attribution: A('cog', HILLSHADE) });
     map.addLayer({ id: 'hs', type: 'raster', source: 'hs', paint: { 'raster-opacity': 0.35 } });
@@ -78,6 +79,7 @@ function drawMap(res, vintage, src) {
     $('r-date').textContent = new Date().toISOString().slice(0, 10);
     $('r-link').textContent = 'Link: ' + location.href;
     AreaRender.renderArea($('results'), res);
+    AreaRender.renderDownloads($('results'), res, O);    // the COGs behind the results (workstream R), last: an appendix when printed
     await drawMap(res, h.vintage, src);
     $('b-print').disabled = false;
   } catch (e) { $('r-title').textContent = 'Report could not be made'; $('msg').textContent = e.message + ' You can go back to the dashboard and try again.'; }

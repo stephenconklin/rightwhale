@@ -16,6 +16,11 @@ FORCE = globals().get('FORCE', False)
 VINTAGE = f'ais{AIS_YEAR}_duke{DUKE_VERSION}_glorys{GLORYS_EXT_END}_obis{OBIS_PULL}'
 SRC = PROC_REAL; DST = PROJ + f'/Data/cogs/{VINTAGE}/'
 NEAREST = ('pvalue', 'fraction', 'mask', 'share', 'p_lt')
+# Duke model months as COGs (raw ERDAS .img): (file stat name, raw stat name, era, era tag). density and CV for both eras (the
+# map); standard error and the 5th/95th percentiles for 2010-2019, which the area engine reads (cloud-native workstream R:
+# every grid layer behind an area result is downloadable; added 2026-12-08)
+DUKE_COGS = ([(st, st, e, t) for st in ('density', 'cv') for e, t in (('2010-2019', '2010_2019'), ('2003-2009', '2003_2009'))]
+             + [(st, raw, '2010-2019', '2010_2019') for st, raw in (('se', 'standard_error'), ('p05', '5_percent'), ('p95', '95_percent'))])
 res = []
 if VERIFY:
     # verification mode (PIPE-02): check the existing COGs read-only; no files written, no database rows.
@@ -40,11 +45,11 @@ if VERIFY:
                     same &= bool(np.array_equal(a1, a2, equal_nan=True) if a1.dtype.kind == 'f' else np.array_equal(a1, a2))
             _vchk(rel, layout == 'COG' and fresh and same, f'layout={layout}; newer than source={fresh}; identical={same if compared else "size only"}')
             d = o = None
-    for stat, era, tag in [(st, e, t) for st in ('density', 'cv') for e, t in (('2010-2019', '2010_2019'), ('2003-2009', '2003_2009'))]:
+    for stat, raw, era, tag in DUKE_COGS:
         for m in range(1, 13):
             rel = f'duke/duke_{stat}_{tag}_month{m:02d}.tif'; dst = DST + rel
             if not os.path.exists(dst): _vchk(rel, False, 'COG missing'); continue
-            a = duke(stat, era, m); a = np.where(np.isfinite(a), a, -9999).astype(np.float32)
+            a = duke(raw, era, m); a = np.where(np.isfinite(a), a, -9999).astype(np.float32)
             o = gdal.Open(dst); _vchk(rel, o.GetMetadataItem('LAYOUT', 'IMAGE_STRUCTURE') == 'COG' and np.array_equal(o.ReadAsArray(), a), 'from raw Duke .img'); o = None
     rel = 'images/dfo_csas_2025_059_fig33.tif'; dst = DST + rel
     o = gdal.Open(dst) if os.path.exists(dst) else None
@@ -92,13 +97,13 @@ else:
                         (RUN, os.path.relpath(dst, PROJ), rel.split('/')[0] if '/' in rel else 'root', VINTAGE,
                          d.GetSpatialRef().GetName() if d.GetSpatialRef() else None, d.RasterCount, os.path.getsize(dst), 'Data/processed/' + rel))
             con.commit(); d = o = None
-    # Duke density and CV months (raw ERDAS .img) as COGs for the dashboard: NoData (< -1e30) -> -9999
-    for stat, era, tag in [(st, e, t) for st in ('density', 'cv') for e, t in (('2010-2019', '2010_2019'), ('2003-2009', '2003_2009'))]:
+    # Duke model months (raw ERDAS .img; DUKE_COGS) as COGs: NoData (< -1e30) -> -9999
+    for stat, raw, era, tag in DUKE_COGS:
         for m in range(1, 13):
             dst = DST + f'duke/duke_{stat}_{tag}_month{m:02d}.tif'
             if os.path.exists(dst) and not FORCE: skipped += 1; continue
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            a = duke(stat, era, m); a = np.where(np.isfinite(a), a, -9999).astype(np.float32)
+            a = duke(raw, era, m); a = np.where(np.isfinite(a), a, -9999).astype(np.float32)
             mem = gdal.GetDriverByName('MEM').Create('', W, H, 1, gdal.GDT_Float32); mem.SetGeoTransform(GT); mem.SetProjection(GRID_WKT)
             mem.GetRasterBand(1).SetNoDataValue(-9999); mem.GetRasterBand(1).WriteArray(a)
             gdal.Translate(dst, mem, format='COG', creationOptions=['COMPRESS=DEFLATE', 'PREDICTOR=3', 'BLOCKSIZE=512', 'OVERVIEWS=AUTO', 'RESAMPLING=AVERAGE'])
@@ -107,7 +112,7 @@ else:
             res.append([time.strftime('%Y-%m-%d %H:%M'), 's31', f'cog:duke/duke_{stat}_{tag}_month{m:02d}.tif', 'PASS' if ok else 'FAIL', 'from raw Duke .img'])
             cur.execute("DELETE FROM catalog.files WHERE path=%s AND vintage=%s", (os.path.relpath(dst, PROJ), VINTAGE))
             cur.execute("INSERT INTO catalog.files (run_id, path, kind, theme, vintage, bands, bytes, loaded_as) VALUES (%s,%s,'cog','duke',%s,1,%s,%s)",
-                        (RUN, os.path.relpath(dst, PROJ), VINTAGE, os.path.getsize(dst), DUKE.format(era=era, eraf=tag, stat=stat, m=m)))
+                        (RUN, os.path.relpath(dst, PROJ), VINTAGE, os.path.getsize(dst), DUKE.format(era=era, eraf=tag, stat=raw, m=m)))
             con.commit()
     # georeferenced source images (RGB, shown as image overlays): DFO CSAS 2025/059 Fig. 33 (world file + .aux.xml, EPSG:4326)
     for src_img, name in ((RAW + '/dfo_reports/fig33/CSAS_2025_059_fig33.jpg', 'dfo_csas_2025_059_fig33'),):

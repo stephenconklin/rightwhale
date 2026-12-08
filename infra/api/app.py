@@ -12,6 +12,9 @@ Endpoints (all GET, JSON):
   /api/area_cells?id (GET) or {geometry} (POST)  the cells an area analysis counts, with the fraction inside ('Show cells used')
   /api/sources                      every data source: license, required credit, terms URL, what it feeds (sources.csv, credits.py)
   /api/sources/obis_datasets.csv    every OBIS dataset behind the sightings and the SDM, with its license and citation
+  /api/layer_cog?variable&period    a grid layer's COG (path = public download path), band and STAC item
+Area results carry layers_used (the COGs behind them); the area ZIP adds those COGs clipped to the area (clip.py) and
+DATA_LINKS.txt (cloud-native workstream R).
 Area analysis (POST /api/area, /api/area/bundle) is limited per worker: 2 analyses at a time, 10 per client per minute,
 a whole-request deadline and a per-statement timeout (POST /api/area_cells shares the 2 slots, with its own 20 per minute); drawn shapes are validated before any SQL (code review SEC-02/04).
 /api/docs and /api/openapi.json are served only with API_DOCS=1 (SEC-11).
@@ -26,6 +29,8 @@ from fastapi.responses import FileResponse, Response
 import io, zipfile, re
 import area_analysis as AA
 import credits as CR
+import cogs as CO              # grid layer -> COG and STAC item (shared with the engine and s36)
+import clip as CL              # COGs clipped to an area for the data ZIP (rasterio; workstream R)
 from fastapi.staticfiles import StaticFiles
 
 DSN = (f"host={os.environ.get('PGHOST', 'db')} port={os.environ.get('PGPORT', '5432')} dbname={os.environ['POSTGRES_DB']} "
@@ -126,21 +131,18 @@ def cell(cell_id: int, variable: str):
 
 @app.get('/api/layer_cog')
 def layer_cog(variable: str, period: str = 'annual'):
-    """COG path (inside the TiTiler container) for a grid layer, for the low-zoom raster view."""
+    """COG of a grid layer: path (inside the TiTiler container, also the public download path /cogs/...) and band for the
+    low-zoom raster view; stac = its STAC item (the map's "Download this layer" links, workstream R)."""
     r = q('SELECT vintage, source_path FROM grid.layer WHERE variable = %s AND period = %s AND vintage = grid.current_vintage()', variable, period)
     if not r: raise HTTPException(404, 'no such layer')
-    v, src = r[0]['vintage'], r[0]['source_path'] or ''
-    if variable.startswith(('duke_density_', 'duke_cv_')):
-        return {'path': f"/cogs/{v}/duke/{variable}_month{period}.tif", 'bidx': 1}
-    if not src.startswith('Data/processed/'):
-        raise HTTPException(404, 'no COG for this layer')
-    path = f"/cogs/{v}/{src[len('Data/processed/'):]}"
-    rest = variable.split('__', 1)[-1]
-    if '__' not in rest:
-        return {'path': path, 'bidx': 1}
-    band = rest.split('__')[-1]               # multi-band file: the variable ends with the band description
-    for i, (_, desc) in enumerate(band_descriptions(path), start=1):
-        if desc == band: return {'path': path, 'bidx': i}
+    v = r[0]['vintage']
+    c = CO.cog_rel(variable, period, r[0]['source_path'])
+    if not c: raise HTTPException(404, 'no COG for this layer')
+    rel, band = c
+    path = CO.cog_href(v, rel); out = {'path': path, 'bidx': 1, 'stac': CO.stac_href(v, rel), 'band': band}
+    if band is None: return out
+    for i, (_, desc) in enumerate(band_descriptions(path), start=1):     # multi-band file: the band named by the variable
+        if desc == band: return {**out, 'bidx': i}
     raise HTTPException(404, 'band not found in COG')
 
 
@@ -261,7 +263,15 @@ def _stored(area_id):
     if not r: raise HTTPException(404, 'no such area')
     res = r[0]['summary']
     res['caveats'], res['sources'], res['licenses'] = AA.CAVEATS, AA.SOURCES, AA.LICENSES   # current wording, not the copy stored when s35 ran
+    # the rasters behind the result: always the current list (results stored before workstream R have none)
+    res['layers_used'] = json.loads(_layers_used(res['area']['vintage'], bool(res['area'].get('on_grid'))))
     return res, r[0]['geom']
+
+
+@functools.lru_cache(maxsize=8)
+def _layers_used(vintage, on_grid):
+    """AA.layers_used as a JSON string (a copy per request); it depends only on the vintage and whether the area is on the grid."""
+    return json.dumps(AA.layers_used(lambda sql, params=(): q(sql, *params), vintage, on_grid))
 
 
 @app.get('/api/area')
@@ -376,26 +386,47 @@ def area_post(request: Request, body: dict = Body(...)):
     return _compute(body, request)[0]
 
 
-def _zip(res, gj):
-    files = AA.bundle_files(res, gj)
+def _origin(request):
+    """The site's address as the client used it (Caddy passes Host and X-Forwarded-Proto), for absolute URLs in DATA_LINKS.txt."""
+    host = request.headers.get('host', '')
+    proto = request.headers.get('x-forwarded-proto', request.url.scheme)
+    if not re.fullmatch(r'[A-Za-z0-9.\-]+(:\d{1,5})?', host) or proto not in ('http', 'https'): return ''
+    return f'{proto}://{host}'
+
+
+def _clipped(res, geom):
+    """The COGs behind the result clipped to the area (clip.py), under the analysis slots (SEC-04): clipping reads up to
+    ~200 files, so a busy worker answers 503 rather than queueing."""
+    if not SLOTS.acquire(blocking=False): raise HTTPException(503, 'the server is busy with other analyses; try again in a minute')
+    try:
+        return CL.clip(geom, res['area']['vintage'], AA.cog_files(res))
+    finally:
+        SLOTS.release()
+
+
+def _zip(res, gj, request):
+    geom = json.loads(gj) if isinstance(gj, str) else gj
+    clipped = _clipped(res, geom)
+    files = AA.bundle_files(res, gj, origin=_origin(request), clipped=clipped)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
         for fn, txt in files.items(): z.writestr(fn, txt)
+        for rel, b in clipped['files'].items(): z.writestr('cogs/' + rel, b, compress_type=zipfile.ZIP_STORED)   # already compressed
     slug = re.sub(r'[^a-z0-9]+', '-', res['area']['name'].lower()).strip('-')[:50] or 'area'
     return Response(buf.getvalue(), media_type='application/zip',
                     headers={'Content-Disposition': f'attachment; filename="right-whale-area-{slug}.zip"'})
 
 
 @app.get('/api/area/bundle')
-def area_bundle_get(id: str):
+def area_bundle_get(request: Request, id: str):
     res, geom = _stored(id)
-    return _zip(res, geom)
+    return _zip(res, geom, request)
 
 
 @app.post('/api/area/bundle')
 def area_bundle_post(request: Request, body: dict = Body(...)):
     res, gj = _compute(body, request)
-    return _zip(res, gj)
+    return _zip(res, gj, request)
 
 
 # ---- 'Show cells used': the grid cells an analysis counts, each with the fraction of the cell inside the area

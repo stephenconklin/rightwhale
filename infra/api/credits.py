@@ -46,6 +46,17 @@ def match(kind, name):
 AREA_IDS = [s['source_id'] for s in SOURCES if 'area' in s['feeds']]
 
 
+def file_license(ids):
+    """The license row of a file fed by these sources (STAC items, the COG downloads in the report and the ZIP): the project's
+    own (CC BY 4.0, or CC BY-NC 4.0 for the SDM) when the project derived it; otherwise the single upstream source's license
+    (the Duke model files are redistributed unchanged)."""
+    if PROJECT_NC in ids: return BY_ID[PROJECT_NC]
+    if PROJECT in ids: return BY_ID[PROJECT]
+    up = [BY_ID[i] for i in ids]
+    if len({s['license_spdx'] for s in up}) == 1: return up[0]
+    raise ValueError(f'sources with different licenses and no project row: {ids}')
+
+
 def obis_csv():
     """obis_datasets.csv as text (the tracked file, unchanged)."""
     with open(os.path.join(HERE, 'obis_datasets.csv'), encoding='utf-8') as fh:

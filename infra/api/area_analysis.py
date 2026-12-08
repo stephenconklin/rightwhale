@@ -17,6 +17,7 @@ Method (all on the Duke 5 km grid, CetMap_NA equal-area, SRID 910001):
 """
 import calendar, json, math
 import credits as CR           # sources.csv: licenses and credits (shared with the API and s34)
+import cogs as CO              # grid layer -> COG path and STAC item (shared with the API and s36)
 
 CELL_KM2 = 25.0
 K = CELL_KM2 / 100.0                 # density (animals / 100 km2) -> animals per 5 km cell
@@ -49,6 +50,45 @@ V = {  # grid variables used (layer names in grid.layer)
     'bt_ch': 'temperature__bottomt_annual_change_5km_cetmap', 'st_ch': 'temperature__sst_annual_change_5km_cetmap',
 }
 for s in SEASONS: V['sdm_' + s] = 'sdm__sdm_suitability_tg_' + s
+
+# title and units of each layer the engine reads, for the downloads list (report "Data downloads", DATA_LINKS.txt; workstream R)
+LAYER_INFO = {
+    'dens': ('Right whale density, 2010–2019 (Duke model v12.2)', 'animals per 100 km²'),
+    'dens0': ('Right whale density, 2003–2009 (Duke model v12.2)', 'animals per 100 km²'),
+    'se': ('Right whale density, standard error, 2010–2019 (Duke model)', 'animals per 100 km²'),
+    'p05': ('Right whale density, 5th percentile, 2010–2019 (Duke model)', 'animals per 100 km²'),
+    'p95': ('Right whale density, 95th percentile, 2010–2019 (Duke model)', 'animals per 100 km²'),
+    'cv': ('Right whale density, coefficient of variation, 2010–2019 (Duke model)', 'ratio'),
+    'risk': ('Relative vessel-strike risk, annual traffic', 'index'),
+    'risk_mt': ('Relative vessel-strike risk, monthly traffic', 'index'),
+    'risk_sw': ('Speed-weighted relative vessel-strike risk', 'index'),
+    'ais': ('U.S. AIS vessel transits per year, 2025', 'transits per year'),
+    'dfo': ('Canadian AIS vessels per day, 2025 (DFO)', 'vessels per day'),
+    'seg65': ('AIS track segments, vessels ≥ 65 ft, 2025', 'segments per 5 km cell per month'),
+    'seg65f': ('AIS track segments, vessels ≥ 65 ft above 10.5 kn, 2025', 'segments per 5 km cell per month'),
+    'pl65': ('Mean lethality if struck, vessels ≥ 65 ft, 2025', 'probability (0–1)'),
+    'segall': ('AIS track segments, all vessels, 2025', 'segments per 5 km cell per month'),
+    'D_v': ('Stressor: vessel traffic (range-wide scaling)', 'index (0–1)'),
+    'D_g': ('Stressor: fixed fishing gear (range-wide scaling)', 'index (0–1)'),
+    'D_w': ('Stressor: wind leases (range-wide scaling)', 'index (0–1)'),
+    'lob': ('Lobster pot landings, 2020–2024 average', 'lbs per year'),
+    'pot': ('Other pot landings, 2020–2024 average', 'lbs per year'),
+    'gill': ('Sink gillnet landings, 2020–2024 average', 'lbs per year'),
+    'depth': ('Depth, mean per 5 km cell (GEBCO 2026)', 'm'),
+    'bt_wy': ('Bottom temperature, water-year mean (GLORYS12)', '°C'),
+    'st_wy': ('Sea surface temperature, water-year mean (GLORYS12)', '°C'),
+    'slope': ('Seafloor slope (GEBCO 2026)', 'degrees'),
+    'shelf': ('Distance to the 200 m isobath (negative = deeper)', 'km'),
+    'bt_tr': ('Bottom temperature trend, WY2004–2026', '°C per decade'),
+    'bt_p': ('Bottom temperature trend, WY2004–2026, p-value', 'p-value'),
+    'st_tr': ('Sea surface temperature trend, WY2004–2026', '°C per decade'),
+    'st_p': ('Sea surface temperature trend, WY2004–2026, p-value', 'p-value'),
+    'bt_rc': ('Bottom temperature, recent change (WY2021–2026 minus WY2011–2020)', '°C'),
+    'st_rc': ('Sea surface temperature, recent change (WY2021–2026 minus WY2011–2020)', '°C'),
+    'bt_ch': ('Bottom temperature change, 2010–2020 minus 2003–2010', '°C'),
+    'st_ch': ('Sea surface temperature change, 2010–2020 minus 2003–2010', '°C'),
+}
+for s in SEASONS: LAYER_INFO['sdm_' + s] = (f'SDM v1 habitat suitability, {SEASONS[s]} (target-group background)', 'relative suitability (0–1)')
 
 
 class AreaError(ValueError):
@@ -204,6 +244,57 @@ def overlap(q, gj, table, label_sql, where='TRUE', extra_sql="NULL"):
                  FROM {table} t, a WHERE ST_Intersects(t.geom, a.g) AND {where} GROUP BY 1, 2 ORDER BY 3 DESC""", (gj,))
 
 
+# ---------------------------------------------------------------- the rasters behind a result (workstream R)
+def _group(key, variable, title, units, band, files, use):
+    """One downloads row: a layer (variable) with its periods' COGs; source and license by the COG (as its STAC item)."""
+    ids = []
+    for f in files:
+        for i in CR.match('cog', f['cog']):
+            if i not in ids: ids.append(i)
+    lic = CR.file_license(ids)
+    return {'key': key, 'variable': variable, 'title': title, 'units': units, 'band': band, 'use': use,
+            'license': {'spdx': lic['license_spdx'], 'name': lic['license_name'], 'url': lic['license_url'] or lic['terms_url']},
+            'sources': [{'source_id': i, 'name': CR.BY_ID[i]['name']} for i in ids if i not in (CR.PROJECT, CR.PROJECT_NC)],
+            'files': files}
+
+
+def layers_used(q, vintage, on_grid=True):
+    """Every grid layer the analysis reads (agg/products over V, all periods), grouped by variable, each period with its COG
+    (path under the vintage folder, public download path, STAC item), plus the hillshade the report map draws. One list for the
+    report, the data ZIP and the tests, so nothing is guessed in the page. Off the grid only the hillshade is listed."""
+    out = []
+    if on_grid:
+        by = {}
+        for r in q('SELECT variable, period, source_path FROM grid.layer WHERE vintage = %s AND variable = ANY(%s)', (vintage, list(V.values()))):
+            by.setdefault(r['variable'], []).append(r)
+        for k, var in V.items():
+            if var not in by: continue
+            files, band = [], None
+            for r in sorted(by[var], key=lambda r: r['period']):
+                c = CO.cog_rel(var, r['period'], r['source_path'])
+                if not c: continue
+                band = c[1]
+                files.append({'period': r['period'], 'cog': c[0], 'href': CO.cog_href(vintage, c[0]), 'stac': CO.stac_href(vintage, c[0])})
+            if files: out.append(_group(k, var, *LAYER_INFO[k], band, files, 'analysis'))
+    h = CO.HILLSHADE
+    out.append(_group('hillshade', None, 'Hillshade, 1 km (relief on the report map; GEBCO 2026)', 'shade (0–255)', None,
+                      [{'period': 'all', 'cog': h, 'href': CO.cog_href(vintage, h), 'stac': CO.stac_href(vintage, h)}], 'report map'))
+    return out
+
+
+def cog_files(res):
+    """The distinct COGs (paths under the vintage folder) of a result's layers_used, in list order."""
+    out = []
+    for g in res.get('layers_used') or []:
+        for f in g['files']:
+            if f['cog'] not in out: out.append(f['cog'])
+    return out
+
+
+def period_label(p):
+    return MNAME.get(p) or (p.upper() if p.startswith('wy') else p)
+
+
 # ---------------------------------------------------------------- main
 PARTIAL_F = 0.98          # a cell counts as 'partly covered' below 98% inside the area
 NARROW_PCT = 50.0         # narrow-area caveat when more than half of the area is in partly covered cells
@@ -239,6 +330,7 @@ def summarize(q, gj, name='Drawn area', area_id=None, kind='drawn', limit=True, 
     context_results(q, res, gj, geo['km2'])
     res['summary'] = sentences(res)
     res['caveats'], res['sources'], res['licenses'] = CAVEATS, SOURCES, LICENSES
+    res['layers_used'] = layers_used(q, vintage, bool(cl))
     return res
 
 
@@ -562,6 +654,9 @@ sightings_by_year.csv    sighting records by year and source
 temperature_by_water_year.csv  GLORYS12 bottom and surface temperature (°C) per water year (Oct-Sep), area-weighted; bottom_deep_c =
                          cells deeper than 150 m only (empty if the area has none)
 results.json             every result, as returned by the dashboard API
+DATA_LINKS.txt           the rasters behind these results: for every layer, the full COG download and its STAC item, and
+                         how to open a COG in place (no download) in QGIS, GDAL or rasterio
+cogs/                    {cogs_line}
 
 Method
 ------
@@ -599,6 +694,10 @@ dfo_vessels_per_day_mean     DFO / Transport Canada 2025 vessels per day, monthl
 S_vessel / S_gear / S_wind   cumulative-index parts: sum of expected whales x stressor (0-1, fixed range-wide references);
                              index = 1 x S_vessel + 1 x S_gear + 0.3 x S_wind by default. S_gear is empty where gear data are missing.
 
+Rasters (cogs/ and DATA_LINKS.txt)
+----------------------------------
+{rasters}
+
 Limitations
 -----------
 {caveats}
@@ -614,20 +713,91 @@ license and credit: see LICENSES.txt. Not a regulatory product; not for navigati
 """
 
 
-def bundle_files(res, geojson):
-    """{filename: text} for the data bundle."""
+def rasters_text(res, clipped):
+    """(the README's cogs/ line, the README's Rasters section) for the clipping outcome (clip.py in the API)."""
+    n = len(cog_files(res))
+    how = ('Each file is the full COG cut to the area\'s bounding box plus one 5 km cell (5 km of margin for finer rasters), in the\n'
+           'COG\'s own projection and cells: no resampling, the same data type, nodata value and band names. A file\'s GDAL metadata\n'
+           'names the full COG it came from (RW_SOURCE_COG) and the window (RW_SOURCE_WINDOW = column, row, width, height).')
+    if not clipped:
+        return ('not included (links only); see DATA_LINKS.txt',
+                f'This bundle lists the {n} rasters behind the results in DATA_LINKS.txt; clipped copies were not made.')
+    if clipped.get('mode') == 'links':
+        mb = clipped['estimate_bytes'] / 2 ** 20; cap = clipped['cap_bytes'] / 2 ** 20
+        return ('not included: the clipped rasters for this area would be too large (see below)',
+                f'The {n} rasters behind these results, clipped to this area, would take about {mb:,.0f} MB (uncompressed), more than\n'
+                f'the {cap:.0f} MB limit for a download built on the server. So this bundle holds the links only: DATA_LINKS.txt has the\n'
+                'full COG and its STAC item for every layer. A COG can be opened in place over HTTP and read for any window,\n'
+                'so there is no need to download the whole file.')
+    k = len(clipped['files']); miss = clipped.get('skipped') or []
+    t = (f'cogs/ holds {k} rasters, one per COG behind the results (a multi-band COG is one file with all its bands).\n' + how +
+         '\nDATA_LINKS.txt has the full COG and the STAC item for every layer, with the band to read in multi-band files.')
+    if miss: t += '\nNot clipped (the area lies outside the raster, or the file was not available): ' + ', '.join(f"{m['cog']} ({m['why']})" for m in miss)
+    return f'the rasters behind the results, clipped to the area ({k} files; folders as on the server)', t
+
+
+def data_links(res, origin='', clipped=None):
+    """DATA_LINKS.txt: every layer behind the result with its full-COG and STAC URLs, and how to open a COG in place."""
+    a = res['area']; L = res.get('layers_used') or []
+    ex = next((f['href'] for g in L for f in g['files']), '/cogs/...')
+    out = ['North Atlantic Right Whale Exposure Explorer: data links', '=' * 56, '',
+           f"Area: {a['name']}   |   Data vintage: {a['vintage']}", '',
+           'The rasters behind this area\'s results, as Cloud-Optimized GeoTIFFs (COGs), with their STAC catalog items.',
+           f'Catalog of every COG: {origin}/stac/catalog.json', '',
+           'Open a COG in place, without downloading it (HTTP Range requests read only the cells needed):',
+           '  QGIS:     Layer > Add Layer > Add Raster Layer > Source type: Protocol: HTTP(S), cloud, etc. > URI: the COG URL',
+           f'  GDAL:     gdalinfo /vsicurl/{origin}{ex}',
+           f"  rasterio: rasterio.open('{origin}{ex}')",
+           'Multi-band COGs: read the band named below (band names are stored in the file).', '']
+    if clipped and clipped.get('mode') == 'clipped':
+        out += ['Clipped copies of these COGs (the area plus one 5 km cell) are in the cogs/ folder of this bundle.', '']
+    elif clipped and clipped.get('mode') == 'links':
+        out += ['This bundle holds links only: the clipped rasters for this area would exceed the size limit (see README.txt).', '']
+    for g in L:
+        out.append(g['title'] + (f"   [band '{g['band']}']" if g['band'] else ''))
+        out.append(f"  Variable: {g['variable'] or '-'}   |   Units: {g['units']}   |   Used for: {g['use']}")
+        out.append(f"  License: {g['license']['name']} ({g['license']['url']})   |   Sources: " + ('; '.join(s['name'] for s in g['sources']) or 'Conklin Geospatial'))
+        for f in g['files']:
+            out.append(f"  {period_label(f['period']):<7} COG:  {origin}{f['href']}")
+            out.append(f"  {'':<7} STAC: {origin}{f['stac']}")
+        out.append('')
+    return '\n'.join(out)
+
+
+def licenses_rasters(res):
+    """LICENSES.txt section for the rasters (cogs/ and DATA_LINKS.txt): each layer's license and sources."""
+    L = res.get('layers_used') or []
+    if not L: return ''
+    out = ['', 'Rasters (cogs/ and DATA_LINKS.txt)', '----------------------------------',
+           'Each raster keeps the license of its COG, as in the STAC catalog: the project\'s own license for derived layers, the',
+           'source\'s license for files copied unchanged (the Duke model). Credit the sources named.', '']
+    for g in L:
+        out.append(f"{g['title']}: {g['license']['name']}" + (f" ({g['license']['spdx']})" if g['license']['spdx'] != 'other' else '')
+                   + '. Sources: ' + ('; '.join(f"{s['source_id']} {s['name']}" for s in g['sources']) or 'Conklin Geospatial'))
+    return '\n'.join(out) + '\n'
+
+
+def bundle_files(res, geojson, origin='', clipped=None):
+    """{filename: text} for the data bundle. origin: the site's address for absolute URLs in DATA_LINKS.txt; clipped: the
+    outcome of clipping the COGs (the API's clip.py: mode 'clipped' with files, or 'links' over the size cap), or None."""
     import io, csv as _csv
     a = res['area']; files = {}
-    ids = [x['source_id'] for x in res.get('licenses') or []] or SOURCE_IDS    # the sources this result lists (workstream L)
+    ids = [x['source_id'] for x in res.get('licenses') or []] or list(SOURCE_IDS)    # the sources this result lists (workstream L)
+    for g in res.get('layers_used') or []:                                            # and those of its rasters (the hillshade: GEBCO)
+        for s in g['sources']:
+            if s['source_id'] not in ids: ids.append(s['source_id'])
     files['area.geojson'] = json.dumps({'type': 'Feature', 'properties': {'id': a['id'], 'name': a['name'], 'area_km2': a['area_km2']},
                                         'geometry': json.loads(geojson) if isinstance(geojson, str) else geojson})
     files['results.json'] = json.dumps(res, indent=1)
     files['summary.txt'] = (a['name'] + '\n\n' + '\n\n'.join(res['summary']) + '\n\nLimitations\n' + '\n'.join('- ' + c for c in res['caveats'])
                             + '\n\nSources\n' + '\n'.join('- ' + CR.line(i) for i in ids) + '\n')
+    cl_line, cl_text = rasters_text(res, clipped)
     files['README.txt'] = README.format(name=a['name'], id=a['id'] or 'drawn', area_km2=a['area_km2'], ocean_km2=a['ocean_km2'], model_km2=a.get('model_km2'),
+                                        cogs_line=cl_line, rasters=cl_text,
                                         vintage=a['vintage'], caveats='\n'.join('- ' + c for c in res['caveats']),
                                         sources='\n'.join('- ' + CR.line(i) for i in ids))
-    files['LICENSES.txt'] = CR.licenses_txt(ids)
+    files['LICENSES.txt'] = CR.licenses_txt(ids) + licenses_rasters(res)
+    files['DATA_LINKS.txt'] = data_links(res, origin, clipped)
     files['obis_datasets.csv'] = CR.obis_csv()          # OBIS: cite every dataset used (license and citation per dataset)
     cols = ['month', 'expected_whales', 'range_corr_low', 'range_corr_high', 'range_indep_low', 'range_indep_high', 'share_of_model_pct',
             'model_coverage_pct', 'cv_mean', 'expected_whales_2003_2009', 'whales_in_critical_habitat', 'whales_in_sma', 'whales_in_wind_leases',

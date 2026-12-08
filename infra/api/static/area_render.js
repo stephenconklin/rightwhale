@@ -246,6 +246,26 @@ if (window.Chart) {
     ss.appendChild(el('p', 'Method and definitions: Documents/AREA_ANALYSIS.md. Area results use the 5 km grid; edge cells count by the fraction inside; land is excluded.', 'ar-note'));
   }
 
+  // ---------- data downloads (workstream R): the COGs behind the result, from res.layers_used (the API's list; nothing guessed)
+  // One row per layer: its periods' full COGs and STAC items, units, sources and license. Links are absolute (origin + path),
+  // so the printed report shows working addresses (report.html prints a.dl URLs after their text).
+  const PL = p => /^\d\d$/.test(p) ? MN[+p - 1] : p.startsWith('wy') ? 'WY' + p.slice(2) : p;
+  function renderDownloads(root, res, origin) {
+    const L = res.layers_used || [];
+    if (!L.length) return;
+    const s = section(root, 'Data downloads', 'The rasters behind these results, as Cloud-Optimized GeoTIFFs (COGs): the full files, which GIS software can also open in place over HTTP ' +
+      `(QGIS: Add Raster Layer, protocol HTTP(S); GDAL: /vsicurl/), and their entries in the <a href="${esc(origin)}/stac/catalog.json" class="dl">STAC catalog</a>. ` +
+      'The data download (zip) holds the same rasters clipped to this area and DATA_LINKS.txt with every address. Multi-band files: read the band named.');
+    s.classList.add('ar-dl');
+    const a = (href, txt, cls) => `<a href="${esc(origin + href)}" class="${cls}" rel="noopener">${esc(txt)}</a>`;
+    table(s, ['Layer', 'Units', 'Source and license', 'COG (full file)', 'STAC item'], L.map(g => [
+      `<b>${esc(g.title)}</b>` + (g.band ? `<br><span class="ar-note">band ${esc(g.band)}</span>` : '') + (g.use !== 'analysis' ? `<br><span class="ar-note">${esc(g.use)}</span>` : ''),
+      esc(g.units),
+      (g.sources.map(x => esc(x.name)).join('; ') || 'Conklin Geospatial') + `<br><span class="ar-note">${link(g.license.url, g.license.name)}</span>`,
+      g.files.map(f => a(f.href, PL(f.period), 'dl')).join(' '),
+      g.files.map(f => a(f.stac, PL(f.period), 'stac')).join(' ')]), 'ar-table ar-downloads');
+  }
+
   // credits for map sources from /api/sources: kind 'var' (grid variable), 'cog' (path under the vintage folder) or 'tile' (view);
   // the same var:/cog:/tile: glob patterns as infra/api/credits.py (fnmatch: * matches any text, ? one character)
   const globRe = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
@@ -254,5 +274,5 @@ if (window.Chart) {
       return i > 0 && f.slice(0, i) === kind && globRe(f.slice(i + 1)).test(name); }));
   }
   const attribution = (src, kind, name) => [...new Set(sourcesFor(src, kind, name).map(s => esc(s.short_credit)))].join(' · ');   // once each
-  window.AreaRender = { renderArea, sig, pct, MN, table, sourcesFor, attribution, esc, link };
+  window.AreaRender = { renderArea, renderDownloads, sig, pct, MN, table, sourcesFor, attribution, esc, link };
 })();

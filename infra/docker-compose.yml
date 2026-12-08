@@ -57,7 +57,10 @@ services:
     depends_on: { db: { condition: service_healthy } }
     env_file: .env
     networks: [data, front, tiler]              # tiler: band descriptions from TiTiler's /cog/info
+    volumes:
+      - ../Data/cogs:/cogs:ro                   # COGs clipped into the area data ZIP (clip.py; the same files TiTiler and Caddy serve)
     environment:
+      GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR   # rasterio opens one COG at a time; no directory scans
       API_DOCS: "0"                             # 1 = serve /api/docs and /api/openapi.json (keep 0 when shared; SEC-11)
       PGHOST: db
       PGPORT: "5432"

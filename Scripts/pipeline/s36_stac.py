@@ -28,7 +28,7 @@ PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/
 exec(open(PIPE + '/rw_common.py').read())
 import psycopg2, re, sys, calendar, shutil, urllib.request, urllib.parse, http.client, hashlib, filecmp
 os.environ.setdefault('PGSERVICEFILE', PROJ + '/infra/pg_service.conf')
-sys.path.insert(0, PROJ + '/infra/api'); import credits as CR
+sys.path.insert(0, PROJ + '/infra/api'); import credits as CR, cogs as CG   # cogs: layer -> COG path and STAC href, shared with the API
 STAC_VERSION = '1.1.0'
 EXT = {'proj': 'https://stac-extensions.github.io/projection/v2.0.0/schema.json',
        'file': 'https://stac-extensions.github.io/file/v2.1.0/schema.json',
@@ -76,14 +76,18 @@ FY = [int(y) for y in FISHING_YEARS.split('_')]
 def rule(rel):
     """dict(coll, title, desc, t=(start, end), period, unit, bands=[(name, unit, description)] or None, kind)."""
     f = rel.split('/')[-1][:-4]
-    m = re.fullmatch(r'duke/duke_(density|cv)_(\d{4})_(\d{4})_month(\d\d)', rel[:-4])
+    m = re.fullmatch(r'duke/duke_(density|cv|se|p05|p95)_(\d{4})_(\d{4})_month(\d\d)', rel[:-4])
     if m:
         st, y0, y1, mm = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
-        what = 'Right whale density' if st == 'density' else 'Right whale density model uncertainty (coefficient of variation)'
+        what = {'density': 'Right whale density', 'cv': 'Right whale density model uncertainty (coefficient of variation)',
+                'se': 'Right whale density model uncertainty (standard error)', 'p05': 'Right whale density, 5th percentile',
+                'p95': 'Right whale density, 95th percentile'}[st]
+        stat = {'density': 'mean density', 'cv': 'coefficient of variation of the density', 'se': 'standard error of the density',
+                'p05': '5th percentile of the density', 'p95': '95th percentile of the density'}[st]
         return dict(coll='whales', title=f'{what}, {MON[mm]}, {y0}–{y1}', period=mm, t=span(y0, 1, y1, 12),
-                    unit='animals per 100 km2' if st == 'density' else None,
+                    unit=None if st == 'cv' else 'animals per 100 km2',
                     desc=f'Duke MGEL North Atlantic right whale density surface model v{DUKE_VERSION}: '
-                         + ('mean density' if st == 'density' else 'coefficient of variation of the density') + f' in {MON[mm]}, {y0}–{y1} era. '
+                         + stat + f' in {MON[mm]}, {y0}–{y1} era. '
                          'Copied unchanged from the model files (nodata outside the model).')
     m = re.fullmatch(r'change/narw_density_(share)?change_(annual|(?:winter|spring|summer|fall)_[A-Z]{3})_2010s_minus_2000s(_pct)?', rel[:-4])
     if m:
@@ -256,10 +260,8 @@ FILES = {p.split(f'/cogs/{VINT}/', 1)[1]: dict(bytes=b, sha=h, fp=json.loads(g) 
 cur.execute('SELECT variable, period, units, source_path FROM grid.layer WHERE vintage=%s', (VINT,))
 LAYERS = {}                                   # COG path -> [(variable, period, units)]
 for v, p, u, sp in cur.fetchall():
-    if v.startswith(('duke_density_', 'duke_cv_')): rel = f'duke/{v}_month{p}.tif'      # same mapping as the API's layer_cog
-    elif (sp or '').startswith('Data/processed/'): rel = sp[len('Data/processed/'):]
-    else: continue
-    LAYERS.setdefault(rel, []).append((v, p, u))
+    c = CG.cog_rel(v, p, sp)                  # the mapping the API uses (layer_cog, layers_used)
+    if c: LAYERS.setdefault(c[0], []).append((v, p, u))
 cur.execute("SELECT ST_AsGeoJSON(ST_Envelope(ST_Extent(geom)), 9) FROM grid.cell"); GRID_BOX = json.loads(cur.fetchone()[0])['coordinates'][0]
 GX0, GY0 = min(c[0] for c in GRID_BOX), min(c[1] for c in GRID_BOX); GX1, GY1 = max(c[0] for c in GRID_BOX), max(c[1] for c in GRID_BOX)
 DISK = sorted(os.path.relpath(os.path.join(d, f), CDIR) for d, _, fs in os.walk(CDIR) for f in fs if f.endswith('.tif'))
@@ -270,14 +272,7 @@ DT = {gdal.GDT_Byte: 'uint8', gdal.GDT_UInt16: 'uint16', gdal.GDT_Int16: 'int16'
 r6 = lambda x: float(f'{x:.6g}')
 
 
-def license_of(ids):
-    """The license of a file fed by these sources: the project's own (CC BY 4.0, or CC BY-NC 4.0 for the SDM) when the project
-    derived it; otherwise the single upstream source's license (the Duke model files are redistributed unchanged)."""
-    if CR.PROJECT_NC in ids: return CR.BY_ID[CR.PROJECT_NC]
-    if CR.PROJECT in ids: return CR.BY_ID[CR.PROJECT]
-    up = [CR.BY_ID[i] for i in ids]
-    if len({s['license_spdx'] for s in up}) == 1: return up[0]
-    raise ValueError(f'sources with different licenses and no project row: {ids}')
+license_of = CR.file_license          # one rule for STAC and the report/ZIP downloads (credits.py)
 
 
 def providers(ids):
@@ -482,6 +477,9 @@ chk('every collection and item has a license, providers and a license link', col
 in_items = {(v, p) for o in its.values() for v in [o['properties'].get('rw:variable')] + o['properties'].get('rw:variables', []) if v
             for p in [o['properties']['rw:period']]}
 want_v = {v for rel, lay in LAYERS.items() if rel in FILES for v, _, _ in lay}; got_v = {v for v, _ in in_items}
+# the API links each COG to its item by cogs.stac_href (report downloads, DATA_LINKS.txt, the map's layer link): every item must be there
+off = [r for r, o in its.items() if r != CG.stac_href(VINT, o['properties']['rw:path'])[len('/stac/'):]]      # r: path under the stac root
+chk('every item is where the API links it (cogs.stac_href)', its and not off, f'{len(its) - len(off)} of {len(its)}; elsewhere: {off[:3]}')
 chk('every grid layer with a COG is named in an item', want_v <= got_v, f'{len(want_v & got_v)} of {len(want_v)} variables; missing: {sorted(want_v - got_v)[:3]}')
 # stac-validator (throwaway container; fetches the JSON schemas)
 docker = shutil.which('docker') or next((d for d in ('/usr/local/bin/docker', '/opt/homebrew/bin/docker', os.path.expanduser('~/.orbstack/bin/docker'))

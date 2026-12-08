@@ -24,7 +24,7 @@ Scripts/pipeline/rw.sh --verify --set KEY=VALUE --loud
 # tests
 zsh Scripts/tests/run_area_checks.sh > Data/_verify/area_checks.log 2>&1   # engine tests -> s35 -> API rebuild -> API tests (~5 min); exit 1 on any FAIL
 Scripts/tests/py.sh Scripts/tests/test_area_analysis.py   # engine tests only (T1–T14)
-Scripts/tests/py.sh Scripts/tests/test_area_api.py        # API tests only (A1–A20, A23), against the running stack on :8080
+Scripts/tests/py.sh Scripts/tests/test_area_api.py        # API tests only (A1–A20, A23, A24), against the running stack on :8080
 Scripts/tests/py.sh some_script.py                        # any script with QGIS's Python (GDAL 3.13, pyarrow, geopandas, rasterio, duckdb)
 node --check infra/api/static/index.js                    # syntax check for the static JS
 
@@ -51,7 +51,7 @@ There is no linter or formatter configured. The individual tests are not selecta
 - `/tiles/*` goes to **Martin**. It publishes only the views in schema `tiles` (one per layer the page draws, listed in `sql/03_dashboard.sql`) plus the function `grid.cell_tiles` (5 km cells by `variable`/`period`/`vintage`, zoom 7 and up). `/tiles/catalog` returns 404.
 - `/cog/tiles/WebMercatorQuad/*` with exactly one `url=/cogs/…` goes to **TiTiler**, which sits on an internal network with no outbound access. It serves the grid below zoom 7 and the hillshade. Every other `/cog/*` path returns 403.
 - `/stac/`, `/pmtiles/`, `/parquet/` (from `Data/public`, written by the pipeline) and `/cogs/` (COG downloads from `Data/cogs`) are read-only `file_server` routes with Range requests and no listings. Each path has its own `Cache-Control`; `handle_errors` makes every error `no-store`, so a 404 is never cached. Test A19 checks all of this. Step s36 writes the STAC catalog of the COGs to `Data/public/stac` (test A20).
-- Everything else goes to the **FastAPI** app (`infra/api/app.py`), which serves JSON plus `static/` (index, report, area tools). The API connects as the read-only role.
+- Everything else goes to the **FastAPI** app (`infra/api/app.py`), which serves JSON plus `static/` (index, report, area tools). The API connects as the read-only role. It mounts `Data/cogs` read-only at `/cogs` and clips COGs into the area ZIP with rasterio (`clip.py`). `infra/api/cogs.py` is the one mapping from a grid layer to its COG and STAC item (API, engine and s36).
 - On the server, `docker-compose.server.yml` adds HTTPS (Caddy + Let's Encrypt on `RW_SITE`). `deploy.sh` deploys `origin/main` (refuses unpushed or uncommitted `infra/`/`sql/` changes), rsyncs `Data/cogs` and `Data/public`, and restores the database by `pg_dump`/`pg_restore` only when its fingerprint changed. A restore takes the site down for a few minutes.
 
 ## Rules that are easy to break

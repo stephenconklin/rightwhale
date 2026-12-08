@@ -482,7 +482,9 @@ async function applyLayer() {
     else { map.addSource('gridr', { type: 'raster', tileSize: 256, tiles: [url], attribution: ATTR('var', v) });
            map.addLayer({ id: 'gridr', type: 'raster', source: 'gridr', maxzoom: 7, paint: { 'raster-opacity': +document.getElementById('opacity').value, 'raster-resampling': 'nearest' } }, 'grid'); }
     map.setLayoutProperty('gridr', 'visibility', 'visible'); map.setLayerZoomRange('grid', 7, 24);
-  } catch (e) { if (map.getLayer('gridr')) map.setLayoutProperty('gridr', 'visibility', 'none'); map.setLayerZoomRange('grid', 5, 24); }   // cell tiles start at z5 (SEC-05)
+    layerDownload(c, per);
+  } catch (e) { if (map.getLayer('gridr')) map.setLayoutProperty('gridr', 'visibility', 'none'); map.setLayerZoomRange('grid', 5, 24);   // cell tiles start at z5 (SEC-05)
+                layerDownload(null); }
   const fmt = x => Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toFixed(1) : x.toPrecision(2);
   document.getElementById('legend').innerHTML = `<div class="bar">${cols.slice(0, breaks.length + 1).map(c => `<div style="background:${c}"></div>`).join('')}</div>
      <div class="ticks"><span>${kind === 'seq' ? '> 0' : fmt(-Math.abs(breaks[0]) * 4 / 3)}</span>${breaks.map(b => `<span>${fmt(b)}</span>`).join('')}<span></span></div>`;
@@ -495,6 +497,18 @@ async function applyLayer() {
     (kind === 'seq' ? ' Classes are quantiles of non-zero cells; zero cells transparent.' : ' Diverging scale centered on 0.') +
     (pooled ? ' The same classes for every month, so months compare directly.' : '') +
     (v.startsWith('sdm__') ? ' Relative suitability (0–1): not a probability of presence.' : '') + eraNote(v);
+}
+// "Download this layer (COG)" and its STAC item for the grid layer on the map, current period (workstream R): from /api/layer_cog,
+// whose path is also the public download path (/cogs/<vintage>/...); built as nodes, not HTML
+function layerDownload(c, per) {
+  const p = document.getElementById('layerdl'); p.replaceChildren();
+  if (!c || !c.path) { p.hidden = true; return; }
+  const a = (href, txt) => { const x = document.createElement('a'); x.href = href; x.textContent = txt; return x; };
+  const lab = MONTHS.includes(per) ? MNAME[per] : per.startsWith('wy') ? 'WY' + per.slice(2) : '';
+  p.append(a(c.path, 'Download this layer (COG' + (lab ? ', ' + lab : '') + ')'));
+  if (c.band) p.append(` (band ${c.bidx}, ${c.band})`);
+  if (c.stac) p.append(' · ', a(c.stac, 'STAC item'));
+  p.hidden = false;
 }
 // why some layers end in 2019/2020: the whale model's eras end in 2019, and the temperature eras are matched to them on purpose
 function eraNote(v) {
