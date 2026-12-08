@@ -147,4 +147,62 @@ with section('A18'):
     check('A18', 'cell popup: 12 monthly values, outline around the point (~5 km), same cell in both eras, none off the grid; its analysis counts only that cell', ok,
           f"cell {a.get('cell_id')}, {len(a.get('values', []))} values, outline width {w_km:.1f} km, cells used {fs}")
 
+with section('A19'):
+    # A19 static publishing (CLOUD_NATIVE_PLAN workstream 0): /stac /pmtiles /parquet from Data/public and /cogs from Data/cogs,
+    # read-only file_server routes: files 200, Range 206 with Content-Range and no Content-Encoding, no directory listings, no
+    # dotfiles, no escape from the root; Cache-Control and CORS per path; TiTiler still locked; tile routes carry Cache-Control
+    import http.client
+    def req(path, headers=None, method='GET'):
+        c = http.client.HTTPConnection('127.0.0.1', 8080, timeout=60); c.request(method, path, headers=headers or {'Accept-Encoding': 'gzip'})
+        r = c.getresponse(); b = r.read(); h = {k.lower(): v for k, v in r.getheaders()}; c.close(); return r.status, h, b
+    PUB = ROOT + '/Data/public'; probe = os.urandom(4096); made = []
+    want = {'stac': ('public, max-age=300', True), 'pmtiles': ('public, max-age=31536000, immutable', False),
+            'parquet': ('public, max-age=31536000, immutable', True)}
+    bad = []
+    try:
+        for d in want:
+            os.makedirs(f'{PUB}/{d}', exist_ok=True)
+            for n in ('_a19_probe.bin', '.a19_hidden'):
+                with open(f'{PUB}/{d}/{n}', 'wb') as fh: fh.write(probe)
+                made.append(f'{PUB}/{d}/{n}')
+        time.sleep(0.5)
+        for d, (cc, cors) in want.items():
+            s, h, b = req(f'/{d}/_a19_probe.bin')
+            if s != 200 or b != probe: bad.append(f'{d}: file {s}')
+            if h.get('cache-control') != cc: bad.append(f"{d}: cache-control {h.get('cache-control')}")
+            if cors != (h.get('access-control-allow-origin') == '*'): bad.append(f"{d}: CORS {h.get('access-control-allow-origin')}")
+            s, h, b = req(f'/{d}/_a19_probe.bin', {'Range': 'bytes=0-99', 'Accept-Encoding': 'gzip'})
+            if s != 206 or b != probe[:100] or h.get('content-range') != 'bytes 0-99/4096' or 'content-encoding' in h:
+                bad.append(f"{d}: range {s} {h.get('content-range')} enc {h.get('content-encoding')}")
+            for p in (f'/{d}/', f'/{d}/.a19_hidden', f'/{d}/..%2f..%2fCaddyfile', f'/{d}/../../infra/Caddyfile'):
+                s, _, _ = req(p)
+                if s not in (400, 403, 404): bad.append(f'{p}: {s}')
+            # a missing file must not be cached (a cached 404 for a versioned name would hide the file for a year)
+            s, h, _ = req(f'/{d}/_a19_missing.bin')
+            if s != 404 or h.get('cache-control') != 'no-store': bad.append(f"{d}: missing file {s} cache-control {h.get('cache-control')}")
+        # COGs: a real file (the hillshade of the current vintage), whole and by Range, readable in place with GDAL /vsicurl/
+        vin = get('/api/health')['vintage']; rel = f'/cogs/{vin}/covariates/gebco2026_hillshade_1km_range_laea.tif'
+        s, h, b = req(rel, {'Range': 'bytes=0-1023'})
+        if s != 206 or h.get('cache-control') != 'public, max-age=86400' or h.get('access-control-allow-origin') != '*' or 'content-encoding' in h:
+            bad.append(f"cogs: {s} {h.get('cache-control')} {h.get('access-control-allow-origin')} {h.get('content-encoding')}")
+        for p in ('/cogs/', f'/cogs/{vin}/', f'/cogs/{vin}/covariates/'):
+            if req(p)[0] not in (403, 404): bad.append(f'{p}: listing')
+        from osgeo import gdal
+        gdal.UseExceptions()
+        lo = gdal.Open(ROOT + '/Data' + rel); rm = gdal.Open('/vsicurl/' + B + rel)
+        if not (lo.RasterXSize == rm.RasterXSize and lo.GetRasterBand(1).ReadAsArray(0, 0, 256, 256).tobytes() == rm.GetRasterBand(1).ReadAsArray(0, 0, 256, 256).tobytes()):
+            bad.append('cogs: /vsicurl/ read differs from the local file')
+        # TiTiler stays locked; tile routes carry Cache-Control
+        if req('/cog/info?url=' + urllib.parse.quote(rel))[0] != 403: bad.append('/cog/info not blocked')
+        s, h, _ = req('/tiles/ref_land_ne10m/5/9/11')
+        if s != 200 or h.get('cache-control') != 'public, max-age=3600': bad.append(f"martin tile {s} {h.get('cache-control')}")
+        s, h, _ = req('/cog/tiles/WebMercatorQuad/5/9/11.png?url=' + urllib.parse.quote(rel) + '&rescale=0,255')
+        if s != 200 or h.get('cache-control') != 'public, max-age=86400': bad.append(f"titiler tile {s} {h.get('cache-control')}")
+    finally:
+        for p in made:
+            try: os.remove(p)
+            except OSError: pass
+    check('A19', 'static publishing: files, Range 206 (no encoding), no listings/dotfiles/escapes, Cache-Control and CORS per path; COGs by /vsicurl/; TiTiler locked; tile caching',
+          not bad, '; '.join(bad[:6]) or 'stac, pmtiles, parquet, cogs ok')
+
 nf = sum(r[3] == 'FAIL' for r in RES); print(f'{len(RES)} checks, {nf} failed'); sys.exit(1 if nf else 0)

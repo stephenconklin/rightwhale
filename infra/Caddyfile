@@ -36,14 +36,35 @@
 		}
 		handle @cog_ok {
 			reverse_proxy titiler:8000 {
+				# tile URLs carry the data vintage, so a tile can be cached for a day (TiTiler sends 1 hour; header_down wins)
+				header_down Cache-Control "public, max-age=86400"
 				@err status 4xx 5xx
 				handle_response @err {
+					header Cache-Control "no-store"
 					respond "tile not available" {rp.status_code}
 				}
 			}
 		}
 		handle /cog/* {
 			respond "not allowed" 403
+		}
+
+		# static publishing (CLOUD_NATIVE_PLAN workstream 0): read-only files written by the pipeline, served with Range
+		# requests (PMTiles, Parquet and COG readers fetch byte ranges); no directory listings (no `browse`: a folder is a
+		# 404), no dotfiles. /stac, /pmtiles, /parquet come from Data/public; /cogs from Data/cogs (public COG downloads,
+		# decision 2026-12-08). /cogs/ is a different prefix from /cog/ (TiTiler), whose rules above are unchanged.
+		@public path /stac/* /pmtiles/* /parquet/*
+		handle @public {
+			root * /srv/public
+			file_server {
+				hide .* *.aux.xml
+			}
+		}
+		handle /cogs/* {
+			root * /srv
+			file_server {
+				hide .* *.aux.xml
+			}
 		}
 
 		handle {
@@ -55,5 +76,31 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
 		Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	}
+	# caching (CLOUD_NATIVE_PLAN workstream 0): Martin sends no Cache-Control, so every tile went back to PostGIS; its static
+	# views change only with a reload. Published files: versioned names (PMTiles, Parquet) can be cached for a year.
+	# CORS (read-only, no credentials) on the catalog and the data files, so browser tools (STAC Browser, DuckDB-WASM) can read them.
+	header /tiles/* Cache-Control "public, max-age=3600"
+	header /stac/* {
+		Cache-Control "public, max-age=300"
+		Access-Control-Allow-Origin *
+		Access-Control-Expose-Headers "Content-Length, Content-Range, ETag"
+	}
+	header /pmtiles/* Cache-Control "public, max-age=31536000, immutable"
+	header /parquet/* {
+		Cache-Control "public, max-age=31536000, immutable"
+		Access-Control-Allow-Origin *
+		Access-Control-Expose-Headers "Content-Length, Content-Range, ETag"
+	}
+	header /cogs/* {
+		Cache-Control "public, max-age=86400"
+		Access-Control-Allow-Origin *
+		Access-Control-Expose-Headers "Content-Length, Content-Range, ETag"
+	}
+	# errors Caddy raises itself (a missing file is a 404 from file_server): the caching headers above were already set,
+	# and a cached 404 for a versioned file would hide it for a year once it exists, so errors are never cached
+	handle_errors {
+		header Cache-Control "no-store"
+		respond "{err.status_code} {err.status_text}"
 	}
 }

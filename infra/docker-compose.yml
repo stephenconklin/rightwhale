@@ -73,6 +73,8 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../Data/public:/srv/public:ro           # published files (STAC, PMTiles, GeoParquet): CLOUD_NATIVE_PLAN workstream 0
+      - ../Data/cogs:/srv/cogs:ro               # COG downloads (/cogs/...), the same files TiTiler reads
 volumes:
   pgdata:
 networks:

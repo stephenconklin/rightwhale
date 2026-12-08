@@ -16,13 +16,15 @@
 #      Mac), plus RW_SITE, COMPOSE_FILE and COMPOSE_PROFILES so a plain `docker compose` uses the server overrides.
 #   5. Images: every pinned image is checked for a linux/arm64 build (from the Mac), then pulled and the API built
 #      on the server.
-#   6. Data: rsync Data/cogs (the only data the stack reads from disk: TiTiler's /cogs mount). Incremental;
-#      nothing is deleted on the server unless --delete-data.
+#   6. Data: rsync Data/cogs (TiTiler's /cogs mount, also served for download at /cogs/) and Data/public (STAC,
+#      PMTiles, GeoParquet served by Caddy at /stac/, /pmtiles/, /parquet/). Incremental; nothing is deleted on the
+#      server unless --delete-data.
 #   7. Database, only when it changed (fingerprint: last ok load in catalog.runs, area catalog time, grid layer
 #      count) or with --db: pg_dump -Fc on the Mac, rsync, then on the server stop api+martin, recreate the
 #      database (template0), create/alter the reader role (roles are not in a dump), pg_restore, re-apply
 #      REVOKE TEMPORARY, ANALYZE, and compare the fingerprint. The site is down for the few minutes of the restore.
-#   8. docker compose up -d (all services). If infra/Caddyfile changed since the deployed commit, the new file is
+#   8. Creates the Caddy mount folders (Data/cogs, Data/public/*) if missing (Docker would make them root-owned),
+#      then docker compose up -d (all services). If infra/Caddyfile changed since the deployed commit, the new file is
 #      validated in a throwaway container and web (Caddy) is restarted: a single-file bind mount keeps showing the
 #      old file to a running container after git replaces it, so neither up -d nor `caddy reload` would apply it.
 #   9. Checks over HTTPS from the Mac (pinned to the server IP, so they work before DNS points there).
@@ -250,6 +252,16 @@ else
   "${RS[@]}" ${DEL[@]+"${DEL[@]}"} --stats --rsync-path="mkdir -p $APP/Data/cogs && rsync" Data/cogs/ "$HOST:$APP/Data/cogs/" \
     | grep -E 'Number of (regular )?files transferred|Total transferred file size|deleting' | sed 's/^/    /' || true
 fi
+# published files (CLOUD_NATIVE_PLAN workstream 0), written by the pipeline; an empty or missing folder is fine
+if [[ $DATA -eq 1 && -d Data/public ]]; then
+  L_PUB=$(find Data/public -type f ! -name '.DS_Store' | wc -l | tr -d ' ')
+  if [[ $DRY -eq 1 ]]; then would "rsync Data/public ($L_PUB files on the Mac) -> $APP/Data/public"
+  else
+    note "Data/public: $L_PUB files"
+    "${RS[@]}" ${DEL[@]+"${DEL[@]}"} --stats --rsync-path="mkdir -p $APP/Data/public && rsync" Data/public/ "$HOST:$APP/Data/public/" \
+      | grep -E 'Number of (regular )?files transferred|Total transferred file size|deleting' | sed 's/^/    /' || true
+  fi
+fi
 
 # ---- 7. database -----------------------------------------------------------------------------------------------------
 say "7. Database"
@@ -314,7 +326,8 @@ if [[ $DRY -eq 1 ]]; then
   would "docker compose up -d --remove-orphans (db, martin, titiler, api, web on 80/443)"
   [[ $CADDY_CHANGED -eq 1 ]] && would "validate the new Caddyfile, then restart web (Caddy) so it reads it"
 else
-  rrun 'cd "$1/infra"
+  rrun 'mkdir -p "$1/Data/cogs" "$1/Data/public/stac" "$1/Data/public/pmtiles" "$1/Data/public/parquet"
+        cd "$1/infra"
         if [[ $2 == 1 ]]; then
           if ! out=$(docker compose run --rm --no-deps -T web caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1); then
             echo "$out" | tail -15 | sed "s/^/    /"
@@ -336,7 +349,7 @@ DNS=$(dig +short "$SITE" 2>/dev/null | tail -1)
 closed() { if nc -z -G 3 "$IP" "$1" 2>/dev/null; then warn "port $1 is reachable from outside"; else note "port $1 closed from outside: ok"; fi; }
 closed 5433; closed 5432; closed 8080
 FAILS=0
-if [[ $DRY -eq 1 ]]; then would "check over HTTPS: health + vintage, page, Martin tile, TiTiler tile, blocked routes, HTTP->HTTPS"
+if [[ $DRY -eq 1 ]]; then would "check over HTTPS: health + vintage, page, Martin tile, TiTiler tile, COG Range request, blocked routes and listings, HTTP->HTTPS"
 else
   C=(curl -s -o /dev/null --max-time 20 --resolve "$SITE:443:$IP" --resolve "$SITE:80:$IP" -w '%{http_code}')
   note "waiting for HTTPS (Caddy obtains the certificate on first start) ..."
@@ -350,6 +363,12 @@ else
   chk 200 "https://$SITE/tiles/ref_land_ne10m/5/9/11"
   chk 200 "https://$SITE/cog/tiles/WebMercatorQuad/5/9/11.png?url=%2Fcogs%2F$L_VINT%2Fcovariates%2Fgebco2026_hillshade_1km_range_laea.tif&rescale=0,255"
   chk 404 "https://$SITE/tiles/catalog"
+  # static publishing: COGs by Range request (206), no directory listings
+  got=$("${C[@]}" -H 'Range: bytes=0-99' "https://$SITE/cogs/$L_VINT/covariates/gebco2026_hillshade_1km_range_laea.tif")
+  if [[ "$got" == 206 ]]; then note "206 ok   https://$SITE/cogs/.../gebco2026_hillshade_1km_range_laea.tif (Range)"
+  else printf '    FAIL %s (wanted 206)  COG Range request\n' "$got"; FAILS=$((FAILS+1)); fi
+  chk 404 "https://$SITE/cogs/"
+  chk 404 "https://$SITE/stac/"
   chk 403 "https://$SITE/cog/info?url=/etc/passwd"
   chk 308 "http://$SITE/"
 fi
