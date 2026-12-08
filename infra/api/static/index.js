@@ -806,3 +806,106 @@ async function drawRuns() {
 // open a tab from the link, e.g. /?tab=charts
 const T0 = new URLSearchParams(location.search).get('tab');
 if (T0) { const b = [...document.querySelectorAll('nav button[data-tab]')].find(x => x.dataset.tab === T0); if (b) b.click(); }   // no selector built from the URL (SEC-12)
+
+// ---------------- welcome guide and guided tour (Documents/DASHBOARD.md, "Welcome and tour") ----------------
+// The welcome card opens on a first visit only: not when the link opens an area, a drawn shape or a tab (a shared link or a demo),
+// not after "Don't show this at start" (remembered in this browser), and not with ?welcome=0; ?welcome=1 always opens it.
+const W_KEY = 'rw-welcome-off-v1';
+const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode: the card just shows again */ } } };
+function openWelcome() {
+  const d = document.getElementById('welcome'); if (d.open) return;
+  document.getElementById('w-off').checked = true;          // closing it once is enough; clearing the box keeps it coming back
+  const v = document.getElementById('vintage').textContent.replace(/^Data as of /, ''); if (/\d{4}/.test(v)) document.getElementById('w-asof').textContent = v;
+  d.showModal();
+}
+(() => {
+  const d = document.getElementById('welcome');
+  d.addEventListener('close', () => store.set(W_KEY, document.getElementById('w-off').checked ? '1' : '0'));
+  document.getElementById('w-explore').onclick = () => d.close('explore');
+  document.getElementById('w-tour').onclick = () => { d.close('tour'); startTour(); };
+  document.getElementById('w-show').onclick = () => { d.close('finding'); showFinding(); };
+  document.getElementById('guide-link').onclick = e => { e.preventDefault(); openWelcome(); };
+  document.getElementById('about-guide').onclick = () => openWelcome();
+  const p = new URLSearchParams(location.search);
+  const want = p.get('welcome') === '1' || (p.get('welcome') !== '0' && !p.has('area') && !p.has('g') && !p.has('tab') && store.get(W_KEY) !== '1');
+  if (want) openWelcome();
+})();
+// "Show me": Cape Cod Bay SMA in April, whale density, with its area results (14.7% of all modeled whales in April, 2026-12 vintage)
+function showFinding() {
+  const sel = document.getElementById('layer'), k = [...sel.options].findIndex(o => /^Whale density 2010–2019/.test(o.textContent));
+  if (k >= 0 && sel.selectedIndex !== k) { sel.selectedIndex = k; sel.dispatchEvent(new Event('change')); }
+  setMonth(4);
+  if (window.AreaUI) AreaUI.select({ id: 'sma:cape-cod-bay' });
+}
+const TOUR = [
+  { sel: '#layer', sheet: 'half', title: 'Choose what the grid shows',
+    text: 'Each 5 km cell can show modeled whale density, relative strike risk, vessel traffic and speed, the cumulative index, or ocean temperature. Units and years are in each name.' },
+  { sel: '#timebox', sheet: 'half', title: 'Step through the year',
+    text: 'Drag the slider or press Play. The grid layer and the OBIS sightings change together, and the badge at the top left of the map names the month and the years behind it.',
+    tip: 'Tip: "Compare months" keeps one color scale for all 12 months, so April and September are directly comparable.' },
+  { sel: '#legendcard', sheet: 'peek', title: 'Read the map',
+    text: 'The key explains the colors and every overlay that is on. Presets in the panel switch whole sets: Essentials, Regulations, Shipping, Science or All.' },
+  { sel: null, sheet: 'peek', title: 'Look at one place',
+    text: 'Click any cell for its values as a chart and table, with the other model era for comparison. "Analyze this 5 km cell" runs the full analysis on it.' },
+  { sel: '.areabox', sheet: 'half', title: 'Analyze an area',
+    text: 'Pick one of 98 ready-made areas, from Seasonal Management Areas to shipping approaches, or draw your own. Results cover whales with uncertainty, relative risk, vessel speeds, gear, overlap and temperature, with a printable report and a data download.' },
+  { sel: '#tabbtn-about', sheet: 'half', title: 'Check the method',
+    text: 'Methods, data sources, limitations and the data version. Read it before quoting a number: the risk layers are relative indices, and sightings reflect survey effort.' },
+];
+let TOUR_I = -1, TOUR_FROM = null;
+const phoneNow = () => window.matchMedia('screen and (max-width: 900px)').matches;
+function tourTarget(s) {
+  if (s.sel) { const e = document.querySelector(s.sel); if (e && e.getBoundingClientRect().width) return e.getBoundingClientRect(); }
+  const m = document.getElementById('main').getBoundingClientRect();            // the map: a box in its open part
+  const cx = m.left + m.width / 2, cy = phoneNow() ? innerHeight * 0.4 : m.top + m.height / 2, w = Math.min(260, m.width * 0.5), h = 170;
+  return { left: cx - w / 2, top: cy - h / 2, width: w, height: h, right: cx + w / 2, bottom: cy + h / 2 };
+}
+function placeTour() {
+  if (TOUR_I < 0) return;
+  const r = tourTarget(TOUR[TOUR_I]), spot = document.getElementById('tour-spot'), card = document.getElementById('tour-card'), pad = 6;
+  const L = r.left - pad, T0 = r.top - pad, Wd = r.width + 2 * pad, Ht = r.height + 2 * pad;
+  Object.assign(spot.style, { left: L + 'px', top: T0 + 'px', width: Wd + 'px', height: Ht + 'px' });
+  // the dim layer covers the screen except a hole over the control (even-odd path), so only the control can be clicked
+  document.getElementById('tour-dim').style.clipPath =
+    `path(evenodd, 'M0 0H${innerWidth}V${innerHeight}H0Z M${L} ${T0}h${Wd}v${Ht}h${-Wd}Z')`;
+  const ch = card.offsetHeight, cw = card.offsetWidth, clampY = y => Math.max(12, Math.min(innerHeight - ch - 12, y));
+  if (phoneNow()) {                                     // above the target when it is low on the screen, else below it
+    card.style.top = (r.top > innerHeight / 2 ? Math.max(12, r.top - ch - 16) : Math.min(innerHeight - ch - 12, r.bottom + 16)) + 'px';
+  } else if (innerWidth - r.right > cw + 32) { card.style.left = (r.right + 20) + 'px'; card.style.top = clampY(r.top + r.height / 2 - ch / 2) + 'px'; }
+  else { card.style.left = Math.max(12, Math.min(innerWidth - cw - 12, r.left)) + 'px'; card.style.top = (r.bottom + ch + 28 < innerHeight ? r.bottom + 16 : Math.max(12, r.top - ch - 16)) + 'px'; }
+}
+function tourStep(i) {
+  TOUR_I = i; const s = TOUR[i], card = document.getElementById('tour-card');
+  document.getElementById('tour-step').textContent = `Step ${i + 1} of ${TOUR.length}`;
+  const dots = card.querySelector('.tc-dots'); dots.textContent = '';
+  TOUR.forEach((_, j) => { const d = document.createElement('i'); if (j <= i) d.className = 'on'; dots.appendChild(d); });
+  document.getElementById('tour-title').textContent = s.title;
+  document.getElementById('tour-text').textContent = s.text;
+  document.getElementById('tour-tip').textContent = s.tip || '';
+  document.getElementById('tour-back').disabled = i === 0;
+  document.getElementById('tour-next').textContent = i === TOUR.length - 1 ? 'Finish' : 'Next';
+  if (window.sheetTo) sheetTo(s.sheet);
+  const el = s.sel && document.querySelector(s.sel);
+  if (el && el.closest('aside') && !el.closest('.topbar')) el.scrollIntoView({ block: 'center' });
+  if (el && el.closest('.topbar')) document.getElementById('panel').scrollTop = 0;
+  document.getElementById('tour-spot').hidden = false; document.getElementById('tour-dim').hidden = false; card.hidden = false;
+  placeTour(); setTimeout(placeTour, 280);                  // again after the phone sheet has moved
+  document.getElementById('tour-next').focus();
+}
+function startTour() {
+  TOUR_FROM = document.activeElement;
+  document.getElementById('tabbtn-map').click();            // the tour points at the Map tab's controls
+  if (document.body.classList.contains('collapsed')) document.getElementById('panel-toggle').click();
+  tourStep(0);
+}
+function endTour() {
+  TOUR_I = -1; document.getElementById('tour-spot').hidden = true; document.getElementById('tour-dim').hidden = true; document.getElementById('tour-card').hidden = true;
+  if (window.sheetTo) sheetTo('half');
+  (TOUR_FROM && document.contains(TOUR_FROM) && TOUR_FROM !== document.body ? TOUR_FROM : document.getElementById('guide-link')).focus();
+}
+document.getElementById('tour-next').onclick = () => TOUR_I < TOUR.length - 1 ? tourStep(TOUR_I + 1) : endTour();
+document.getElementById('tour-back').onclick = () => TOUR_I > 0 && tourStep(TOUR_I - 1);
+document.getElementById('tour-skip').onclick = endTour;
+document.getElementById('tour-card').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); endTour(); } });
+window.addEventListener('resize', placeTour);

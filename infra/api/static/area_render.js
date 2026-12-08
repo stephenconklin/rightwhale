@@ -223,7 +223,7 @@ if (window.Chart) {
     }
 
     // caveats and sources
-    const sc2 = section(root, 'Caveats');
+    const sc2 = section(root, 'Limitations');
     const cl = el('ul', '', 'ar-small'); res.caveats.forEach(t => cl.appendChild(el('li', esc(t)))); sc2.appendChild(cl);
     const ss = section(root, 'Data sources');
     const sl = el('ul', '', 'ar-small'); res.sources.forEach(t => sl.appendChild(el('li', esc(t)))); ss.appendChild(sl);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>North Atlantic Right Whale Exposure Explorer</title>
-<meta name="description" content="Where North Atlantic right whales overlap ship traffic, fishing gear and wind leases: monthly maps, area analysis and reports. A practice analysis by Conklin Geospatial.">
+<meta name="description" content="Where North Atlantic right whales overlap ship traffic, fishing gear and wind leases: monthly maps, area analysis and reports. An independent analysis by Conklin Geospatial.">
 <meta name="theme-color" content="#0b5d8c">
 <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/static/favicon-192.png">
@@ -30,7 +30,7 @@
   <header>
     <div class="brand"><img src="/static/logo-header.png" alt="" width="48" height="44"><h1>North Atlantic Right Whale Exposure Explorer</h1></div>
     <p class="sub">Where right whales overlap ship traffic, fishing gear and wind leases.</p>
-    <p class="meta">Relative indices, not strike probabilities · <span id="vintage">Data as of …</span> · <a href="/?tab=about" id="about-link">About</a> · Conklin Geospatial</p>
+    <p class="meta">Relative indices, not strike probabilities · <span id="vintage">Data as of …</span> · <a href="/?welcome=1" id="guide-link">Guide</a> · <a href="/?tab=about" id="about-link">About</a> · <a href="https://conklingeospatial.com" rel="noopener">Conklin Geospatial</a></p>
   </header>
   <div class="topbar">
     <div class="areabox">
@@ -103,9 +103,10 @@
   </section>
 
   <section id="tab-about" role="tabpanel" aria-labelledby="tabbtn-about" tabindex="0">
+    <p class="note">An independent analysis by <a href="https://conklingeospatial.com" rel="noopener">Conklin Geospatial</a>. New here? <button type="button" class="linkbtn" id="about-guide">Open the welcome guide</button></p>
     <h2 class="sec">What this shows</h2>
     <p class="note">Monthly right whale density (Duke University MGEL model v12.2), vessel traffic (MarineCadastre AIS 2025; DFO AIS 2025 for Canada), fishing gear, wind leases, ocean temperature (GLORYS12) and management areas, on the model's 5 km grid. Data are processed by a scripted, verified pipeline and served from PostGIS.</p>
-    <h2 class="sec">Read with care</h2>
+    <h2 class="sec">Limitations</h2>
     <ul class="note">
       <li>Risk values are relative rankings (whales × traffic), not strike or mortality probabilities.</li>
       <li>The density model covers U.S. waters and Canadian basins only in Aug–Sep; it does not cover the Gulf of St. Lawrence.</li>
@@ -135,6 +136,39 @@
   </section>
   <button id="panel-toggle" type="button" aria-controls="panel" aria-expanded="true">Hide panel</button>
 </main>
+
+<dialog id="welcome" aria-labelledby="w-title">
+  <form method="dialog" class="w-close"><button value="close" aria-label="Close the welcome guide"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></form>
+  <div class="w-head"><img src="/static/logo-header.png" alt="" width="60" height="55">
+    <div><div class="w-kicker">Welcome</div><h2 id="w-title">North Atlantic Right Whale Exposure Explorer</h2></div></div>
+  <p class="w-lead">A spatial analysis of where North Atlantic right whales overlap vessel traffic, fixed fishing gear and offshore wind leases, month by month, on a 5 km grid along the U.S. East Coast and into Canadian waters.</p>
+  <div class="w-two">
+    <div><h3>What's on the map</h3><p>Modeled whale density (Duke MGEL v12.2, 2010–2019), 2025 AIS vessel traffic and speeds, fixed-gear landings, wind leases, speed zones and critical habitat, and OBIS sightings colored by month.</p></div>
+    <div><h3>How to read it</h3><p>Risk layers are relative indices (whales × exposure) for comparing places and months, not strike probabilities. Sightings show where surveys looked as well as where whales were.</p></div>
+  </div>
+  <h3 class="w-start">Start here</h3>
+  <ul class="w-tiles">
+    <li><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0b5d8c"/><path d="M8.5 6.5l7 4.5-7 4.5z" fill="#fff"/></svg><b>Play the months</b><span>Watch whales and traffic shift through the year.</span></li>
+    <li><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="2" width="18" height="18" rx="3" fill="none" stroke="#0b5d8c" stroke-width="1.8"/><path d="M5 15l4-4 3 2 5-6" fill="none" stroke="#0b5d8c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Click any 5 km cell</b><span>See its values as a chart and table.</span></li>
+    <li><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 6l6-3 8 4-2 10-9 2-4-6z" fill="#0b5d8c" fill-opacity="0.12" stroke="#0b5d8c" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Analyze an area</b><span>Pick or draw one for a report and data.</span></li>
+  </ul>
+  <div class="w-finding"><p><b>Featured finding:</b> in April, Cape Cod Bay's speed zone holds about 15% of all modeled right whales, its peak month.</p><button type="button" class="linkbtn" id="w-show">Show me</button></div>
+  <div class="w-actions">
+    <label><input type="checkbox" id="w-off" checked> Don't show this at start</label>
+    <div><button type="button" class="w-btn" id="w-explore">Explore the map</button><button type="button" class="w-btn primary" id="w-tour" autofocus>Take the 1-minute tour</button></div>
+  </div>
+  <p class="w-foot">An independent analysis by <a href="https://conklingeospatial.com" rel="noopener">Conklin Geospatial</a> · Data as of <span id="w-asof">Dec 2026</span><span class="w-more"> · Methods, sources and limitations on the About tab · Reopen this from "Guide" in the header or on the About tab</span>.</p>
+</dialog>
+<div id="tour-dim" aria-hidden="true" hidden></div>
+<div id="tour-spot" aria-hidden="true" hidden></div>
+<section id="tour-card" role="dialog" aria-labelledby="tour-title" aria-describedby="tour-text" tabindex="-1" hidden>
+  <div class="tc-top"><span id="tour-step"></span><span class="tc-dots" aria-hidden="true"></span></div>
+  <h2 id="tour-title"></h2>
+  <p id="tour-text"></p>
+  <p id="tour-tip"></p>
+  <div class="tc-actions"><button type="button" class="linkbtn" id="tour-skip">Skip tour</button>
+    <div><button type="button" class="w-btn" id="tour-back">Back</button><button type="button" class="w-btn primary" id="tour-next">Next</button></div></div>
+</section>
 
 <script src="/static/index.js"></script>
 </body>

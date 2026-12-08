@@ -213,6 +213,61 @@ body.wide { grid-template-columns:620px 1fr; }
 #lc-keys .mstrip { flex-basis:100%; display:flex; gap:2px; margin:3px 0 0 26px; }
 #lc-keys .mstrip span { flex:1; height:16px; border-radius:2px; font-size:var(--fs-note); line-height:16px; text-align:center; font-weight:600; }
 
+/* welcome guide (first visit; "Guide" reopens it) */
+.linkbtn { border:0; background:none; padding:0; color:var(--accent); font:inherit; font-weight:600; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+.linkbtn:hover { color:var(--accent-2); }
+#welcome { width:min(680px, calc(100vw - 32px)); max-height:calc(100dvh - 48px); box-sizing:border-box; padding:32px; border:0; border-radius:14px;
+           box-shadow:0 12px 40px rgba(17,28,36,.35); color:var(--ink); font-size:var(--fs-body); overflow:auto; }
+#welcome::backdrop { background:rgba(17,28,36,.55); }
+#welcome[open] { display:flex; flex-direction:column; gap:20px; }
+#welcome .w-close { position:absolute; top:14px; right:14px; margin:0; }
+#welcome .w-close button { width:36px; height:36px; border:0; border-radius:8px; background:none; color:var(--muted); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+#welcome .w-close button:hover { background:var(--surface-2); color:var(--ink); }
+#welcome .w-head { display:flex; align-items:center; gap:16px; padding-right:40px; }
+#welcome .w-head img { width:60px; height:auto; flex:none; }
+#welcome .w-kicker { font-size:var(--fs-note); font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); }
+#welcome h2 { margin:0; font-size:22px; font-weight:650; letter-spacing:-.01em; line-height:1.25; }
+#welcome h3 { margin:0 0 6px; font-size:var(--fs-label); font-weight:600; }
+#welcome p { margin:0; }
+#welcome .w-lead { font-size:16px; line-height:1.5; }
+#welcome .w-two { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+#welcome .w-two p { font-size:var(--fs-body); line-height:1.5; color:#3a4750; }
+#welcome h3.w-start { margin:0 0 -10px; }
+#welcome .w-tiles { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+#welcome .w-tiles li { border:1px solid var(--line); border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:6px; }
+#welcome .w-tiles b { font-size:var(--fs-body); }
+#welcome .w-tiles span { font-size:var(--fs-label); line-height:1.4; color:var(--muted); }
+#welcome .w-finding { display:flex; align-items:center; gap:12px; padding:10px 14px; background:var(--surface-2); border-radius:10px; }
+#welcome .w-finding p { flex:1; font-size:var(--fs-label); line-height:1.45; }
+#welcome .w-finding .linkbtn { flex:none; font-size:var(--fs-label); min-height:36px; padding:0 4px; text-decoration:none; }
+#welcome .w-actions { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+#welcome .w-actions label { display:flex; align-items:center; gap:8px; min-height:44px; margin:0; font-size:var(--fs-label); font-weight:400; color:var(--muted); cursor:pointer; }
+#welcome .w-actions > div, .tc-actions > div { display:flex; gap:10px; }
+.w-btn { height:44px; padding:0 18px; border:1px solid var(--ctl); border-radius:8px; background:var(--surface); color:var(--ink); font-size:var(--fs-body); font-weight:600; cursor:pointer; }
+.w-btn:hover { background:var(--surface-2); }
+.w-btn.primary { border-color:var(--accent); background:var(--accent); color:#fff; }
+.w-btn.primary:hover { background:var(--accent-2); }
+#welcome .w-foot { font-size:var(--fs-note); color:var(--muted); border-top:1px solid var(--line-2); padding-top:12px; line-height:1.5; }
+
+/* guided tour: a spotlight on one control and a card beside it */
+#tour-dim { position:fixed; inset:0; z-index:29; background:rgba(17,28,36,.55); }    /* clip-path cuts the hole (index.js placeTour) */
+#tour-spot { position:fixed; z-index:30; border:2px solid #fff; border-radius:10px; pointer-events:none; }
+#tour-card { position:fixed; z-index:31; width:360px; box-sizing:border-box; padding:22px 22px 18px; background:#fff; border-radius:12px;
+             box-shadow:0 10px 32px rgba(17,28,36,.35); display:flex; flex-direction:column; gap:12px; font-size:var(--fs-body); }
+#tour-card[hidden], #tour-spot[hidden], #tour-dim[hidden] { display:none; }
+#tour-card:focus { outline:none; }
+#tour-card .tc-top { display:flex; align-items:center; justify-content:space-between; font-size:var(--fs-note); font-weight:600; color:var(--accent); }
+#tour-card .tc-dots { display:flex; gap:5px; }
+#tour-card .tc-dots i { width:8px; height:8px; border-radius:4px; background:var(--line); }
+#tour-card .tc-dots i.on { background:var(--accent); }
+#tour-card h2 { margin:0; font-size:17px; font-weight:650; }
+#tour-card p { margin:0; line-height:1.5; color:#3a4750; }
+#tour-tip { font-size:var(--fs-label); color:var(--muted) !important; }
+#tour-tip:empty { display:none; }
+.tc-actions { display:flex; align-items:center; justify-content:space-between; margin-top:4px; }
+.tc-actions .w-btn { height:36px; padding:0 14px; font-size:var(--fs-label); }
+.tc-actions .linkbtn { font-weight:400; color:var(--muted); text-decoration:none; min-height:36px; font-size:var(--fs-label); }
+
 /* sheet handle and side-panel toggle (handle shows on phones only) */
 #sheet-handle { display:none; }
 #panel-toggle { position:absolute; top:10px; right:56px; z-index:3; height:36px; padding:0 var(--s3); border:1px solid var(--line); border-radius:8px;
@@ -244,6 +299,22 @@ body.collapsed aside { visibility:hidden; border:0; }
   #monthbadge { top:var(--s3); left:var(--s3); }
   #legendcard { top:84px; bottom:auto; left:var(--s3); width:min(280px, calc(100% - 76px)); max-height:calc(50dvh - 100px); padding:var(--s2) var(--s3); }
   body[data-sheet=full] #legendcard { display:none; }
+  #welcome { width:100vw; max-width:100vw; margin:auto 0 0; max-height:calc(100dvh - 40px); border-radius:16px 16px 0 0; padding:20px; }
+  #welcome[open] { gap:10px; }
+  #welcome .w-two, #welcome .w-tiles { grid-template-columns:1fr; gap:6px; }
+  #welcome .w-two > div:first-child { display:none; }                 /* the lead says what is on the map */
+  #welcome .w-tiles li { flex-direction:row; align-items:center; gap:10px; padding:6px 12px; min-height:44px; box-sizing:border-box; }
+  #welcome .w-tiles span, #welcome .w-more { display:none; }        /* phones: one line per item, a short footer */
+  #welcome .w-lead { font-size:15px; }
+  #welcome h3.w-start { display:none; }
+  #welcome .w-actions { gap:8px; } #welcome .w-actions > div { gap:8px; }
+  #welcome .w-actions label { min-height:36px; }
+  #welcome .w-foot { padding-top:8px; }
+  #welcome .w-actions { flex-direction:column-reverse; align-items:stretch; }
+  #welcome .w-actions > div { flex-direction:column-reverse; }
+  #welcome .w-actions label { justify-content:center; }
+  #welcome h2 { font-size:19px; }
+  #tour-card { left:12px !important; right:12px; width:auto; }
   .maplibregl-ctrl-top-right { margin-top:var(--s1); }
   body[data-sheet=full] #monthbadge { display:none !important; }
   #sdm-curves { grid-template-columns:1fr !important; }
@@ -254,7 +325,7 @@ body.collapsed aside { visibility:hidden; border:0; }
 @media print {
   @page { size: landscape; margin: 10mm; }
   body, body.wide, body.collapsed { display:block; height:auto; overflow:visible; }
-  aside, #panel-toggle, #sheet-handle, #maploading, #maperr, #lc-toggle, .maplibregl-ctrl-top-right, .maplibregl-popup { display:none !important; }
+  aside, #panel-toggle, #sheet-handle, #maploading, #maperr, #lc-toggle, .maplibregl-ctrl-top-right, .maplibregl-popup, #welcome, #tour-dim, #tour-spot, #tour-card { display:none !important; }
   main#main { position:relative !important; inset:auto; height:auto; }
   #print-head { display:block; font-size:12px; color:var(--ink); margin:0 0 6px; word-break:break-all; }
   #print-head b { font-size:15px; }

@@ -239,7 +239,9 @@ def _stored(area_id):
     r = q("""SELECT c.summary, ST_AsGeoJSON(ST_SimplifyPreserveTopology(a.geom, 0.001), 5) AS geom
              FROM results.area_catalog c JOIN web.analysis_areas a USING (area_id) WHERE area_id = %s""", area_id)
     if not r: raise HTTPException(404, 'no such area')
-    return r[0]['summary'], r[0]['geom']
+    res = r[0]['summary']
+    res['caveats'], res['sources'] = AA.CAVEATS, AA.SOURCES   # current wording, not the copy stored when s35 ran
+    return res, r[0]['geom']
 
 
 @app.get('/api/area')
