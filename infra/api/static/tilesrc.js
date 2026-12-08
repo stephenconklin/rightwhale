@@ -39,3 +39,14 @@ window.StaticTiles = (() => {
     get file() { return file; },
   };
 })();
+
+// Raster tiles from TiTiler: /api/health gives a COG version token (a hash of the vintage's COG files, sizes and times).
+// Every TiTiler tile URL carries it as v=..., so the URL changes whenever a COG does, and Caddy lets the browser keep
+// those tiles for a year (2026-12-08). Without a token the URLs are as before (1-day cache).
+window.CogTiles = (() => {
+  let v = null;
+  return {
+    init(h) { v = h && /^[0-9a-f]{12}$/.test(h.cogs_version || '') ? h.cogs_version : null; },
+    q() { return v ? '&v=' + v : ''; },       // append to a TiTiler tile URL
+  };
+})();

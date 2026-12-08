@@ -1,6 +1,7 @@
 """North Atlantic Right Whale Exposure Explorer: dashboard API (FastAPI). Read-only queries against the PostGIS database; serves the web page from /static.
 Endpoints (all GET, JSON):
-  /api/health                       database reachable, current vintage, the PMTiles archive of the static overlays
+  /api/health                       database reachable, current vintage, the PMTiles archive of the static overlays,
+                                    the COG version token for TiTiler tile URLs
   /api/layers                       grid variables with their periods (for the layer picker)
   /api/layer_stats?variable&period[&pool=months]  quantile breaks for coloring a grid layer (pooled over the 12 months)
   /api/sighting_months              OBIS survey records per month (month legend of the sightings layer)
@@ -26,7 +27,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool, PoolTimeout
 from fastapi import FastAPI, HTTPException, Query, Body, Request
 from fastapi.responses import FileResponse, Response
-import io, zipfile, re
+import io, zipfile, re, hashlib
 import area_analysis as AA
 import credits as CR
 import cogs as CO              # grid layer -> COG and STAC item (shared with the engine and s36)
@@ -96,10 +97,30 @@ def _pmtiles():
 PMTILES = _pmtiles()
 
 
+_COGV = {}            # vintage -> (time computed, token)
+
+
+def cog_version(vintage):
+    """A short token over the vintage's COG files (path, size, modification time), from the read-only /cogs mount. The page
+    adds it to TiTiler tile URLs as v=..., and Caddy caches those tiles for a year: a COG rebuilt within a vintage, or newly
+    copied to the server, changes the token and so the URLs. Recomputed at most once a minute (about 400 stat calls)."""
+    hit = _COGV.get(vintage)
+    if hit and time.time() - hit[0] < 60: return hit[1]
+    root, h, n = os.path.join('/cogs', vintage), hashlib.sha256(), 0
+    for dp, dns, fns in os.walk(root):
+        dns.sort()
+        for f in sorted(fns):
+            st = os.stat(os.path.join(dp, f)); n += 1
+            h.update(f'{os.path.relpath(os.path.join(dp, f), root)}\0{st.st_size}\0{st.st_mtime_ns}\n'.encode())
+    tok = h.hexdigest()[:12] if n else None        # no COGs mounted: no token, tiles keep the 1-day cache
+    _COGV[vintage] = (time.time(), tok)
+    return tok
+
+
 @app.get('/api/health')
 def health():
     r = q('SELECT grid.current_vintage() AS vintage, count(*) AS layers FROM grid.layer WHERE vintage = grid.current_vintage()')[0]
-    return {'ok': True, **r, 'pmtiles': PMTILES}
+    return {'ok': True, **r, 'pmtiles': PMTILES, 'cogs_version': cog_version(r['vintage']) if r.get('vintage') else None}
 
 
 @app.get('/api/layers')

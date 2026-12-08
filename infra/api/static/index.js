@@ -151,7 +151,7 @@ function mapMessage(t) { const e = document.getElementById('maperr'); e.textCont
 function tiles(path) { return StaticTiles.urls(path); }   // static layers from the PMTiles archive, sightings from Martin (tilesrc.js)
 
 map.on('load', async () => {
-  try { const h = await api('/api/health'); VINTAGE = h.vintage; StaticTiles.init(h);
+  try { const h = await api('/api/health'); VINTAGE = h.vintage; StaticTiles.init(h); CogTiles.init(h);
         document.getElementById('vintage').textContent = 'Data as of ' + asOf(h.vintage); document.getElementById('vintage-full').textContent = h.vintage;
         SRC = await api('/api/sources').catch(() => null); drawSources(); }
   catch (e) { document.getElementById('vintage').textContent = 'Data service not answering';
@@ -159,7 +159,7 @@ map.on('load', async () => {
   // relief from the GEBCO hillshade COG (TiTiler)
   const hs = `/cogs/${VINTAGE}/covariates/gebco2026_hillshade_1km_range_laea.tif`;
   map.addSource('hillshade', { type: 'raster', tileSize: 256,
-    tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'],
+    tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255' + CogTiles.q()],
     attribution: ATTR('cog', 'covariates/gebco2026_hillshade_1km_range_laea.tif') });
   map.addLayer({ id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-opacity': 0.35 } });
   map.addSource('land', { type: 'vector', tiles: tiles('ref_land_ne10m'), maxzoom: 10, attribution: ATTR('tile', 'ref_land_ne10m') });
@@ -194,7 +194,7 @@ map.on('load', async () => {
     ['fig33', 'Source image: DFO CSAS 2025/059 Fig. 33', 'images/dfo_csas_2025_059_fig33.tif'],
   ];
   for (const [id, label, rel] of IMAGES) {
-    map.addSource(id, { type: 'raster', tileSize: 256, tiles: [`${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent('/cogs/' + VINTAGE + '/' + rel)}`],
+    map.addSource(id, { type: 'raster', tileSize: 256, tiles: [`${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent('/cogs/' + VINTAGE + '/' + rel)}${CogTiles.q()}`],
                         attribution: ATTR('cog', rel) });
     map.addLayer({ id, type: 'raster', source: id, layout: { visibility: OV0.includes(id) ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.75 } }, 'stl');
     const d = document.createElement('div'); d.className = 'chk';
@@ -444,7 +444,7 @@ function updatePmask() {
   document.getElementById('pmaskbox').style.display = rel ? '' : 'none';
   if (!rel) { if (map.getLayer('pmask')) map.setLayoutProperty('pmask', 'visibility', 'none'); return; }
   const cm = [[[-1, 0.05], [0, 0, 0, 0]], [[0.05, 2], [236, 236, 236, 205]]];
-  const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent('/cogs/' + VINTAGE + '/' + rel)}&colormap=${encodeURIComponent(JSON.stringify(cm))}`;
+  const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent('/cogs/' + VINTAGE + '/' + rel)}&colormap=${encodeURIComponent(JSON.stringify(cm))}${CogTiles.q()}`;
   if (map.getSource('pmask')) setTilesAttr('pmask', [url], ATTR('cog', rel));
   else { map.addSource('pmask', { type: 'raster', tileSize: 256, tiles: [url], attribution: ATTR('cog', rel) });
          map.addLayer({ id: 'pmask', type: 'raster', source: 'pmask', paint: { 'raster-resampling': 'nearest' } }, 'land'); }
@@ -477,7 +477,7 @@ async function applyLayer() {
     const c = await apiMemo(`/api/layer_cog?variable=${encodeURIComponent(v)}&period=${per}`);
     if (my !== APPLY) return;
     LAST_CM = pooled ? JSON.stringify(cm) : null;
-    const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(JSON.stringify(cm))}`;
+    const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(JSON.stringify(cm))}${CogTiles.q()}`;
     if (map.getSource('gridr')) setTilesAttr('gridr', [url], ATTR('var', v));
     else { map.addSource('gridr', { type: 'raster', tileSize: 256, tiles: [url], attribution: ATTR('var', v) });
            map.addLayer({ id: 'gridr', type: 'raster', source: 'gridr', maxzoom: 7, paint: { 'raster-opacity': +document.getElementById('opacity').value, 'raster-resampling': 'nearest' } }, 'grid'); }
@@ -652,7 +652,7 @@ async function prefetchNext() {
   if (!monthly() || !LAST_CM || map.getZoom() >= 7) return;      // vector cell tiles above z7 are not prefetched
   try {
     const c = await apiMemo(`/api/layer_cog?variable=${encodeURIComponent(current()[1])}&period=${mm(T.m % 12 + 1)}`);
-    const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(LAST_CM)}`;
+    const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(LAST_CM)}${CogTiles.q()}`;
     if (map.getSource('gridpre')) setTilesAttr('gridpre', [url], ATTR('var', current()[1]));
     else { map.addSource('gridpre', { type: 'raster', tileSize: 256, tiles: [url], attribution: ATTR('var', current()[1]) });
            map.addLayer({ id: 'gridpre', type: 'raster', source: 'gridpre', maxzoom: 7, paint: { 'raster-opacity': 0 } }, 'gridr'); }

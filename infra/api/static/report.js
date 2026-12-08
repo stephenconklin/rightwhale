@@ -27,7 +27,7 @@ function drawMap(res, vintage, src) {
   map.on('load', () => {
     const hg = (res.layers_used || []).find(g => g.use === 'report map');     // the API's list names the hillshade COG (workstream R)
     const hs = hg ? hg.files[0].href : `/cogs/${vintage}/${HILLSHADE}`;
-    map.addSource('hs', { type: 'raster', tileSize: 256, tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'],
+    map.addSource('hs', { type: 'raster', tileSize: 256, tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255' + CogTiles.q()],
                           attribution: A('cog', HILLSHADE) });
     map.addLayer({ id: 'hs', type: 'raster', source: 'hs', paint: { 'raster-opacity': 0.35 } });
     const vec = (id, src, type, paint, extra = {}) => { map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: StaticTiles.maxzoom(src, 12), attribution: A('tile', src) }); map.addLayer(Object.assign({ id, type, source: id, 'source-layer': src, paint }, extra)); };
@@ -67,7 +67,7 @@ function drawMap(res, vintage, src) {
   try {
     const [res, h, src] = await Promise.all([load(), fetch(O + '/api/health').then(r => r.json()),
                                              fetch(O + '/api/sources').then(r => r.ok ? r.json() : null).catch(() => null)]);
-    StaticTiles.init(h);                                 // the PMTiles archive /api/health names (workstream C)
+    StaticTiles.init(h); CogTiles.init(h);                                 // the PMTiles archive /api/health names (workstream C)
     // the sources behind the report map that the area result does not already list (Natural Earth, labels, ...)
     if (src && res.licenses) {
       const have = new Set(res.licenses.map(x => x.source_id));

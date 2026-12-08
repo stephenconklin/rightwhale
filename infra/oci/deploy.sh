@@ -362,7 +362,7 @@ DNS=$(dig +short "$SITE" 2>/dev/null | tail -1)
 closed() { if nc -z -G 3 "$IP" "$1" 2>/dev/null; then warn "port $1 is reachable from outside"; else note "port $1 closed from outside: ok"; fi; }
 closed 5433; closed 5432; closed 8080
 FAILS=0
-if [[ $DRY -eq 1 ]]; then would "check over HTTPS: health + vintage, page, Martin tile, TiTiler tile, COG and PMTiles Range requests, blocked routes and listings, HTTP->HTTPS"
+if [[ $DRY -eq 1 ]]; then would "check over HTTPS: health + vintage, page, Martin tile, TiTiler tile (and its year-long cache with the COG version), TiTiler 2 workers, COG and PMTiles Range requests, blocked routes and listings, HTTP->HTTPS"
 else
   C=(curl -s -o /dev/null --max-time 20 --resolve "$SITE:443:$IP" --resolve "$SITE:80:$IP" -w '%{http_code}')
   note "waiting for HTTPS (Caddy obtains the certificate on first start) ..."
@@ -388,6 +388,17 @@ else
     if [[ "$got" == 206 ]]; then note "206 ok   https://$SITE/pmtiles/$H_PMF (Range)"
     else printf '    FAIL %s (wanted 206)  PMTiles archive %s\n' "$got" "$H_PMF"; FAILS=$((FAILS+1)); fi
   fi
+  # TiTiler tiles with the COG version from /api/health are cached for a year; TiTiler runs 2 workers (2026-12-08)
+  H_COGV=$(grep -o '"cogs_version":"[0-9a-f]\{12\}"' <<<"$H" | grep -o '[0-9a-f]\{12\}' || true)
+  if [[ -z $H_COGV ]]; then printf '    FAIL health gives no cogs_version\n'; FAILS=$((FAILS+1))
+  else
+    cc=$(curl -s -o /dev/null -D - --max-time 20 --resolve "$SITE:443:$IP" "https://$SITE/cog/tiles/WebMercatorQuad/5/9/11.png?url=%2Fcogs%2F$L_VINT%2Fcovariates%2Fgebco2026_hillshade_1km_range_laea.tif&rescale=0,255&v=$H_COGV" | tr -d '\r' | grep -i '^cache-control:' | cut -d' ' -f2- || true)
+    if [[ "$cc" == 'public, max-age=31536000, immutable' ]]; then note "TiTiler tile with v=$H_COGV: cached a year ok"
+    else printf '    FAIL TiTiler tile with v=%s: Cache-Control %s\n' "$H_COGV" "${cc:-none}"; FAILS=$((FAILS+1)); fi
+  fi
+  nw=$(rrun 'docker exec rightwhale-titiler-1 sh -c "ps -eo args | grep -c \"[b]in/gunicorn -k\""' || true)
+  if [[ "$nw" == 3 ]]; then note "TiTiler: 2 workers ok"
+  else printf '    FAIL TiTiler gunicorn processes: %s (wanted 3: the master and 2 workers)\n' "${nw:-?}"; FAILS=$((FAILS+1)); fi
   chk 404 "https://$SITE/cogs/"
   chk 404 "https://$SITE/stac/"
   chk 403 "https://$SITE/cog/info?url=/etc/passwd"

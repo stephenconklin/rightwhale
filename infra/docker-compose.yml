@@ -44,7 +44,10 @@ services:
     networks: [tiler]                           # internal network: no outbound access (SEC-01/SEC-08)
     environment:
       PORT: "8000"
-      WORKERS_PER_CORE: "1"
+      # gunicorn worker processes (the image's start command reads WEB_CONCURRENCY, default 1; WORKERS_PER_CORE is not
+      # read). One worker drew the tiles one after another on one of the server's 2 cores: a month change at low zoom
+      # (25-70 tiles) took 3-9 s (2026-12-08). Two workers use both cores; each takes about 300 MB.
+      WEB_CONCURRENCY: "2"
       GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
       CPL_VSIL_CURL_ALLOWED_EXTENSIONS: ".tif"   # remote reads (none expected) limited to GeoTIFFs
       GDAL_HTTP_MAX_RETRY: "0"

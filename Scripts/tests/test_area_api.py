@@ -203,11 +203,33 @@ with section('A19'):
         if s != 200 or h.get('cache-control') != 'public, max-age=3600': bad.append(f"martin tile {s} {h.get('cache-control')}")
         s, h, _ = req('/cog/tiles/WebMercatorQuad/5/9/11.png?url=' + urllib.parse.quote(rel) + '&rescale=0,255')
         if s != 200 or h.get('cache-control') != 'public, max-age=86400': bad.append(f"titiler tile {s} {h.get('cache-control')}")
+        # versioned TiTiler tiles (2026-12-08): /api/health's cogs_version = a hash of the vintage's COG files (path, size,
+        # modification time), recomputed here from Data/cogs; with v=<token> a tile is cached for a year, with a malformed v
+        # for a day; a missing tile is never cached; every TiTiler tile URL in the page scripts carries the token
+        import hashlib as _hl
+        hh, n, croot = _hl.sha256(), 0, f'{ROOT}/Data/cogs/{vin}'
+        for dp, dns, fns in os.walk(croot):
+            dns.sort()
+            for f in sorted(fns):
+                st = os.stat(os.path.join(dp, f)); n += 1
+                hh.update(f'{os.path.relpath(os.path.join(dp, f), croot)}\0{st.st_size}\0{st.st_mtime_ns}\n'.encode())
+        tok = get('/api/health').get('cogs_version')
+        if not n or tok != hh.hexdigest()[:12]: bad.append(f'cogs_version {tok} vs {hh.hexdigest()[:12]} from {n} files')
+        tq = '/cog/tiles/WebMercatorQuad/{}.png?url=' + urllib.parse.quote(rel) + '&rescale=0,255&v={}'
+        s, h, _ = req(tq.format('5/9/11', tok))
+        if s != 200 or h.get('cache-control') != 'public, max-age=31536000, immutable': bad.append(f"versioned titiler tile {s} {h.get('cache-control')}")
+        s, h, _ = req(tq.format('5/9/11', 'not-a-token'))
+        if s != 200 or h.get('cache-control') != 'public, max-age=86400': bad.append(f"titiler tile, bad v {s} {h.get('cache-control')}")
+        s, h, _ = req(tq.format('5/0/0', tok))           # far outside the COG: TiTiler 404
+        if s != 404 or h.get('cache-control') != 'no-store': bad.append(f"versioned missing tile {s} {h.get('cache-control')}")
+        for js in ('/static/index.js', '/static/report.js'):
+            lines = [l for l in req(js, {'Accept-Encoding': 'identity'})[2].decode(errors='replace').splitlines() if '/cog/tiles/' in l]
+            if not lines or any('CogTiles.q()' not in l for l in lines): bad.append(f'{js}: a TiTiler URL without the COG version')
     finally:
         for p in made:
             try: os.remove(p)
             except OSError: pass
-    check('A19', 'static publishing: files, Range 206 (no encoding), no listings/dotfiles/escapes, Cache-Control and CORS per path; COGs by /vsicurl/; TiTiler locked; tile caching',
+    check('A19', 'static publishing: files, Range 206 (no encoding), no listings/dotfiles/escapes, Cache-Control and CORS per path; COGs by /vsicurl/; TiTiler locked; tile caching (TiTiler tiles with the COG version: a year)',
           not bad, '; '.join(bad[:6]) or 'stac, pmtiles, parquet, cogs ok')
 
 with section('A20'):

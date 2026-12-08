@@ -34,9 +34,26 @@
 			path /cog/tiles/WebMercatorQuad/*
 			expression `{query.url}.startsWith("/cogs/") && !{query.url}.contains("..") && !{http.request.uri.query}.matches("(?i)(^|&)(u|%75)(r|%72)(l|%6c)=.*&(u|%75)(r|%72)(l|%6c)=")`
 		}
+		# the page adds v=<COG version> (/api/health cogs_version: a hash of the vintage's COG files, their sizes and times),
+		# so a tile URL changes whenever a COG does and the tile can be cached for a year (2026-12-08)
+		@cog_versioned {
+			path /cog/tiles/WebMercatorQuad/*
+			expression `{query.url}.startsWith("/cogs/") && !{query.url}.contains("..") && !{http.request.uri.query}.matches("(?i)(^|&)(u|%75)(r|%72)(l|%6c)=.*&(u|%75)(r|%72)(l|%6c)=") && {query.v}.matches("^[0-9a-f]{12}$")`
+		}
+		handle @cog_versioned {
+			reverse_proxy titiler:8000 {
+				header_down Cache-Control "public, max-age=31536000, immutable"
+				@err status 4xx 5xx
+				handle_response @err {
+					header Cache-Control "no-store"
+					respond "tile not available" {rp.status_code}
+				}
+			}
+		}
 		handle @cog_ok {
 			reverse_proxy titiler:8000 {
-				# tile URLs carry the data vintage, so a tile can be cached for a day (TiTiler sends 1 hour; header_down wins)
+				# without v= (STAC xyz links, older pages): the URL carries only the vintage, and a COG can be rebuilt within a
+				# vintage, so a day (TiTiler sends 1 hour; header_down wins)
 				header_down Cache-Control "public, max-age=86400"
 				@err status 4xx 5xx
 				handle_response @err {
