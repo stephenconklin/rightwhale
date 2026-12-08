@@ -1,6 +1,6 @@
 """North Atlantic Right Whale Exposure Explorer: dashboard API (FastAPI). Read-only queries against the PostGIS database; serves the web page from /static.
 Endpoints (all GET, JSON):
-  /api/health                       database reachable, current vintage
+  /api/health                       database reachable, current vintage, the PMTiles archive of the static overlays
   /api/layers                       grid variables with their periods (for the layer picker)
   /api/layer_stats?variable&period[&pool=months]  quantile breaks for coloring a grid layer (pooled over the 12 months)
   /api/sighting_months              OBIS survey records per month (month legend of the sightings layer)
@@ -81,10 +81,25 @@ def q(sql, *args):
         return con.execute(sql, args).fetchall()
 
 
+# the PMTiles archive of the static overlays (cloud-native workstream C): pmtiles.json is written by pipeline step s37 and
+# baked into the image with the code, so the page and the archive it names deploy together (the server's database changes
+# only by a restore, so the name cannot come from catalog.files there). None: the page takes every layer from Martin.
+def _pmtiles():
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pmtiles.json'), encoding='utf-8') as fh: m = json.load(fh)
+        if not re.fullmatch(r'static_[0-9a-f]{8}\.pmtiles', m['file']): return None
+        return {'file': m['file'], 'layers': m['layers'], 'maxzoom': m['maxzoom']}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+PMTILES = _pmtiles()
+
+
 @app.get('/api/health')
 def health():
     r = q('SELECT grid.current_vintage() AS vintage, count(*) AS layers FROM grid.layer WHERE vintage = grid.current_vintage()')[0]
-    return {'ok': True, **r}
+    return {'ok': True, **r, 'pmtiles': PMTILES}
 
 
 @app.get('/api/layers')

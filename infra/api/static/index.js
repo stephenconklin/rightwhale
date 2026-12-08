@@ -148,10 +148,10 @@ document.getElementById('map').addEventListener('click', e => {      // the cred
 function asOf(tag) { const ym = [...String(tag).matchAll(/(\d{4})-(\d{2})/g)].map(m => m[1] + m[2]).sort().pop();
   return ym ? new Date(+ym.slice(0, 4), +ym.slice(4) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : tag; }
 function mapMessage(t) { const e = document.getElementById('maperr'); e.textContent = t; e.hidden = !t; document.getElementById('maploading').hidden = true; }
-function tiles(path) { return [O + '/tiles/' + path + '/{z}/{x}/{y}']; }
+function tiles(path) { return StaticTiles.urls(path); }   // static layers from the PMTiles archive, sightings from Martin (tilesrc.js)
 
 map.on('load', async () => {
-  try { const h = await api('/api/health'); VINTAGE = h.vintage;
+  try { const h = await api('/api/health'); VINTAGE = h.vintage; StaticTiles.init(h);
         document.getElementById('vintage').textContent = 'Data as of ' + asOf(h.vintage); document.getElementById('vintage-full').textContent = h.vintage;
         SRC = await api('/api/sources').catch(() => null); drawSources(); }
   catch (e) { document.getElementById('vintage').textContent = 'Data service not answering';

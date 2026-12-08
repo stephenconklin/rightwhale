@@ -18,7 +18,8 @@
 #      on the server.
 #   6. Data: rsync Data/cogs (TiTiler's /cogs mount, also served for download at /cogs/) and Data/public (STAC,
 #      PMTiles, GeoParquet served by Caddy at /stac/, /pmtiles/, /parquet/). Incremental; nothing is deleted on the
-#      server unless --delete-data.
+#      server unless --delete-data. The PMTiles archive the new code names (infra/api/pmtiles.json) must be in
+#      Data/public/pmtiles, and on the server too with --no-data, or the deploy stops.
 #   7. Database, only when it changed (fingerprint: last ok load in catalog.runs, area catalog time, grid layer
 #      count) or with --db: pg_dump -Fc on the Mac, rsync, then on the server stop api+martin, recreate the
 #      database (template0), create/alter the reader role (roles are not in a dump), pg_restore, re-apply
@@ -263,6 +264,17 @@ if [[ $DATA -eq 1 && -d Data/public ]]; then
       | grep -E 'Number of (regular )?files transferred|Total transferred file size|deleting' | sed 's/^/    /' || true
   fi
 fi
+# the PMTiles archive the new code names (infra/api/pmtiles.json, written by s37; CLOUD_NATIVE_PLAN workstream C) must be on
+# the server before the code goes live, or the page's static overlays would have no tiles
+PMF=$(grep -o 'static_[0-9a-f]\{8\}\.pmtiles' infra/api/pmtiles.json 2>/dev/null | head -1 || true)
+if [[ -n $PMF ]]; then
+  [[ -f Data/public/pmtiles/$PMF ]] || block "infra/api/pmtiles.json names $PMF, which is not in Data/public/pmtiles (run pipeline step s37)"
+  if [[ $DATA -eq 0 || $DRY -eq 1 ]]; then
+    if rrun 'test -f "$1/Data/public/pmtiles/$2"' "$APP" "$PMF"; then note "PMTiles archive $PMF: on the server"
+    elif [[ $DATA -eq 1 ]]; then note "PMTiles archive $PMF: not on the server yet; the Data/public copy above brings it"
+    else block "--no-data, but the server has no Data/public/pmtiles/$PMF (deploy without --no-data)"; fi
+  fi
+fi
 
 # ---- 7. database -----------------------------------------------------------------------------------------------------
 say "7. Database"
@@ -350,7 +362,7 @@ DNS=$(dig +short "$SITE" 2>/dev/null | tail -1)
 closed() { if nc -z -G 3 "$IP" "$1" 2>/dev/null; then warn "port $1 is reachable from outside"; else note "port $1 closed from outside: ok"; fi; }
 closed 5433; closed 5432; closed 8080
 FAILS=0
-if [[ $DRY -eq 1 ]]; then would "check over HTTPS: health + vintage, page, Martin tile, TiTiler tile, COG Range request, blocked routes and listings, HTTP->HTTPS"
+if [[ $DRY -eq 1 ]]; then would "check over HTTPS: health + vintage, page, Martin tile, TiTiler tile, COG and PMTiles Range requests, blocked routes and listings, HTTP->HTTPS"
 else
   C=(curl -s -o /dev/null --max-time 20 --resolve "$SITE:443:$IP" --resolve "$SITE:80:$IP" -w '%{http_code}')
   note "waiting for HTTPS (Caddy obtains the certificate on first start) ..."
@@ -368,6 +380,14 @@ else
   got=$("${C[@]}" -H 'Range: bytes=0-99' "https://$SITE/cogs/$L_VINT/covariates/gebco2026_hillshade_1km_range_laea.tif")
   if [[ "$got" == 206 ]]; then note "206 ok   https://$SITE/cogs/.../gebco2026_hillshade_1km_range_laea.tif (Range)"
   else printf '    FAIL %s (wanted 206)  COG Range request\n' "$got"; FAILS=$((FAILS+1)); fi
+  # the PMTiles archive /api/health names: Range request 206 (CLOUD_NATIVE_PLAN workstream C)
+  H_PMF=$(grep -o 'static_[0-9a-f]\{8\}\.pmtiles' <<<"$H" | head -1 || true)
+  if [[ -z $H_PMF ]]; then note "health names no PMTiles archive (the page takes every layer from Martin)"
+  else
+    got=$("${C[@]}" -H 'Range: bytes=0-126' "https://$SITE/pmtiles/$H_PMF")
+    if [[ "$got" == 206 ]]; then note "206 ok   https://$SITE/pmtiles/$H_PMF (Range)"
+    else printf '    FAIL %s (wanted 206)  PMTiles archive %s\n' "$got" "$H_PMF"; FAILS=$((FAILS+1)); fi
+  fi
   chk 404 "https://$SITE/cogs/"
   chk 404 "https://$SITE/stac/"
   chk 403 "https://$SITE/cog/info?url=/etc/passwd"

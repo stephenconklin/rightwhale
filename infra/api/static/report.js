@@ -23,14 +23,14 @@ function drawMap(res, vintage, src) {
   // credits in full (not collapsed), so they print with the map
   const map = new maplibregl.Map({ container: 'map', interactive: false, attributionControl: { compact: false }, preserveDrawingBuffer: true,
     style: { version: 8, glyphs: O + '/static/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dde8ef' } }] } });
-  const tiles = p => [O + '/tiles/' + p + '/{z}/{x}/{y}'];
+  const tiles = p => StaticTiles.urls(p);            // static layers from the PMTiles archive (tilesrc.js)
   map.on('load', () => {
     const hg = (res.layers_used || []).find(g => g.use === 'report map');     // the API's list names the hillshade COG (workstream R)
     const hs = hg ? hg.files[0].href : `/cogs/${vintage}/${HILLSHADE}`;
     map.addSource('hs', { type: 'raster', tileSize: 256, tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255'],
                           attribution: A('cog', HILLSHADE) });
     map.addLayer({ id: 'hs', type: 'raster', source: 'hs', paint: { 'raster-opacity': 0.35 } });
-    const vec = (id, src, type, paint, extra = {}) => { map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: 12, attribution: A('tile', src) }); map.addLayer(Object.assign({ id, type, source: id, 'source-layer': src, paint }, extra)); };
+    const vec = (id, src, type, paint, extra = {}) => { map.addSource(id, { type: 'vector', tiles: tiles(src), maxzoom: StaticTiles.maxzoom(src, 12), attribution: A('tile', src) }); map.addLayer(Object.assign({ id, type, source: id, 'source-layer': src, paint }, extra)); };
     vec('land', 'ref_land_ne10m', 'fill', { 'fill-color': '#e8e4da', 'fill-outline-color': '#b9b3a6' });
     vec('stl', 'ref_states_provinces_lines_ne10m', 'line', { 'line-color': '#a39b8c', 'line-width': 0.6, 'line-dasharray': [4, 2] });
     vec('ch', 'narw_critical_habitat_us_ca', 'line', { 'line-color': '#c62828', 'line-width': 1.2, 'line-dasharray': [3, 2] });
@@ -51,7 +51,7 @@ function drawMap(res, vintage, src) {
       vec('tssc', 'boston_tss_corridors', 'line', { 'line-color': '#00695c', 'line-width': 1.2, 'line-dasharray': [2, 1] });
       document.querySelector('.maplegend').insertAdjacentHTML('beforeend', ' <span style="background:#00695c"></span>Boston TSS corridors (pre-2007 and current)');
     }
-    map.addSource('lp', { type: 'vector', tiles: tiles('label_places'), maxzoom: 12, attribution: A('tile', 'label_places') });
+    map.addSource('lp', { type: 'vector', tiles: tiles('label_places'), maxzoom: StaticTiles.maxzoom('label_places', 12), attribution: A('tile', 'label_places') });
     map.addLayer({ id: 'lp', type: 'symbol', source: 'lp', 'source-layer': 'label_places', filter: ['!=', ['get', 'map_scale'], 'action'],
       layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 10.5, 'text-max-width': 8 },
       paint: { 'text-color': '#444', 'text-halo-color': 'rgba(255,255,255,.85)', 'text-halo-width': 1.2 } });
@@ -67,6 +67,7 @@ function drawMap(res, vintage, src) {
   try {
     const [res, h, src] = await Promise.all([load(), fetch(O + '/api/health').then(r => r.json()),
                                              fetch(O + '/api/sources').then(r => r.ok ? r.json() : null).catch(() => null)]);
+    StaticTiles.init(h);                                 // the PMTiles archive /api/health names (workstream C)
     // the sources behind the report map that the area result does not already list (Natural Earth, labels, ...)
     if (src && res.licenses) {
       const have = new Set(res.licenses.map(x => x.source_id));

@@ -27,6 +27,7 @@ python3 setup_db.py              # first time only: writes .env (random password
 | s31_cogs | Every processed raster → `Data/cogs/<vintage>/…` (COG); every COG of the vintage folder registered in `catalog.files` (kind `cog`) with its size, sha256 and WGS 84 footprint (since 2026-12-08; before, COG rows had neither and the DFO Fig. 33 image was missing) |
 | s32_db_views | (Re)creates `sql/02_views.sql` and compares the views with the pipeline's tables |
 | s36_stac | STAC 1.1 catalog of the COGs of the current vintage → `Data/public/stac/` (served at `/stac/`), from `catalog.files`, `grid.layer` and the files; writes nothing to the database (DASHBOARD.md, "Data catalog (STAC)") |
+| s37_pmtiles | The 21 static `tiles` views → one PMTiles archive `Data/public/pmtiles/static_<sha8>.pmtiles` (served at `/pmtiles/`), each tile built by PostGIS with the SQL Martin runs; writes `infra/api/pmtiles.json` (the file the page uses, via `/api/health`) and one `catalog.files` row (kind `pmtiles`). Runs after s30 or s34 (DASHBOARD.md, "PMTiles") |
 | s35_area_catalog | Precomputes area-analysis results for the 98 ready-made areas, then replaces `results.area_catalog` in one transaction, and checks one against a fresh computation (AREA_ANALYSIS.md) |
 | s33_project_postgis | Writes `RightWhaleMap_postgis.qgz` and checks it renders like the working project |
 
@@ -39,7 +40,7 @@ python3 setup_db.py              # first time only: writes .env (random password
 | `reference` | land, boundaries, states, EEZ, contours, labels |
 | `regulatory` | critical habitat (U.S. + Canada), U.S. SMAs, Canada 2026 zones, Boston TSS corridors, BOEM wind leases, NOAA ENC shipping layers, DMA/Slow Zone snapshot, 2022 proposed speed zones (schema chosen by `rw_common.schema_for`) |
 | `science` | action area, DFO 2025 habitat (unofficial), Duke JJA footprint, temperature regions, NEFSC aerial survey lines and strata |
-| `tiles` | one view per vector layer the dashboard draws (23); Martin publishes only this schema (rebuilt by s34) |
+| `tiles` | one view per vector layer the dashboard draws (23); Martin publishes only this schema (rebuilt by s34). Since cloud-native workstream C (2026-12-08) the page reads the 21 static views from the PMTiles archive that s37 builds from them; Martin serves only `sightings` and `inat_sightings` (plus `grid.cell_tiles`). The 21 static views stay in place, unused, until the next data reload: they are removed from `sql/03_dashboard.sql` in that reload's commit, so their removal rides on the database restore that happens anyway |
 | `obs` | `sightings_obis` (24,148; `source_group` = survey/other, iNaturalist, Happywhale, SanctSound acoustic; `coordinateuncertaintyinmeters` kept), `sightings_inat` (405 iNaturalist research-grade, obscured locations; 322 also in OBIS), `emolt_tows` (points, EPSG:4326) |
 | `grid` | `cell` (Duke 408 × 518 grid, 5 km, CetMap SRID 910001 + WGS84; `in_model` marks the ~45,200 cells the whale model covers, `ocean` the ~155,800 cells with GEBCO 5 km mean depth < 0, set by s30); `layer` (one row per raster layer: variable × period × vintage, with cell count and sum); `cell_value` (layer_id, cell_id, value; cells in the model or the ocean, since 2026-12-08: about 33.8 M rows); view `v_cell_value` |
 | `results` | each CSV from `Data/processed` as a table, e.g. `results.risk_index_monthly_action_area` |

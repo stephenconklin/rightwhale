@@ -394,4 +394,64 @@ with section('A24'):
     check('A24', 'COG downloads: layers_used = every engine layer + hillshade, on disk, in STAC, links 206; ZIP cogs/ one per COG, cells exact (CRS, transform, nodata, bands); DATA_LINKS/LICENSES; all-domain links only; report; map link',
           not bad, '; '.join(bad[:6]) or f"{nfiles} layer files in 2 results, {len(seen)} distinct COGs answered 206; all-domain zip {len(zb) // 1024} KB, links only")
 
+with section('A21'):
+    # A21 PMTiles of the static overlays (CLOUD_NATIVE_PLAN workstream C, step s37): /api/health names the archive (from
+    # infra/api/pmtiles.json); Caddy serves it with Range requests (206, no Content-Encoding, a year's cache); the header is
+    # PMTiles v3 with MVT tiles; the metadata lists exactly the 21 static layers; the file's sha256 matches its name; a tile
+    # read over HTTP by GDAL (/vsipmtiles/ + /vsicurl/) holds the same features as Martin's tile for that layer; the pages
+    # load the pinned pmtiles library with an SRI hash
+    import http.client, struct, gzip, hashlib, re as _re
+    from osgeo import gdal
+    gdal.UseExceptions()
+    bad = []
+    STATIC = ['ref_land_ne10m', 'ref_states_provinces_lines_ne10m', 'ref_country_boundary_ne10m', 'ref_us_eez_maritime_boundaries',
+              'ref_depth_contours', 'narw_critical_habitat_us_ca', 'speed_zones_us_sma', 'speed_zones_ca_tc_2026', 'boston_tss_corridors',
+              'wind_leases_boem', 'shipping_regs_enc', 'speed_zones_us_dma_snapshot', 'speed_zones_us_proposed_2022',
+              'dfo_2025_important_habitat_digitized', 'duke_model_footprint_jja', 'nefsc_aerial_survey_lines', 'undersea_shapes',
+              'label_places', 'label_states', 'label_undersea', 'label_zones']
+    def rng(path, a, b):
+        c = http.client.HTTPConnection('127.0.0.1', 8080, timeout=60); c.request('GET', path, headers={'Range': f'bytes={a}-{b}', 'Accept-Encoding': 'gzip'})
+        r = c.getresponse(); bb = r.read(); h = {k.lower(): v for k, v in r.getheaders()}; c.close(); return r.status, h, bb
+    pm = get('/api/health').get('pmtiles') or {}
+    man = json.load(open(ROOT + '/infra/api/pmtiles.json'))
+    if pm.get('file') != man['file'] or sorted(pm.get('layers', [])) != sorted(STATIC): bad.append(f"health pmtiles {pm.get('file')} vs {man['file']}, {len(pm.get('layers', []))} layers")
+    fn = man['file']; local = ROOT + '/Data/public/pmtiles/' + fn; size = os.path.getsize(local)
+    sha = hashlib.sha256(open(local, 'rb').read()).hexdigest()
+    if not _re.fullmatch(r'static_[0-9a-f]{8}\.pmtiles', fn) or sha[:8] != fn[7:15] or sha != man['sha256']: bad.append('file name / sha256 mismatch')
+    s, h, hdr = rng('/pmtiles/' + fn, 0, 126)
+    if s != 206 or h.get('content-range') != f'bytes 0-126/{size}' or 'content-encoding' in h or h.get('cache-control') != 'public, max-age=31536000, immutable':
+        bad.append(f"range {s} {h.get('content-range')} enc {h.get('content-encoding')} cc {h.get('cache-control')}")
+    f = struct.unpack('<7sB11Q4B2B4iB2i', hdr)
+    if f[0] != b'PMTiles' or f[1] != 3 or f[16] != 1 or f[15] != 2: bad.append(f'header {f[:2]} tile type {f[16]} compression {f[15]}')
+    s, h, md = rng('/pmtiles/' + fn, f[4], f[4] + f[5] - 1)
+    names = [l['id'] for l in json.loads(gzip.decompress(md))['vector_layers']] if s == 206 else []
+    if sorted(names) != sorted(STATIC): bad.append(f'metadata layers {len(names)}: extra {sorted(set(names) - set(STATIC))} missing {sorted(set(STATIC) - set(names))}')
+    # one tile over HTTP (zoom 5 over the Gulf of Maine) against Martin, layer by layer
+    def feats(ds, lay):   # the features' properties (without GDAL's mvt_id), sorted, as comparable strings
+        # numbers compared by value: GDAL's PMTiles reader types fields from the metadata (TileJSON 'Number' -> Real: fid 1.0),
+        # its single-tile MVT reader from the tile's values (fid 1). MVT has no null: a property absent from a feature is
+        # None in the PMTiles reader (every field of the metadata) but missing in the single-tile reader if no feature of
+        # the tile has it, so None values are left out on both sides
+        num = lambda v: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
+        L = ds.GetLayerByName(lay) if ds else None
+        return sorted(json.dumps({k: num(v) for k, v in ft.items().items() if k != 'mvt_id' and v is not None}, sort_keys=True, default=str)
+                      for ft in L) if L else []
+    ncmp = 0
+    pmds = gdal.OpenEx(f'/vsipmtiles//vsicurl/{B}/pmtiles/{fn}/5/9/11.mvt', gdal.OF_VECTOR, open_options=['X=9', 'Y=11', 'Z=5'])
+    for lay in ('narw_critical_habitat_us_ca', 'speed_zones_us_sma', 'wind_leases_boem', 'label_places', 'ref_land_ne10m'):
+        s, _, mb = get(f'/tiles/{lay}/5/9/11', raw=True); gdal.FileFromMemBuffer('/vsimem/a21.pbf', mb)
+        mds = gdal.OpenEx('/vsimem/a21.pbf', gdal.OF_VECTOR, open_options=['X=9', 'Y=11', 'Z=5'])
+        a, b = feats(mds, lay), feats(pmds, lay)
+        if not a or a != b: bad.append(f'{lay}: {len(a)} Martin vs {len(b)} archive features (or properties differ)')
+        ncmp += 1; mds = None; gdal.Unlink('/vsimem/a21.pbf')
+    pmds = None
+    # the pages load the pinned library with SRI, and the shared source script
+    for page in ('/', '/report?area=sma:cape-cod-bay'):
+        html = get(page, raw=True)[2].decode()
+        if not _re.search(r'<script src="https://cdn\.jsdelivr\.net/npm/pmtiles@\d+\.\d+\.\d+/dist/pmtiles\.js" integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous">', html) \
+                or '/static/tilesrc.js' not in html: bad.append(f'{page}: pmtiles script (pinned, SRI) or tilesrc.js missing')
+    check('A21', 'PMTiles: /api/health names the archive; Range 206 (no encoding, 1-year cache); PMTiles v3 MVT; metadata = the 21 static layers; '
+          'sha256 = name; tile over HTTP = Martin; pages load pmtiles pinned with SRI', not bad,
+          '; '.join(bad[:5]) or f'{fn}, {size / 1e6:.1f} MB, {len(names)} layers, {ncmp} layers of tile 5/9/11 equal to Martin')
+
 nf = sum(r[3] == 'FAIL' for r in RES); print(f'{len(RES)} checks, {nf} failed'); sys.exit(1 if nf else 0)
