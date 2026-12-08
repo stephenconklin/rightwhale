@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Area report · North Atlantic Right Whale Exposure Explorer</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
 <script src="/static/area_render.js"></script>
 <style>
-  :root { --ink:#1d2a33; --muted:#5b6b75; --line:#d5dde2; --accent:#0b5d8c; }
+  :root { --ink:#1d2a33; --muted:#56636b; --line:#d5dde2; --accent:#0b5d8c; }
   * { box-sizing: border-box; }
   body { margin:0; font:13px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:#eef1f3; }
   .page { max-width: 8.5in; margin: 16px auto; background:#fff; padding: 0.55in 0.6in; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
@@ -17,6 +18,8 @@
   .toolbar button, .toolbar a { font:13px inherit; padding:6px 12px; border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--ink); cursor:pointer; text-decoration:none; }
   .toolbar button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
   .rep-head { border-bottom: 2px solid var(--accent); padding-bottom: 8px; margin-bottom: 10px; }
+  .rep-head .brand { display:flex; align-items:center; gap:10px; }
+  .rep-head .brand img { width:40px; height:auto; }
   .rep-head .kicker { color: var(--accent); font-weight: 700; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
   .rep-head h1 { font-size: 22px; margin: 2px 0 4px; }
   .rep-head p { margin: 0; color: var(--muted); font-size: 12px; }
@@ -32,7 +35,9 @@
   .ar-summary { padding-left: 18px; margin: 6px 0; font-size: 13px; }
   .ar-summary li { margin: 5px 0; }
   .ar-small { padding-left: 18px; font-size: 10.5px; color: var(--muted); }
-  .ar-table { border-collapse: collapse; width: 100%; font-size: 11.5px; margin: 6px 0; }
+  .ar-table { border-collapse: collapse; width: 100%; font-size: 11.5px; margin: 6px 0; font-variant-numeric: tabular-nums; }
+  .ar-table th.num, .ar-table td.num { text-align: right; padding: 3px 14px 3px 10px; }
+  .ar-table th.num:last-child, .ar-table td.num:last-child { padding-right: 0; }
   .ar-table th, .ar-table td { border-bottom: 1px solid #eceff1; padding: 3px 8px 3px 0; text-align: left; vertical-align: top; }
   .ar-table th { color: var(--muted); font-weight: 600; }
   .ar-kv td:first-child { color: var(--muted); width: 45%; }
@@ -57,8 +62,8 @@
 </div>
 <div class="page">
   <div class="rep-head">
-    <div class="kicker">North Atlantic Right Whale Exposure Explorer · area report</div>
-    <h1 id="r-title">Loading…</h1>
+    <div class="brand"><img src="/static/logo-header.png" alt="" width="40" height="37"><div class="kicker">North Atlantic Right Whale Exposure Explorer · area report</div></div>
+    <h1 id="r-title">Preparing the report…</h1>
     <p id="r-meta"></p>
   </div>
   <div id="map"></div>

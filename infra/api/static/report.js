@@ -6,10 +6,9 @@ function decodeGeom(s) { return { type: 'Polygon', coordinates: JSON.parse(decod
 const body = () => JSON.stringify({ geometry: decodeGeom(P.get('g')), name: P.get('name') || 'Drawn area' });
 
 async function load() {
-  if (P.get('area')) { const r = await fetch(O + '/api/area?id=' + encodeURIComponent(P.get('area'))); if (!r.ok) throw new Error('area not found'); return r.json(); }
+  if (P.get('area')) return fetchJSON(O + '/api/area?id=' + encodeURIComponent(P.get('area')));
   if (P.get('g')) {
-    const r = await fetch(O + '/api/area', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body() });
-    const j = await r.json(); if (!r.ok) throw new Error(j.detail || r.status); return j;
+    return fetchJSON(O + '/api/area', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body() });
   }
   throw new Error('no area in the link (use ?area=<id> or open the report from the dashboard)');
 }
@@ -66,7 +65,7 @@ function drawMap(res, vintage) {
     AreaRender.renderArea($('results'), res);
     await drawMap(res, h.vintage);
     $('b-print').disabled = false;
-  } catch (e) { $('r-title').textContent = 'Report could not be made'; $('msg').textContent = e.message; }
+  } catch (e) { $('r-title').textContent = 'Report could not be made'; $('msg').textContent = e.message + ' You can go back to the dashboard and try again.'; }
 })();
 $('b-print').onclick = () => window.print();
 $('b-zip').onclick = async e => {

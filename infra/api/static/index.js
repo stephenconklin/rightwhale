@@ -1,6 +1,6 @@
 // index.html page script (moved out of the page so the Content-Security-Policy can forbid inline scripts; code review SEC-10)
 const O = location.origin;
-const api = p => fetch(O + p).then(r => { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); });
+const api = p => fetchJSON(O + p);                 // friendly errors (area_render.js)
 let VINTAGE = null, charts = {};
 
 // friendly layer catalog: [label, variable, default period, kind]  kind: seq | div | pct
@@ -128,18 +128,24 @@ const OV_DESC = {
 
 const HASH0 = location.hash;   // the map position in the link, read before the map writes its own (area.js keeps it when an area is also given)
 const map = new maplibregl.Map({
-  container: 'map', center: [-66, 42.5], zoom: 4.6, hash: true,
+  container: 'map', center: [-66, 42.5], zoom: 4.6, hash: true, preserveDrawingBuffer: true,   // the map prints (print stylesheet)
   style: { version: 8, glyphs: location.origin + '/static/fonts/{fontstack}/{range}.pbf',   // served locally (from demotiles.maplibre.org; OFL/Apache fonts)
     sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dde8ef' } }] }
 });
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
+// 'ais2025_duke12.2_glorys2026-09_obis2026-12-04' -> 'Dec 2026' (the latest year-month in the version tag)
+function asOf(tag) { const ym = [...String(tag).matchAll(/(\d{4})-(\d{2})/g)].map(m => m[1] + m[2]).sort().pop();
+  return ym ? new Date(+ym.slice(0, 4), +ym.slice(4) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : tag; }
+function mapMessage(t) { const e = document.getElementById('maperr'); e.textContent = t; e.hidden = !t; document.getElementById('maploading').hidden = true; }
 function tiles(path) { return [O + '/tiles/' + path + '/{z}/{x}/{y}']; }
 
 map.on('load', async () => {
-  try { const h = await api('/api/health'); VINTAGE = h.vintage; document.getElementById('vintage').textContent = 'Data: ' + h.vintage; }
-  catch (e) { document.getElementById('vintage').innerHTML = '<span class="err">API not reachable</span>'; return; }
+  try { const h = await api('/api/health'); VINTAGE = h.vintage;
+        document.getElementById('vintage').textContent = 'Data as of ' + asOf(h.vintage); document.getElementById('vintage-full').textContent = h.vintage; }
+  catch (e) { document.getElementById('vintage').textContent = 'Data service not answering';
+              mapMessage('The data service is not answering right now (' + e.message.replace(/\.$/, '') + '). Try reloading the page in a minute.'); return; }
   // relief from the GEBCO hillshade COG (TiTiler)
   const hs = `/cogs/${VINTAGE}/covariates/gebco2026_hillshade_1km_range_laea.tif`;
   map.addSource('hillshade', { type: 'raster', tileSize: 256,
@@ -331,7 +337,7 @@ document.getElementById('panel').addEventListener('change', e => { if (e.target.
   const set = open => { card.classList.toggle('collapsed', !open); tg.setAttribute('aria-expanded', open);
     tg.setAttribute('aria-label', open ? 'Hide the map key' : 'Show the map key'); tg.title = tg.getAttribute('aria-label'); };
   tg.onclick = () => set(card.classList.contains('collapsed'));
-  set(!window.matchMedia('(max-width: 900px)').matches);          // phones start with the ramp only
+  set(!window.matchMedia('screen and (max-width: 900px)').matches);          // phones start with the ramp only
 })();
 
 // ---------------- overlay groups (collapsible); a source image sits under the layer digitized from it ----------------
@@ -369,6 +375,7 @@ function buildGroups() {
     dets.push(wrap);
   }
   box.prepend(...dets);                                   // anything not in GROUPS stays below
+  document.querySelectorAll('#overlays > .loading, #whales > .loading').forEach(e => e.remove());
   // presets: one click for a coherent set of overlays; the chip whose set matches what is on shows as pressed
   const pr = document.createElement('div'); pr.id = 'presets'; pr.setAttribute('role', 'group'); pr.setAttribute('aria-label', 'Overlay presets');
   PRESETS.forEach(([name, ids, tip]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.title = tip;
@@ -382,7 +389,7 @@ function buildGroups() {
 let AVAIL = {};
 async function initLayers() {
   const rows = await api('/api/layers'); rows.forEach(r => AVAIL[r.variable] = r.periods);
-  const sel = document.getElementById('layer');
+  const sel = document.getElementById('layer'); sel.textContent = '';
   let grp = null, og = null;      // options grouped by theme (value = index among available layers)
   LAYERS.filter(l => AVAIL[l[1]]).forEach((l, i) => {
     if (l[4] !== grp) { grp = l[4]; og = document.createElement('optgroup'); og.label = grp; sel.appendChild(og); }
@@ -456,7 +463,8 @@ async function applyLayer() {
   const fmt = x => Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toFixed(1) : x.toPrecision(2);
   document.getElementById('legend').innerHTML = `<div class="bar">${cols.slice(0, breaks.length + 1).map(c => `<div style="background:${c}"></div>`).join('')}</div>
      <div class="ticks"><span>${kind === 'seq' ? '> 0' : fmt(-Math.abs(breaks[0]) * 4 / 3)}</span>${breaks.map(b => `<span>${fmt(b)}</span>`).join('')}<span></span></div>`;
-  document.getElementById('lc-title').textContent = label;
+  document.getElementById('lc-title').textContent = label; document.getElementById('lc-title').classList.remove('loading');
+  map.once('idle', () => { document.getElementById('maploading').hidden = true; });   // the first grid layer has drawn
   document.getElementById('lc-note').textContent = [pooled ? 'Same classes for every month' : (MONTHS.includes(per) && monthly() ? 'Classes fitted to this month' : ''),
     kind === 'div' ? 'Centered on 0' : '', PMASK[v] && document.getElementById('pmask-on').checked ? 'Pale: change not significant (p ≥ 0.05)' : ''].filter(Boolean).join(' · ');
   document.getElementById('layernote').textContent = (pooled ? `${st.n.toLocaleString()} cell-months (all 12 months); range ${fmt(st.min)} to ${fmt(st.max)}.`
@@ -665,12 +673,22 @@ document.querySelector('nav[role=tablist]').addEventListener('keydown', e => {
   const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key]; if (j === undefined) return;
   e.preventDefault(); const t = TABS[(j + TABS.length) % TABS.length]; t.focus(); t.click();
 });
-Chart.defaults.font.family = getComputedStyle(document.body).fontFamily; Chart.defaults.font.size = 12; Chart.defaults.color = '#56636b';
+
+document.getElementById('about-link').onclick = e => { e.preventDefault(); document.getElementById('tabbtn-about').click();
+  if (window.sheetAtLeast) sheetAtLeast('half'); document.getElementById('tabbtn-about').focus(); };
+// printing the map view: a heading with the layer, period and link (the print stylesheet hides the panel)
+window.addEventListener('beforeprint', () => {
+  const h = document.getElementById('print-head'), badge = document.getElementById('monthbadge'); h.textContent = '';
+  const b = document.createElement('b'); b.textContent = 'North Atlantic Right Whale Exposure Explorer'; h.append(b, document.createElement('br'));
+  const cur = document.getElementById('layer').selectedOptions[0];
+  h.append(`${cur ? cur.textContent : ''} · ${badge ? [...badge.children].map(x => x.textContent).join(', ') : ''} · ${document.getElementById('vintage').textContent} · printed ${new Date().toLocaleDateString('en-US', { dateStyle: 'medium' })}`,
+           document.createElement('br'), location.href);
+});
 
 // ---------- panel: collapsible on wide screens, a bottom sheet (peek, half, full) on phones ----------
 (() => {
   const body = document.body, aside = document.getElementById('panel'), handle = document.getElementById('sheet-handle'), tog = document.getElementById('panel-toggle');
-  const phone = window.matchMedia('(max-width: 900px)'), ORDER = ['peek', 'half', 'full'];
+  const phone = window.matchMedia('screen and (max-width: 900px)'), ORDER = ['peek', 'half', 'full'];
   const set = st => { body.dataset.sheet = st; handle.setAttribute('aria-label', `Resize the panel (now ${st === 'peek' ? 'minimized' : st === 'half' ? 'half height' : 'full height'})`);
                       setTimeout(() => map.resize(), 260); };
   // on phones the sheet covers the lower map, so zooming to an area keeps it in the open part

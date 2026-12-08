@@ -127,14 +127,13 @@
   async function select(sel, fromUrl = false) {     // fromUrl: opened from a link, so stay on the tab the link asked for
     S.sel = sel; setUrl(); $('a-card').style.display = 'none';
     if (sel.id) $('area-sel').value = sel.id; else $('area-sel').value = '';
-    status(sel.id ? 'Loading results…' : 'Analyzing the drawn area (a few seconds)…');
+    const wait = sel.id ? 'Loading results…' : 'Analyzing the drawn area (a few seconds)…'; status(wait);
+    $('area-empty').style.display = 'none'; $('area-results').innerHTML = `<p class="note loading" role="status">${wait}</p>`;
     try {
       let res;
       if (sel.id) res = await api('/api/area?id=' + encodeURIComponent(sel.id));
       else {
-        const r = await fetch(O + '/api/area', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ geometry: sel.geometry, name: sel.name }) });
-        res = await r.json();
-        if (!r.ok) throw new Error(res.detail || ('error ' + r.status));
+        res = await fetchJSON(O + '/api/area', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ geometry: sel.geometry, name: sel.name }) });
       }
       S.res = res; showSel(res.geometry); showCells();
       if (S.keepView) S.keepView = false; else map.fitBounds(bboxOf(res.geometry), { padding: window.mapPadding ? mapPadding() : 60, maxZoom: 9, duration: 600 });
@@ -152,7 +151,7 @@
       const tab = t => document.querySelector(`nav button[data-tab="${t}"]`);
       if (tab('scenario').classList.contains('on')) drawScenarioArea();   // Scenario stays put and redraws for the new area
       else if (!fromUrl && !tab('area').classList.contains('on')) tab('area').click();   // otherwise show the results
-    } catch (err) { status('Could not analyze the area: ' + err.message, true); }
+    } catch (err) { status('Could not analyze the area. ' + err.message, true); $('area-results').innerHTML = ''; $('area-empty').style.display = ''; }
   }
   function clear() {
     S.sel = S.res = null; setUrl(); showSel(null); showCells(); setMode(null); $('a-card').style.display = 'none'; $('area-sel').value = '';

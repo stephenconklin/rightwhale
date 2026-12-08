@@ -1,5 +1,28 @@
 // Area analysis results renderer, shared by the dashboard (Area results tab) and the printable report (/report).
 // Input: the JSON from /api/area (see Documents/AREA_ANALYSIS.md for every definition). Needs Chart.js.
+// Messages a reader can act on, for any failed request (used by the dashboard and the report)
+window.friendlyError = function (status, detail) {
+  if (!status) return 'Could not reach the server. Check your connection and try again.';
+  if (status === 429) return 'Too many requests at once. Wait a minute and try again.';
+  if (status === 413) return 'The shape is too large to send. Draw a simpler one.';
+  if (status >= 500) return `The server had a problem (error ${status}). Try again in a moment.`;
+  return detail ? String(detail) : `The request was not accepted (error ${status}).`;
+};
+window.fetchJSON = async function (url, opts) {     // fetch + JSON with friendly errors
+  let r; try { r = await fetch(url, opts); } catch (e) { throw new Error(friendlyError(0)); }
+  let j = null; try { j = await r.json(); } catch (e) { /* not JSON (e.g. a proxy error page) */ }
+  if (!r.ok) throw new Error(friendlyError(r.status, j && typeof j.detail === 'string' ? j.detail : null));
+  return j;
+};
+// Chart theme shared by the dashboard and the report: the page font, muted labels, light gridlines
+if (window.Chart) {
+  const d = Chart.defaults;
+  d.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'; d.font.size = 12; d.color = '#56636b';
+  d.borderColor = '#d5dde2'; d.scale.grid.color = '#eef1f3'; d.scale.border.color = '#d5dde2'; d.scale.ticks.color = '#56636b';
+  d.plugins.legend.labels.boxWidth = 12; d.plugins.legend.labels.boxHeight = 12;
+  Object.assign(d.plugins.tooltip, { backgroundColor: '#1d2a33', padding: 8, cornerRadius: 4, titleFont: { weight: '600' }, boxPadding: 4 });
+  d.elements.line.borderWidth = 2; d.elements.point.radius = 2.5; d.elements.bar.borderRadius = 2;
+}
 (function () {
   const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const C = { whale: '#0b5d8c', whale2: '#90caf9', risk: '#d84315', risk2: '#ef9a9a', sw: '#6a1b9a', sma: '#1565c0', ch: '#c62828',
@@ -28,12 +51,26 @@
       interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { boxWidth: 10, font: { size: 12 } } } } }, cfg.options || {});
     charts.push(new Chart(cv, cfg));
   }
+  // Tables: number columns right-aligned; in a column of plain numbers, one precision for every row
+  // (the decimals its largest value needs at 3 significant figures, 0–3), and '< 0.1'-style for nonzero values that would round to 0
   function table(parent, head, rows, cls = 'ar-table') {
     const t = el('table', '', cls);
-    t.appendChild(el('thead', '<tr>' + head.map(h => `<th>${esc(h)}</th>`).join('') + '</tr>'));
-    const tb = el('tbody'); rows.forEach(r => tb.appendChild(el('tr', r.map(c => `<td>${c}</td>`).join('')))); t.appendChild(tb);
+    const txt = h => String(h).replace(/<[^>]*>/g, '').trim();
+    const NUM = /^[-−]?[\d,]*\.?\d+%?$/, PLAIN = /^[-−]?[\d,]*\.?\d+$/, kv = cls.includes('ar-kv');
+    const numCol = head.map((_, j) => j > 0 && !kv && rows.length > 0 && rows.every(r => txt(r[j]) === '–' || NUM.test(txt(r[j]))) && rows.some(r => txt(r[j]) !== '–'));
+    numCol.forEach((isNum, j) => {
+      if (!isNum || !rows.every(r => txt(r[j]) === '–' || PLAIN.test(txt(r[j])))) return;
+      const xs = rows.map(r => txt(r[j])).filter(v => v !== '–').map(v => +v.replace(/,/g, '').replace('−', '-'));
+      const mx = Math.max(...xs.map(Math.abs)); if (!mx) return;
+      const d = Math.min(3, Math.max(0, 2 - Math.floor(Math.log10(mx))));
+      rows.forEach(r => { const v = txt(r[j]); if (v === '–') return; const x = +v.replace(/,/g, '').replace('−', '-');
+        r[j] = x !== 0 && Math.abs(x) < 0.5 * 10 ** -d ? '< ' + (10 ** -d).toFixed(d) : x.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); });
+    });
+    t.appendChild(el('thead', '<tr>' + head.map((h, j) => `<th${numCol[j] ? ' class="num"' : ''}>${esc(h)}</th>`).join('') + '</tr>'));
+    const tb = el('tbody'); rows.forEach(r => tb.appendChild(el('tr', r.map((c, j) => `<td${numCol[j] ? ' class="num"' : ''}>${c}</td>`).join('')))); t.appendChild(tb);
     parent.appendChild(t); return t;
   }
+
   function section(parent, title, intro) {
     const s = el('div', '', 'ar-section'); s.appendChild(el('h3', esc(title)));
     if (intro) s.appendChild(el('p', intro, 'ar-note')); parent.appendChild(s); return s;
@@ -74,7 +111,7 @@
         ['Vessel transits per year, 2025 AIS (average 100 m cell)', `${sig(v.ais_mean_transits)} (U.S. AIS covers ${pct(v.ais_coverage_pct, 0)} of the area)`],
         ['Fixed-gear data coverage', pct(res.gear.coverage_pct, 0)],
       ];
-      table(s, ['Key numbers', ''], kv.map(([k, x]) => [esc(k), x]), 'ar-table ar-kv');
+      table(s, ['Key numbers', 'Value'], kv.map(([k, x]) => [esc(k), x]), 'ar-table ar-kv');
 
       // whales
       const sw = section(root, 'Whales (Duke model v12.2)', 'Expected numbers are model values, not counts. The shaded band is the rough range (per-cell 5th–95th percentiles summed: too wide); the dashed lines the independent-cells range (too narrow).');

@@ -4,6 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>North Atlantic Right Whale Exposure Explorer</title>
+<meta name="description" content="Where North Atlantic right whales overlap ship traffic, fishing gear and wind leases: monthly maps, area analysis and reports. A practice analysis by Conklin Geospatial.">
+<meta name="theme-color" content="#0b5d8c">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/favicon-192.png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="North Atlantic Right Whale Exposure Explorer">
+<meta property="og:description" content="Where right whales overlap ship traffic, fishing gear and wind leases. Monthly maps, area analysis and printable reports.">
+<meta property="og:url" content="https://rightwhale.conklingeospatial.com/">
+<meta property="og:image" content="https://rightwhale.conklingeospatial.com/static/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Right whale logo beside a map of April whale density and sightings in the Gulf of Maine">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
@@ -15,15 +28,15 @@
 <aside id="panel" aria-label="Controls and results">
   <button id="sheet-handle" type="button" aria-label="Resize the panel" aria-controls="panel"></button>
   <header>
-    <h1>North Atlantic Right Whale Exposure Explorer</h1>
-    <p class="sub">Where right whales overlap ship traffic, fishing gear and wind leases, and how their ocean is changing.</p>
-    <p>Practice analysis by Stephen Conklin (Conklin Geospatial). Relative indices, not strike probabilities. <span id="vintage"></span></p>
+    <div class="brand"><img src="/static/logo-header.png" alt="" width="48" height="44"><h1>North Atlantic Right Whale Exposure Explorer</h1></div>
+    <p class="sub">Where right whales overlap ship traffic, fishing gear and wind leases.</p>
+    <p class="meta">Relative indices, not strike probabilities · <span id="vintage">Data as of …</span> · <a href="/?tab=about" id="about-link">About</a> · Conklin Geospatial</p>
   </header>
   <div class="topbar">
     <div class="areabox">
       <div class="arow"><h2>Analyze an area</h2><select id="area-sel" aria-label="Choose a ready-made area"><option value="">Choose a ready-made area…</option></select></div>
       <div class="btnrow"><button type="button" id="a-pick" data-mode="pick">Pick on map</button><button type="button" id="a-rect" data-mode="rect" title="Draw a rectangle">Rectangle</button><button type="button" id="a-poly" data-mode="poly" title="Draw a polygon">Polygon</button><button type="button" id="a-clear">Clear</button></div>
-      <div class="note" id="a-status"></div>
+      <div class="note" id="a-status" role="status" aria-live="polite"></div>
       <div id="a-card" style="display:none">
         <div class="arow"><b id="a-name"></b></div>
         <p class="note" id="a-summary"></p>
@@ -36,7 +49,7 @@
 
   <section id="tab-map" role="tabpanel" aria-labelledby="tabbtn-map" tabindex="0" class="on">
     <label for="layer">Grid layer (5 km)</label>
-    <select id="layer"></select>
+    <select id="layer"><option>Loading layers…</option></select>
     <label for="period">Period</label>
     <select id="period"></select>
     <div id="timebox" role="group" aria-label="Month">
@@ -53,9 +66,9 @@
     <p class="note" id="layernote"></p>
     <div class="chk" id="pmaskbox" style="display:none"><input type="checkbox" id="pmask-on" checked><label for="pmask-on">Fade cells where the change is not significant (p ≥ 0.05)</label></div>
     <h2 class="sec">Whale observations</h2>
-    <div id="whales"></div>
+    <div id="whales"><p class="note loading" role="status">Loading layers…</p></div>
     <h2 class="sec">Overlays</h2>
-    <div id="overlays"></div>
+    <div id="overlays"><p class="note loading" role="status">Loading layers…</p></div>
     <p class="note">Click a grid cell for its values across months.</p>
   </section>
 
@@ -65,7 +78,7 @@
   </section>
 
   <section id="tab-charts" role="tabpanel" aria-labelledby="tabbtn-charts" tabindex="0">
-    <p class="note">Area-by-area results are on the Area results tab.</p>
+    <p class="note">Area-by-area results are on the Results tab.</p>
     <h2 class="sec">Risk inside active U.S. Seasonal Management Areas</h2>
     <p class="note">Share of modeled relative risk inside zones that are active that month; speed-weighted uses the lethality of observed vessel speeds.</p>
     <canvas id="c-sma" height="200"></canvas>
@@ -104,14 +117,18 @@
       <li>Community sightings come from iNaturalist (research grade, Creative Commons-licensed records with a location accurate to 50 km or better; observer and license in the map popup). iNaturalist obscures locations of this Critically Endangered species to about 28 km, drawn as circles. They show where people looked, not survey effort, and are not used by the risk layers; the SDM drops all records with location uncertainty above 5 km (iNaturalist, Happywhale, acoustic detections).</li>
       <li>SDM v1 (species distribution model) is a learning exercise: a presence–background model of OBIS sightings 2010–2019 with depth, slope, distance to the shelf break and seasonal temperature. With target-group background (other baleen whales from the same surveys) it compares right whales with other whales, not with all ocean. Spatial-CV AUC 0.69 (target-group) vs 0.95 (random, inflated by survey effort); see Documents/SDM.md.</li>
     </ul>
-    <h2 class="sec">Data loads</h2>
+    <h2 class="sec">Data version and loads</h2>
+    <p class="note">Data version tag: <code id="vintage-full">…</code> (AIS year, Duke model version, GLORYS month, OBIS download date).</p>
     <div id="runs" class="note"></div>
   </section>
 </aside>
 <main id="main" aria-label="Map">
+  <div id="print-head" aria-hidden="true"></div>
   <div id="map"></div>
+  <div id="maploading" class="loading" role="status">Loading the map…</div>
+  <div id="maperr" role="alert" hidden></div>
   <section id="legendcard" aria-labelledby="lc-title">
-    <div class="lc-head"><h2 id="lc-title">Grid layer</h2>
+    <div class="lc-head"><h2 id="lc-title" class="loading">Loading the grid layer…</h2>
       <button type="button" id="lc-toggle" aria-expanded="true" aria-controls="lc-body" aria-label="Hide the map key" title="Hide the map key"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
     <div id="legend"></div>
     <div id="lc-body"><p id="lc-note"></p><ul id="lc-keys" aria-label="Map key"></ul></div>
