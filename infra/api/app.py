@@ -156,10 +156,14 @@ def sdm_response():
 
 @app.get('/api/cell_at')
 def cell_at(lon: float, lat: float, variable: str):
-    """Grid cell under a point, with the layer's values across periods (map click at any zoom)."""
-    c = q('SELECT cell_id FROM grid.cell WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint(%s, %s), 4326)) LIMIT 1', lon, lat)
-    if not c: return {'cell_id': None, 'values': []}
-    return {'cell_id': c[0]['cell_id'], 'values': cell(c[0]['cell_id'], variable)}
+    """Grid cell under a point, with the layer's values across periods and the cell's outline (map click at any zoom;
+    the outline lets the page analyze that one cell)."""
+    # outline from the cell in the grid's own projection (geom_cm), 1 m inside its edges and densified before going to
+    # lon/lat, so analyzing it counts exactly this cell (corner-only outlines left ~1e-5 slivers on the neighbors)
+    c = q('SELECT cell_id, ST_AsGeoJSON(ST_Transform(ST_Segmentize(ST_Buffer(geom_cm, -1, \'join=mitre\'), 50), 4326), 7)::json AS geometry '
+          'FROM grid.cell WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint(%s, %s), 4326)) LIMIT 1', lon, lat)
+    if not c: return {'cell_id': None, 'values': [], 'geometry': None}
+    return {'cell_id': c[0]['cell_id'], 'values': cell(c[0]['cell_id'], variable), 'geometry': c[0]['geometry']}
 
 
 @app.get('/api/sma_coverage')

@@ -24,7 +24,7 @@ Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<varia
 | api | built from `infra/api` (FastAPI, python:3.12.16-slim) | JSON endpoints and the web page (`static/index.html` + `app.css` + `index.js`; MapLibre GL JS + Chart.js from jsDelivr with SRI hashes) |
 | web | caddy 2.11.9 (pinned) | Single entry point on 127.0.0.1:8080. Routes: `/tiles/*` → Martin (`/tiles/catalog` blocked), `/cog/tiles/…` → TiTiler (checked, see below), everything else → API. Request bodies ≤ 256 KB; Content-Security-Policy (no inline scripts), X-Frame-Options |
 
-The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells made tiles of up to 1.4 MB there, and as vector cells from zoom 7. Clicking the map at any zoom shows the cell's values across months (`/api/cell_at`).
+The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells made tiles of up to 1.4 MB there, and as vector cells from zoom 7. Clicking the map at any zoom opens the cell popup (chart and table of the cell's values; see "Cell popup" below; `/api/cell_at`).
 
 ## Tabs
 - **Area bar** (above the tabs, every tab): pick, click or draw an area (see "Area box above the tabs").
@@ -49,7 +49,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
 |---|---|
 | health, layers | Current vintage (latest successful load in `catalog.runs`); grid variables and their periods |
 | layer_stats, layer_cog | Color breaks; COG path for the raster view |
-| cell, cell_at | One cell's values across periods |
+| cell, cell_at | One cell's values across periods; `cell_at` also returns the cell's outline (from `geom_cm`, 1 m inside its edges, densified), used by *Analyze this 5 km cell* (test A18) |
 | sma_coverage, compliance, ch_units, sdm_response | Chart data |
 | runs | Load history: run id, times, vintage, status (no commits or notes) |
 | areas, area_at, area, area/bundle | Area analysis (below) |
@@ -170,6 +170,16 @@ Plan and audit: the claude.ai doc "Exposure Explorer: design audit and plan" (18
 - **Loading and errors:** "Loading layers…" in the layer menu, Whale observations and Overlays until the API answers; a "Loading the map…" pill and a "Loading the grid layer…" key title until the first grid layer has drawn; results show "Loading results…" / "Analyzing the drawn area…" in the Results tab; the report says "Preparing the report…". All requests go through `fetchJSON()` (area_render.js), which turns failures into messages a reader can act on: no connection, too many requests (429), shape too large (413), server problem (5xx), or the API's own explanation (400/404/422). If the API does not answer at all, a red notice on the map says so.
 - **Print (map view):** a print stylesheet prints one landscape page: a heading (title; layer · month or period · data date · print date; the link), the map, its time badge and full key; no panel or controls. The map is created with `preserveDrawingBuffer` so its canvas prints. The phone layout applies to screens only (`screen and (max-width: 900px)`), so a print never picks it up.
 - **Checks:** axe: no violations on Map, Results, Charts, About after the header fix; no text under 12 px; title in 2 lines at 400 px; slow-network test (2.5 s latency) shows the loading texts; the report printed to PDF (7 letter pages) and the map view (1 landscape page), checked page by page; tables checked against the API (Cape Cod Bay Jun–Nov expected whales are true zeros). Files in `Data/_verify/phase1/p3_*`.
+
+## Cell popup: the clicked cell's values as a chart and table (2026-12-07)
+Clicking a 5 km cell (anywhere a feature with its own popup is not under the pointer) opens a popup in the report's style:
+- the layer name (with its units) and the cell (id, latitude and longitude);
+- **monthly layers:** a 12-month line chart with the slider's month as an open circle; for whale density, the other model era is drawn dashed (2003–2009 or 2010–2019) with a legend;
+- **non-monthly layers:** the cell's value in large type with its period (from `gridPeriod()`), and a related series for the same cell where one exists (`SERIES_OF` in index.js): the annual risk, speed-weighted risk, cumulative index and Canadian AIS sums show their **monthly** values; every bottom or surface temperature layer shows that cell's **temperature by water year, 2004–2026** (the `*_wy_mean_5km_cetmap` grid layers). Static layers (depth, SMA share, coverage, SDM) show the value only;
+- **Values:** a collapsible table of the charted numbers with the report's number rules (right-aligned, one precision per column, `< 0.01` for tiny nonzero values; `AreaRender.table`). The chart has a text alternative (highest value and month);
+- **Analyze this 5 km cell:** runs the area analysis for that one cell (Results tab, report and data zip as for any area). The outline comes from the API in the grid's own projection, 1 m inside the edges, so exactly that cell is counted (an outline from the cell's four corners left ~1e-5 slivers on two neighbors).
+- On phones the bottom sheet drops to its minimized height when the popup opens, so the popup is not hidden; the popup draws above the map key.
+- Checks: popups for density (monthly, both eras), relative risk annual sum (monthly series), bottom temperature trend (water-year series), SMA share (value only); axe on the popup: no violations; "Analyze" on a phone; test A18 (12 values, outline ~5 km around the point, same cell in both eras, none off the grid, analysis counts only that cell).
 
 ## Selection drawn as a halo under the boundaries (2026-12-07)
 On the dashboard map and the report map, the selected area (cyan line on a dark casing, now 4 px on 7 px) and the "Show cells used" layer are drawn **below** the reference overlays (critical habitat is the lowest) and above the grid layer. When the selection's edge coincides with a boundary (picking an SMA or a critical habitat unit), that boundary still shows, down the middle of the cyan band.

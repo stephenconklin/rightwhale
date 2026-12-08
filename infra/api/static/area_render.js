@@ -230,5 +230,5 @@ if (window.Chart) {
     ss.appendChild(el('p', 'Method and definitions: Documents/AREA_ANALYSIS.md. Area results use the 5 km grid; edge cells count by the fraction inside; land is excluded.', 'ar-note'));
   }
 
-  window.AreaRender = { renderArea, sig, pct, MN };
+  window.AreaRender = { renderArea, sig, pct, MN, table };
 })();

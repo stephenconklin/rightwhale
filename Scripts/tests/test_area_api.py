@@ -125,4 +125,26 @@ with section('A17'):
     check('A17', 'month slider API: pooled stats = the 12 months together; bad pool 400; OBIS records in all 12 months', ok,
           f"pooled n {pooled.get('n')} vs {sum(x['n'] for x in single)}; records {sum(r['n'] for r in sm) if isinstance(sm, list) else sm}")
 
+with section('A18'):
+    # A18 cell popup: /api/cell_at returns the cell's 12 monthly values and its outline (a polygon around the clicked point,
+    # about 5 km across), the same cell id for the 2003-2009 era, and an empty answer on land / outside the grid
+    import math
+    lon, lat = -70.3, 41.9
+    a = get(f'/api/cell_at?lon={lon}&lat={lat}&variable=duke_density_2010_2019')
+    b = get(f'/api/cell_at?lon={lon}&lat={lat}&variable=duke_density_2003_2009')
+    off = get('/api/cell_at?lon=-100&lat=40&variable=duke_density_2010_2019')
+    g = a.get('geometry') or {}
+    ring = (g.get('coordinates') or [[[]]])[0] if g.get('type') == 'Polygon' else (g.get('coordinates') or [[[[]]]])[0][0]
+    xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+    w_km = (max(xs) - min(xs)) * 111.32 * math.cos(math.radians(lat)) if xs else 0
+    ok = (a.get('cell_id') and a['cell_id'] == b.get('cell_id') and [v['period'] for v in a['values']] == [f'{m:02d}' for m in range(1, 13)]
+          and min(xs) <= lon <= max(xs) and min(ys) <= lat <= max(ys) and 4 < w_km < 8
+          and off.get('cell_id') is None and off.get('geometry') is None)
+    # analyzing that outline counts exactly this one cell (no slivers on the neighbors)
+    cells = post('/api/area_cells', {'geometry': g})[1] if g else {}
+    fs = [(f['properties'].get('cell_id'), f['properties'].get('f')) for f in cells.get('features', [])]
+    ok = ok and len(fs) == 1 and fs[0][0] == a['cell_id'] and fs[0][1] > 0.999
+    check('A18', 'cell popup: 12 monthly values, outline around the point (~5 km), same cell in both eras, none off the grid; its analysis counts only that cell', ok,
+          f"cell {a.get('cell_id')}, {len(a.get('values', []))} values, outline width {w_km:.1f} km, cells used {fs}")
+
 nf = sum(r[3] == 'FAIL' for r in RES); print(f'{len(RES)} checks, {nf} failed'); sys.exit(1 if nf else 0)

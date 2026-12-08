@@ -250,5 +250,5 @@
     else if (p.get('g')) { try { select({ geometry: decodeGeom(p.get('g')), name: 'Drawn area' }, true); } catch (e) { status('The shape in the link could not be read.', true); } }
     else if (document.querySelector('nav button[data-tab="scenario"]').classList.contains('on')) drawScenarioArea();   // opened with ?tab=scenario
   }
-  window.AreaUI = { init, drawScenarioArea };
+  window.AreaUI = { init, drawScenarioArea, select };
 })();

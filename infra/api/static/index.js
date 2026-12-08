@@ -640,22 +640,74 @@ async function initTime() {
   applySightings();
 }
 
+// ---------- cell popup: the clicked 5 km cell's values as a chart and table, in the report's style ----------
+// Non-monthly layers show their own value and, where the database has one, a related series for the same cell
+const SERIES_OF = [   // [layer pattern, related variable with a series, chart title]
+  [/^risk__risk_index_annual_sum$/, 'risk__risk_index', 'Relative risk by month (annual traffic)'],
+  [/^risk_monthly_traffic__risk_mt_annual_sum$/, 'risk_monthly_traffic__risk_mt', 'Relative risk by month (monthly traffic)'],
+  [/^risk_speed__risk_speedweighted_annual_sum$/, 'risk_speed__risk_speedweighted', 'Speed-weighted risk by month'],
+  [/^cumulative__cumulative_index_rangewide_annual$/, 'cumulative__cumulative_index_rangewide', 'Cumulative index by month'],
+  [/^dfo_ais__dfo_ais_2025_vpd_annual$/, 'dfo_ais__dfo_ais_2025_vpd', 'Canadian AIS vessels per day, by month'],
+  [/^temperature__bottomt_/, 'temperature__bottomt_wy_mean_5km_cetmap', 'Bottom temperature by water year (°C, Oct–Sep mean)'],
+  [/^temperature__sst_/, 'temperature__sst_wy_mean_5km_cetmap', 'Surface temperature by water year (°C, Oct–Sep mean)'],
+];
+const ERA_PAIR = { duke_density_2010_2019: ['duke_density_2003_2009', '2003–2009'], duke_density_2003_2009: ['duke_density_2010_2019', '2010–2019'] };
+const perLabel = p => /^wy\d{4}$/.test(p) ? p.slice(2) : (MNAME[p] || p);
+let CELL_POP = null;
 async function onCellClick(e) {
   if (window.AREA_MODE && AREA_MODE()) return;                // drawing or picking an area
   // a click on a feature with its own popup (iNaturalist, wind, DMA, zones, shipping) does not also open the cell popup
   const own = ['inat', 'wind', 'dma', 'prop', 'ship', 'sma', 'ca', 'survey-hit'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
   if (own.length && map.queryRenderedFeatures(e.point, { layers: own }).length) return;
-  const [label, v] = current();
-  const r = await api(`/api/cell_at?lon=${e.lngLat.lng}&lat=${e.lngLat.lat}&variable=${encodeURIComponent(v)}`);
+  const [label, v] = current(), per = document.getElementById('period').value, { lng, lat } = e.lngLat;
+  const at = va => api(`/api/cell_at?lon=${lng}&lat=${lat}&variable=${encodeURIComponent(va)}`);
+  let r; try { r = await at(v); } catch (err) { return; }
   if (!r.cell_id || !r.values.length) return;
-  // built as DOM nodes with textContent: nothing from the database is parsed as HTML (SEC-09)
-  const d = document.createElement('div'), b = document.createElement('b'), tb = document.createElement('table');
-  b.textContent = label; tb.className = 'kv';
-  for (const x of r.values) {
-    const tr = tb.insertRow(); tr.insertCell().textContent = MNAME[x.period] || x.period; tr.insertCell().textContent = (+x.value).toPrecision(3);
+  const monthlySeries = r.values.length === 12 && r.values[0].period === '01';
+  const rel = monthlySeries ? null : SERIES_OF.find(([re]) => re.test(v)), pair = monthlySeries ? ERA_PAIR[v] : null;
+  const [relVals, pairVals] = await Promise.all([rel ? at(rel[1]).then(x => x.values, () => []) : [], pair ? at(pair[0]).then(x => x.values, () => []) : []]);
+  const { sig } = AreaRender, el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
+  // built with textContent: nothing from the database is parsed as HTML (SEC-09)
+  const box = el('div', 'cellpop'), ns = lat >= 0 ? 'N' : 'S', ew = lng < 0 ? 'W' : 'E';
+  box.append(el('h3', '', label), el('p', 'cp-sub', `5 km cell ${r.cell_id} · ${Math.abs(lat).toFixed(2)}° ${ns}, ${Math.abs(lng).toFixed(2)}° ${ew}`));
+  if (!monthlySeries) {                                             // the layer's own value for the period shown
+    const x = r.values.find(y => y.period === per) || r.values[0], [title, yrs] = gridPeriod(v, label, per);
+    const p = el('p', 'cp-value'); p.append(el('b', '', sig(+x.value)), ` ${title}${yrs ? ' · ' + yrs : ''}`); box.appendChild(p);
   }
-  d.append(b, document.createElement('br'), 'cell ' + r.cell_id, tb);
-  new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(d).addTo(map);
+  const series = monthlySeries ? r.values : relVals;
+  let chart = null;
+  if (series.length >= 3) {
+    const title = monthlySeries ? (pair ? 'By month, both model eras' : 'By month') : rel[2];
+    box.appendChild(el('h4', '', title));
+    const wrap = el('div', 'cp-chart'), cv = document.createElement('canvas'); wrap.appendChild(cv); box.appendChild(wrap);
+    const labels = series.map(x => perLabel(x.period)), hi = monthlySeries ? T.m - 1 : -1;
+    cv.setAttribute('role', 'img');
+    const mx = series.reduce((a, x) => +x.value > +a.value ? x : a, series[0]);
+    cv.setAttribute('aria-label', `${title}: highest ${sig(+mx.value)} in ${perLabel(mx.period)}. The table below lists every value.`);
+    const ds = [{ label: pair ? (v.endsWith('2010_2019') ? '2010–2019' : '2003–2009') : 'This cell', data: series.map(x => +x.value), borderColor: '#0b5d8c', backgroundColor: '#0b5d8c',
+                  pointRadius: series.map((_, i) => i === hi ? 5 : 2.5), pointBackgroundColor: series.map((_, i) => i === hi ? '#ffffff' : '#0b5d8c'), pointBorderWidth: series.map((_, i) => i === hi ? 2.5 : 1) }];
+    if (pairVals.length === series.length) ds.push({ label: pair[1], data: pairVals.map(x => +x.value), borderColor: '#90caf9', backgroundColor: '#90caf9', borderDash: [5, 3], pointRadius: 0 });
+    // the table: the same numbers, with the report's precision rule per column
+    const det = el('details', 'cp-table'), sum = el('summary', '', 'Values');
+    det.appendChild(sum);
+    const head = ['Period', pair ? ds[0].label : 'Value'].concat(ds.length > 1 ? [pair[1]] : []);
+    AreaRender.table(det, head, series.map((x, i) => [perLabel(x.period), sig(+x.value)].concat(ds.length > 1 ? [sig(+pairVals[i].value)] : [])));
+    box.appendChild(det);
+    chart = () => new Chart(cv, { type: 'line', data: { labels, datasets: ds },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: ds.length > 1, labels: { boxWidth: 12 } } },
+        scales: { x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: monthlySeries ? 12 : 8 } }, y: { beginAtZero: !/temperature/.test(v) } } } });
+    if (monthlySeries) box.appendChild(el('p', 'cp-note', `Open circle: ${FULL_MONTH[T.m - 1]}, the slider's month.`));
+  } else if (monthlySeries === false && !rel) box.appendChild(el('p', 'cp-note', 'This layer has one value per cell; there is no series to chart.'));
+  if (r.geometry) {
+    const b = el('button', 'cp-analyze', 'Analyze this 5 km cell'); b.type = 'button';
+    b.onclick = () => { if (CELL_POP) CELL_POP.remove(); AreaUI.select({ geometry: r.geometry, name: `5 km cell ${r.cell_id}` }); };
+    box.appendChild(b);
+  }
+  if (CELL_POP) CELL_POP.remove();
+  if (window.sheetTo) sheetTo('peek');                         // phones: the sheet would cover the popup
+  CELL_POP = new maplibregl.Popup({ maxWidth: '380px', className: 'cellpopup', focusAfterOpen: true }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
+  if (chart) { const c = chart(); CELL_POP.on('close', () => c.destroy()); }
 }
 
 // ---------- tabs (ARIA tabs: arrow keys, Home and End move between them) ----------
@@ -694,6 +746,7 @@ window.addEventListener('beforeprint', () => {
   // on phones the sheet covers the lower map, so zooming to an area keeps it in the open part
   window.mapPadding = () => { if (!phone.matches) return 60; const h = Math.min(innerHeight * 0.5, aside.getBoundingClientRect().height);
     return { top: 70, left: 24, right: 56, bottom: Math.round(h) + 24 }; };
+  window.sheetTo = st => { if (phone.matches) set(st); };          // e.g. lower the sheet so a map popup is not hidden
   window.sheetAtLeast = st => { if (phone.matches && ORDER.indexOf(body.dataset.sheet) < ORDER.indexOf(st)) set(st); };
   set('half');
   // on phones a tab change scrolls the sheet to the tabs, so the chosen view's content is in sight
