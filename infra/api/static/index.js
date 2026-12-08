@@ -326,8 +326,18 @@ function updateLegendKeys() {
       if (!T.only) { const strip = document.createElement('div'); strip.className = 'mstrip'; strip.setAttribute('aria-hidden', 'true');
         MONTH_COLORS.forEach((col, i) => { const b = document.createElement('span'); b.style.background = col; b.textContent = ML[i]; b.style.color = lum(col) < 0.3 ? '#fff' : '#1d2a33'; strip.appendChild(b); });
         li.appendChild(strip); }
-    } else { li.innerHTML = swatch(id, type, paint); t.textContent = KEY_NAME[id] || id; li.appendChild(t); }
+    } else {
+      li.innerHTML = swatch(id, type, paint); t.textContent = KEY_NAME[id] || id;
+      if (id === 'inat' && T.only) t.textContent += `, ${FULL_MONTH[T.m - 1]}${T.trail ? ' (+ 2 months before)' : ''}`;
+      li.appendChild(t);
+    }
     ul.appendChild(li);
+  }
+  const m = mapMonth();                           // one line for the speed-zone seasons, when any seasonal zone layer is on
+  if (m && SEASON_ZONES.some(([id]) => document.getElementById('ov-' + id)?.checked)) {
+    const li = document.createElement('li'); li.className = 'wide';
+    li.innerHTML = '<svg class="sw" viewBox="0 0 24 12" aria-hidden="true"><line x1="2" y1="6" x2="22" y2="6" stroke="#1565c0" stroke-width="2" opacity="0.22"/></svg>';
+    const t = document.createElement('span'); t.textContent = `Faded speed zone: not active in ${FULL_MONTH[m - 1]}`; li.appendChild(t); ul.appendChild(li);
   }
   ul.style.display = ul.children.length ? '' : 'none';
 }
@@ -398,7 +408,7 @@ async function initLayers() {
   if (L0) { const k = LAYERS.filter(l => AVAIL[l[1]]).findIndex(l => l[1] === L0); if (k >= 0) sel.value = k; }
   sel.onchange = () => { fillPeriods(); applyLayer(); updateTimeNote(); };
   document.getElementById('period').onchange = () => {            // a month chosen here moves the month slider too
-    const v = document.getElementById('period').value; if (MONTHS.includes(v)) setMonth(+v, 'period'); applyLayer(); };
+    const v = document.getElementById('period').value; if (MONTHS.includes(v)) setMonth(+v, 'period'); applyLayer(); updateBadge(); };
   document.getElementById('pmask-on').onchange = applyLayer;      // applyLayer redraws the mask and the key's note
   document.getElementById('opacity').oninput = e => { map.setPaintProperty('grid', 'fill-opacity', +e.target.value); if (map.getLayer('gridr')) map.setPaintProperty('gridr', 'raster-opacity', +e.target.value); };
   fillPeriods(); applyLayer();
@@ -471,7 +481,17 @@ async function applyLayer() {
                                                                : `${st.n.toLocaleString()} cells; range ${fmt(st.min)} to ${fmt(st.max)}.`) +
     (kind === 'seq' ? ' Classes are quantiles of non-zero cells; zero cells transparent.' : ' Diverging scale centered on 0.') +
     (pooled ? ' The same classes for every month, so months compare directly.' : '') +
-    (v.startsWith('sdm__') ? ' Relative suitability (0–1): not a probability of presence.' : '');
+    (v.startsWith('sdm__') ? ' Relative suitability (0–1): not a probability of presence.' : '') + eraNote(v);
+}
+// why some layers end in 2019/2020: the whale model's eras end in 2019, and the temperature eras are matched to them on purpose
+function eraNote(v) {
+  if (/^temperature__.*(_annual_change_|_(spring|summer|fall|winter)_\w+_change_|_2010_2020_mean|_2003_2010_mean)/.test(v))
+    return ' These years are matched to the whale model’s eras (2003–2009, 2010–2019), so ocean change and the whales’ shift are compared over the same years. ' +
+           'For the full record to September 2026, see the trend 2004–2026 and the recent change (WY2021–2026) layers.';
+  if (/^(duke_|change__narw_)/.test(v)) return ' The whale model’s latest era ends in 2019; no newer version of the model is public.';
+  if (/^(risk|cumulative__cumulative_index|speedzones__risk)/.test(v))
+    return ' Whales are the 2010–2019 model average (the latest the model offers), combined with 2025 traffic.';
+  return '';
 }
 // ---------------- month slider: one month for the grid layer and the OBIS sightings; Play steps through the year ----------------
 const mm = m => String(m).padStart(2, '0');
@@ -479,6 +499,26 @@ const M0 = +(new URLSearchParams(location.search).get('month') || 0);       // d
 const T = { m: M0 >= 1 && M0 <= 12 ? M0 : 4, playing: false, only: false, trail: false, counts: null };
 function monthly() { return (AVAIL[current()[1]] || []).includes('01'); }   // the grid layer has monthly values
 function obsOn() { const c = document.getElementById('ov-obs'); return !!(c && c.checked); }
+function inatOn() { const c = document.getElementById('ov-inat'); return !!(c && c.checked); }
+// the month the map shows, or null: the grid layer's month, or the slider's month when sightings are shown by month
+function mapMonth() {
+  const per = document.getElementById('period').value;
+  let gridMonth = false; try { gridMonth = monthly() && MONTHS.includes(per); } catch (e) { /* layer list not loaded yet */ }
+  return gridMonth || ((obsOn() || inatOn()) && T.only) ? T.m : null;
+}
+// speed zones with an active season: [overlay id, start field, end field, 'mmdd' text ('11-01') or 'mo' (integer month)]
+// zones are faded in months outside their season (active for at least part of the month counts as active, as in s15)
+const SEASON_ZONES = [['sma', 'start_mmdd', 'end_mmdd', 'mmdd'], ['ca', 'start_mmdd', 'end_mmdd', 'mmdd'], ['prop', 'st_mo', 'end_mo', 'mo']];
+function applySeasons() {
+  const m = mapMonth();
+  for (const [id, f0, f1, kind] of SEASON_ZONES) {
+    if (!map.getLayer(id)) continue;
+    const mo = f => kind === 'mmdd' ? ['to-number', ['slice', ['get', f], 0, 2]] : ['to-number', ['get', f]];
+    const s = mo(f0), e = mo(f1);
+    const active = ['case', ['<=', s, e], ['all', ['<=', s, m || 0], ['<=', m || 0, e]], ['any', ['>=', m || 0, s], ['<=', m || 0, e]]];
+    map.setPaintProperty(id, 'line-opacity', m ? ['case', active, 1, 0.22] : 1);
+  }
+}
 const FULL_MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // the years behind each monthly grid layer, for the map's month badge (sightings span all years)
 function layerYears(v) {
@@ -518,7 +558,8 @@ function gridPeriod(v, label, per) {
 function updateBadge() {               // the time shown on the map: the grid layer's month or period, and the sightings' month
   const b = document.getElementById('monthbadge'); if (!b) return;
   const per = document.getElementById('period').value, [label, v] = current();
-  const gridMonth = monthly() && MONTHS.includes(per), obsMonth = obsOn() && T.only;
+  applySeasons(); updateLegendKeys();                            // speed-zone seasons and the key follow the map's month
+  const gridMonth = monthly() && MONTHS.includes(per), obsMonth = (obsOn() || inatOn()) && T.only;
   b.style.display = 'block';                                     // the stylesheet hides it until the first update
   const line = (t, cls) => { const e = document.createElement(cls ? 'small' : 'span'); e.textContent = t; if (cls) e.className = cls; b.appendChild(e); };
   b.textContent = '';
@@ -539,15 +580,21 @@ function setShow(v) {                   // sightings: 'all' months, the slider's
 function updateTimeNote() {
   document.getElementById('t-fixedbox').style.display = monthly() ? '' : 'none';
   document.getElementById('t-note').textContent = monthly()
-    ? (obsOn() ? 'Moves the grid layer and the OBIS sightings.' : 'Moves the grid layer (and the OBIS sightings when that layer is on).')
-    : (obsOn() ? 'This grid layer has no monthly values; the slider moves the sightings only.' : 'This grid layer has no monthly values.');
+    ? 'Moves the grid layer, the sightings (when shown by month) and the speed zones: zones outside their season are faded.'
+    : ((obsOn() || inatOn()) ? 'This grid layer has no monthly values; the slider moves the sightings (and the speed-zone seasons when the sightings are shown by month).'
+                             : 'This grid layer has no monthly values.');
   updateBadge();
 }
 function applySightings() {                       // month colors always; optionally only the slider's month (+ two fainter before it)
-  updateLegendKeys();
-  if (!map.getLayer('obs')) return;
-  const base = ['==', ['get', 'source_group'], 'survey/other'];
   const prev = k => ((T.m - 1 - k + 12) % 12) + 1;
+  if (map.getLayer('inat')) {                     // community sightings follow the same month choice (records without a month drop out)
+    const ms = T.trail ? [T.m, prev(1), prev(2)] : [T.m];
+    map.setFilter('inat', T.only ? ['in', ['get', 'month'], ['literal', ms]] : null);
+    map.setPaintProperty('inat', 'circle-opacity', T.only && T.trail ? ['match', ['get', 'month'], T.m, 0.12, 0.05] : 0.12);
+    map.setPaintProperty('inat', 'circle-stroke-opacity', T.only && T.trail ? ['match', ['get', 'month'], T.m, 0.6, prev(1), 0.3, 0.15] : 0.6);
+  }
+  if (!map.getLayer('obs')) { updateBadge(); return; }
+  const base = ['==', ['get', 'source_group'], 'survey/other'];
   if (!T.only) {
     map.setFilter('obs', base); map.setPaintProperty('obs', 'circle-opacity', 0.9); map.setPaintProperty('obs', 'circle-stroke-opacity', 0.9);
     map.setLayoutProperty('obs', 'circle-sort-key', 0);
@@ -635,8 +682,12 @@ async function initTime() {
     '). Records show where surveys looked as well as where whales were.';
   leg.append(bars, labs, cap, show, note);
   row.after(leg);
-  const showLeg = () => { leg.style.display = obsOn() ? '' : 'none'; updateTimeNote(); };
-  document.getElementById('ov-obs').addEventListener('change', showLeg); showLeg();
+  // the month choice also drives the community sightings: the options show when either layer is on, the OBIS bars only with OBIS
+  const showLeg = () => { leg.style.display = obsOn() || inatOn() ? '' : 'none';
+    for (const e of [bars, labs, note]) e.style.display = obsOn() ? '' : 'none';
+    updateTimeNote(); };
+  for (const id of ['ov-obs', 'ov-inat']) { const c = document.getElementById(id); if (c) c.addEventListener('change', showLeg); }
+  showLeg();
   applySightings();
 }
 
