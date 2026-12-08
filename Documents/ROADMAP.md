@@ -33,7 +33,7 @@ Updated 2026-12-08. Phases 0–5 are done; the work now turns from building to p
 3. **Refresh figures 1–5** where newer results change them (s22 re-export); switch Figure 1 and the QGIS layout to the re-tuned month colors (DASHBOARD.md, phase 2).
 4. **Public hosting (optional):** security pass (done 2026-12-06, CODE_REVIEW_FINDINGS.md section 4: read-only transactions and a least-privilege role, request and rate limits, TiTiler locked down, CSP; no access control by decision; on a server add HTTPS and expose no admin ports), license check (iNaturalist per-record licenses, Duke model terms, Copernicus attribution), then a server behind Cloudflare. **Server ready 2026-12-07** (Oracle Cloud, HOSTING_OCI.md: Docker + Compose, ports 80/443 open, storage on the data volume, rebuild scripts in `infra/oci/`). **Deployed 2026-12-07** with `infra/oci/deploy.sh` (code by a GitHub deploy key, which turned out to have write access: to be replaced by a read-only one; arm64 images, COGs by rsync, database by pg_dump/pg_restore, HTTPS by Caddy + Let's Encrypt; all checks passed). Remaining: license check before sharing the link, Cloudflare proxy, restrict SSH, monitoring alarm, backups.
 
-5. **Dashboard redesign** (plan: the claude.ai doc "Exposure Explorer: design audit and plan"; preview on the design canvas). **Phase 1 done 2026-12-07** (design tokens and type scale, focus rings and ARIA tabs, 32 px rows and segmented controls, phone bottom sheet), **phase 2** (map key card, overlay presets with Essentials as the start view, cartography, color-vision-safe month colors) and **phase 3** (logo from Steve's whale mark, header with "Data as of", chart theme, report tables, loading states and friendly errors, favicon and link preview, map print) the same evening; DASHBOARD.md. **Redesign done; next: deploy to the live site** (needs Steve's go-ahead).
+5. **Dashboard redesign** (plan: the claude.ai doc "Exposure Explorer: design audit and plan"; preview on the design canvas). **Phase 1 done 2026-12-07** (design tokens and type scale, focus rings and ARIA tabs, 32 px rows and segmented controls, phone bottom sheet), **phase 2** (map key card, overlay presets with Essentials as the start view, cartography, color-vision-safe month colors) and **phase 3** (logo from Steve's whale mark, header with "Data as of", chart theme, report tables, loading states and friendly errors, favicon and link preview, map print) the same evening; DASHBOARD.md. **Redesign done and live** (deployed 2026-12-07, with the cell popup: a chart and table for a clicked cell, and "Analyze this 5 km cell").
 
 Decisions needed from Steve: presentation date and audience (hiring panel, technical GIS staff, general).
 
@@ -49,6 +49,7 @@ Decisions needed from Steve: presentation date and audience (hiring panel, techn
 
 ### 9. Cloud-native formats (planned 2026-12-08)
 Plan, checked facts and a ready-to-paste session prompt: **Documents/CLOUD_NATIVE_PLAN.md** (run it in a new Claude Code session in VS Code on `RightWhale.code-workspace`).
+
 | Workstream | What | Effort | Status |
 |---|---|---|---|
 | A STAC | static STAC 1.0 catalog of the 324 COGs (from `catalog.files` + `grid.layer`), served at `/stac/`, linked from About; new step s36, test A19 | about half a session | not started |
@@ -56,6 +57,7 @@ Plan, checked facts and a ready-to-paste session prompt: **Documents/CLOUD_NATIV
 | C PMTiles | the 21 static vector sources from one PMTiles file served by Caddy (Range requests, same origin); sightings and grid cells stay on Martin; new step s37, test A21 | one to two sessions | not started |
 | D COGs from object storage | not now: small gain with one server, touches a security rule | | deferred |
 | E Zarr | not needed: PostGIS answers per-cell time series in milliseconds | | not planned |
+
 Order A → B → C; each ships on its own. A and B deploy without a database restore; removing Martin's static views (end of C) restores it.
 
 ## Waiting on others
