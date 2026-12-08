@@ -9,102 +9,11 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
 <script src="/static/area_render.js"></script>
 <script src="/static/area.js"></script>
-<style>
-  :root { --ink:#1d2a33; --muted:#5b6b75; --line:#d5dde2; --accent:#0b5d8c; --bg:#f6f8f9; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.4 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); display:grid; grid-template-columns: 400px 1fr; height:100vh; }
-  aside { border-right:1px solid var(--line); overflow-y:auto; background:#fff; }
-  header { padding:14px 16px 8px; border-bottom:1px solid var(--line); }
-  header h1 { font-size:16px; margin:0 0 4px; }
-  header p { margin:0; color:var(--muted); font-size:12px; }
-  header p.sub { color:var(--ink); font-size:12.5px; margin:0 0 3px; }
-  nav { display:flex; border-bottom:1px solid var(--line); }
-  nav button { flex:1; padding:9px 4px; border:0; background:#fff; cursor:pointer; font-weight:600; color:var(--muted); border-bottom:2px solid transparent; }
-  nav button.on { color:var(--accent); border-bottom-color:var(--accent); }
-  section { padding:12px 16px; display:none; }
-  section.on { display:block; }
-  label { display:block; font-weight:600; margin:10px 0 4px; font-size:12px; }
-  select, input[type=range] { width:100%; }
-  select { padding:5px; border:1px solid var(--line); border-radius:4px; background:#fff; }
-  .row { display:flex; gap:8px; align-items:center; }
-  .chk { display:flex; align-items:center; gap:6px; margin:3px 0; font-size:13px; }
-  .chk .sw { width:24px; height:12px; flex:none; vertical-align:-1px; margin-right:6px; }
-  .chk span.sw.txt { display:inline-block; font-size:10px; line-height:12px; text-align:center; color:var(--muted); font-style:italic; }
-  .chk .info { color:var(--muted); font-size:11px; margin-left:4px; cursor:help; }
-  .note { color:var(--muted); font-size:12px; margin:6px 0; }
-  .tag { display:inline-block; font-size:10px; padding:1px 5px; border-radius:3px; background:#fbe9e7; color:#a33; margin-left:4px; }
-  #legend { margin-top:8px; font-size:12px; }
-  /* month slider (grid layer + sightings) and the sightings' month legend */
-  #timebox { margin:8px 0 4px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
-  #timebox .trow { display:flex; align-items:center; gap:8px; }
-  #t-month { flex:1; margin:0; }
-  #t-play { width:32px; padding:2px 0; }
-  #t-label { min-width:30px; font-weight:600; }
-  #timebox .note { margin:2px 0 0; }
-  .radios { display:flex; flex-direction:column; gap:1px; font-size:12px; margin:4px 0 2px; }
-  .radios label { margin:0; font-weight:400; display:flex; gap:6px; align-items:center; }
-  .radios > span { color:var(--muted); }
-  #monthbadge { position:absolute; top:10px; left:10px; z-index:2; background:rgba(255,255,255,.92); border:1px solid var(--line);
-                border-radius:6px; padding:3px 10px; font-size:18px; font-weight:700; color:var(--ink); pointer-events:none; display:none; }
-  #monthbadge small { display:block; font-size:10px; font-weight:400; color:var(--muted); }
-  #monthbadge small.obs { margin-top:3px; padding-top:3px; border-top:1px solid var(--line); color:var(--ink); }
-  #obs-legend { margin:0 0 8px 22px; }
-  #obs-legend .mbars { display:flex; align-items:flex-end; gap:2px; height:44px; }
-  #obs-legend .mbars button { flex:1; padding:0; border:0; border-radius:2px 2px 0 0; min-height:2px; cursor:pointer; opacity:.6; }
-  #obs-legend .mbars button.on { opacity:1; outline:2px solid var(--ink); outline-offset:1px; }
-  #obs-legend .mlabels { display:flex; gap:2px; font-size:10px; color:var(--muted); }
-  #obs-legend .mlabels span { flex:1; text-align:center; }
-  #obs-legend .note { margin:3px 0; }
-  #legend .bar { display:flex; height:12px; border:1px solid var(--line); }
-  #legend .bar div { flex:1; }
-  #legend .ticks { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; }
-  canvas { margin:6px 0 14px; }
-  h3 { font-size:13px; margin:14px 0 2px; }
-  #map { height:100vh; }
-  .maplibregl-popup-content { font-size:12px; }
-  table.kv td { padding:1px 6px 1px 0; }
-  .err { color:#a33; }
-  details.ovg { margin:2px 0 4px; }
-  details.ovg > summary { cursor:pointer; font-size:13px; font-weight:600; padding:4px 0; display:flex; align-items:center; gap:6px; }
-  details.ovg > summary .cnt { color:#888; font-weight:400; }
-  details.ovg > summary::-webkit-details-marker { display:none; }
-  /* expand/collapse indicator: a chevron that points right when collapsed and down when open (works for nested groups too) */
-  details.ovg > summary::before { content:''; flex:none; width:0; height:0; border-style:solid; border-width:5px 0 5px 7px;
-    border-color:transparent transparent transparent #5f6b73; transition:transform .15s ease; margin:0 2px 0 1px; }
-  details.ovg[open] > summary::before { transform:rotate(90deg); }
-  details.ovg > summary:hover::before { border-left-color:#1565c0; }
-  details.ovg > .chk { margin-left:18px; }
-  details.ovg > .chk.sub { margin-left:26px; padding-left:8px; border-left:2px solid #c9c4b8; }
-  .tag.img { background:#e3f2fd; color:#1565c0; }
-  body.wide { grid-template-columns: 620px 1fr; }
-  .topbar { position:sticky; top:0; z-index:5; background:#fff; }          /* area box + tabs stay visible while results scroll */
-  .areabox { border-bottom:1px solid #f0c36d; background:#fffaf0; padding:8px 16px 6px; }
-  .areabox h3 { margin:0; white-space:nowrap; font-size:13px; }
-  .areabox .arow { display:flex; align-items:center; gap:8px; }
-  .areabox select { flex:1; min-width:0; }
-  .areabox .btnrow { margin:5px 0 1px; }
-  #a-card { border-top:1px dashed #f0c36d; margin-top:5px; padding-top:4px; }
-  #a-summary:empty { display:none; }
-  .btnrow { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 2px; }
-  .abtn, .btnrow button, .btnrow a { font:12px inherit; padding:4px 8px; border:1px solid var(--line); border-radius:4px; background:#fff; cursor:pointer; color:var(--ink); text-decoration:none; }
-  .btnrow button.on { background:#ffe0b2; border-color:#ff8f00; }
-  #a-status .abtn { display:block; width:100%; text-align:left; margin:3px 0; }
-  .ar-head h2 { font-size:17px; margin:2px 0 2px; }
-  .ar-section { margin:14px 0 6px; }
-  .ar-section h3 { font-size:14px; border-bottom:1px solid var(--line); padding-bottom:3px; }
-  .ar-chart h4 { font-size:12px; margin:10px 0 2px; }
-  .ar-note { color:var(--muted); font-size:11.5px; margin:3px 0; }
-  .ar-summary { padding-left:18px; margin:6px 0; }
-  .ar-summary li { margin:4px 0; }
-  .ar-small { padding-left:18px; font-size:11.5px; color:var(--muted); }
-  .ar-table { border-collapse:collapse; width:100%; font-size:12px; margin:6px 0; }
-  .ar-table th, .ar-table td { border-bottom:1px solid #eceff1; padding:3px 6px 3px 0; text-align:left; vertical-align:top; }
-  .ar-table th { color:var(--muted); font-weight:600; }
-  .ar-kv td:first-child { color:var(--muted); width:46%; }
-</style>
+<link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<aside>
+<aside id="panel" aria-label="Controls and results">
+  <button id="sheet-handle" type="button" aria-label="Resize the panel" aria-controls="panel"></button>
   <header>
     <h1>North Atlantic Right Whale Exposure Explorer</h1>
     <p class="sub">Where right whales overlap ship traffic, fishing gear and wind leases, and how their ocean is changing.</p>
@@ -112,78 +21,79 @@
   </header>
   <div class="topbar">
     <div class="areabox">
-      <div class="arow"><h3>Analyze an area</h3><select id="area-sel" aria-label="Choose a ready-made area"><option value="">Choose a ready-made area…</option></select></div>
-      <div class="btnrow"><button id="a-pick" data-mode="pick">Pick on map</button><button id="a-rect" data-mode="rect">Draw rectangle</button><button id="a-poly" data-mode="poly">Draw polygon</button><button id="a-clear">Clear</button></div>
+      <div class="arow"><h2>Analyze an area</h2><select id="area-sel" aria-label="Choose a ready-made area"><option value="">Choose a ready-made area…</option></select></div>
+      <div class="btnrow"><button type="button" id="a-pick" data-mode="pick">Pick on map</button><button type="button" id="a-rect" data-mode="rect" title="Draw a rectangle">Rectangle</button><button type="button" id="a-poly" data-mode="poly" title="Draw a polygon">Polygon</button><button type="button" id="a-clear">Clear</button></div>
       <div class="note" id="a-status"></div>
       <div id="a-card" style="display:none">
         <div class="arow"><b id="a-name"></b></div>
         <p class="note" id="a-summary"></p>
-        <div class="btnrow"><button id="a-open">Results</button><a id="a-report" target="_blank" rel="noopener">Report (PDF)</a><a id="a-zip" href="#">Data (zip)</a></div>
-        <label class="note"><input type="checkbox" id="a-cells"> Show cells used</label> <span class="note" id="a-cellnote"></span>
+        <div class="btnrow"><button type="button" id="a-open">Results</button><a id="a-report" target="_blank" rel="noopener">Report (PDF)</a><a id="a-zip" href="#">Data (zip)</a></div>
+        <div class="chk"><input type="checkbox" id="a-cells"><label for="a-cells">Show cells used</label></div><p class="note" id="a-cellnote"></p>
       </div>
     </div>
-  <nav><button data-tab="map" class="on">Map</button><button data-tab="area">Area results</button><button data-tab="charts">Charts</button><button data-tab="scenario">Scenario</button><button data-tab="about">About</button></nav>
+  <nav role="tablist" aria-label="Views"><button type="button" role="tab" id="tabbtn-map" data-tab="map" aria-controls="tab-map" aria-selected="true" tabindex="0" class="on">Map</button><button type="button" role="tab" id="tabbtn-area" data-tab="area" aria-controls="tab-area" aria-selected="false" tabindex="-1">Results</button><button type="button" role="tab" id="tabbtn-charts" data-tab="charts" aria-controls="tab-charts" aria-selected="false" tabindex="-1">Charts</button><button type="button" role="tab" id="tabbtn-scenario" data-tab="scenario" aria-controls="tab-scenario" aria-selected="false" tabindex="-1">Scenario</button><button type="button" role="tab" id="tabbtn-about" data-tab="about" aria-controls="tab-about" aria-selected="false" tabindex="-1">About</button></nav>
   </div>
 
-  <section id="tab-map" class="on">
+  <section id="tab-map" role="tabpanel" aria-labelledby="tabbtn-map" tabindex="0" class="on">
     <label for="layer">Grid layer (5 km)</label>
     <select id="layer"></select>
     <label for="period">Period</label>
     <select id="period"></select>
-    <div id="timebox">
-      <div class="trow"><button id="t-play" type="button" aria-label="Play through the months" title="Play through the months">▶</button>
+    <div id="timebox" role="group" aria-label="Month">
+      <div class="trow"><button id="t-play" type="button" aria-label="Play through the months" title="Play through the months"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5L12 7L3 12.5z"/></svg></button>
         <input id="t-month" type="range" min="1" max="12" step="1" value="4" aria-label="Month"><span id="t-label">Apr</span></div>
-      <div class="radios" id="t-fixedbox" role="radiogroup" aria-label="Grid layer color scale"><span>Grid layer color scale:</span>
-        <label><input type="radio" name="t-scale" id="t-fixed" value="all" checked> same for every month (compare months)</label>
-        <label><input type="radio" name="t-scale" id="t-fit" value="month"> fitted to this month (detail within it)</label></div>
+      <div id="t-fixedbox"><p class="seg-cap" id="t-scale-cap">Grid layer color scale</p>
+        <div class="seg" role="radiogroup" aria-labelledby="t-scale-cap">
+          <label title="Same classes for every month, so months can be compared"><input type="radio" name="t-scale" id="t-fixed" value="all" checked>Compare months</label>
+          <label title="Classes fitted to this month, for detail within it"><input type="radio" name="t-scale" id="t-fit" value="month">Fit this month</label></div></div>
       <p class="note" id="t-note"></p>
     </div>
     <label for="opacity">Opacity</label>
     <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.8">
     <div id="legend"></div>
     <p class="note" id="layernote"></p>
-    <div class="chk" id="pmaskbox" style="display:none"><input type="checkbox" id="pmask-on" checked><label for="pmask-on" style="margin:0;font-weight:400">Fade cells where the change is not significant (p ≥ 0.05)</label></div>
-    <h3>Whale observations</h3>
+    <div class="chk" id="pmaskbox" style="display:none"><input type="checkbox" id="pmask-on" checked><label for="pmask-on">Fade cells where the change is not significant (p ≥ 0.05)</label></div>
+    <h2 class="sec">Whale observations</h2>
     <div id="whales"></div>
-    <h3>Overlays</h3>
+    <h2 class="sec">Overlays</h2>
     <div id="overlays"></div>
     <p class="note">Click a grid cell for its values across months.</p>
   </section>
 
-  <section id="tab-area">
+  <section id="tab-area" role="tabpanel" aria-labelledby="tabbtn-area" tabindex="0">
     <p class="note" id="area-empty">Choose a ready-made area, pick one on the map, or draw a rectangle or polygon with the controls above. Results appear here: expected whales, relative strike risk, vessel traffic and speed, the cumulative index, overlap with management areas, sightings and ocean conditions, each with what it means and what it does not.</p>
     <div id="area-results"></div>
   </section>
 
-  <section id="tab-charts">
+  <section id="tab-charts" role="tabpanel" aria-labelledby="tabbtn-charts" tabindex="0">
     <p class="note">Area-by-area results are on the Area results tab.</p>
-    <h3>Risk inside active U.S. Seasonal Management Areas</h3>
+    <h2 class="sec">Risk inside active U.S. Seasonal Management Areas</h2>
     <p class="note">Share of modeled relative risk inside zones that are active that month; speed-weighted uses the lethality of observed vessel speeds.</p>
     <canvas id="c-sma" height="200"></canvas>
-    <h3>Speed-zone compliance, 2008–2026 (NOAA metrics)</h3>
+    <h2 class="sec">Speed-zone compliance, 2008–2026 (NOAA metrics)</h2>
     <label for="zone">Seasonal Management Area</label>
     <select id="zone"></select>
     <p class="note">Share of distance traveled by vessels ≥ 65 ft above 10 knots (and above 12 knots) while the zone was active, by season (November–October).</p>
     <canvas id="c-comp" height="200"></canvas>
-    <h3>SDM v1 response curves</h3>
+    <h2 class="sec">SDM v1 response curves</h2>
     <p class="note">Predicted relative suitability as one covariate changes and the others stay at their median (training data 1–99 % range). Target-group vs random background; see the About tab and Documents/SDM.md.</p>
     <div id="sdm-curves" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
   </section>
 
-  <section id="tab-scenario">
-    <h3>Cumulative-index weights</h3>
+  <section id="tab-scenario" role="tabpanel" aria-labelledby="tabbtn-scenario" tabindex="0">
+    <h2 class="sec">Cumulative-index weights</h2>
     <p class="note">Index = expected whales × (w<sub>vessel</sub>·vessel traffic + w<sub>gear</sub>·fixed fishing gear + w<sub>wind</sub>·wind leases), stressors scaled 0–1 against fixed range-wide references, summed over the area chosen above. Default weights 1, 1, 0.3 (stated assumptions).</p>
-    <label>Vessel traffic <span id="wv-v">1</span></label><input id="wv" type="range" min="0" max="3" step="0.1" value="1">
-    <label>Fixed fishing gear <span id="wg-v">1</span></label><input id="wg" type="range" min="0" max="3" step="0.1" value="1">
-    <label>Wind leases <span id="ww-v">0.3</span></label><input id="ww" type="range" min="0" max="3" step="0.1" value="0.3">
+    <label for="wv">Vessel traffic <span id="wv-v">1</span></label><input id="wv" type="range" min="0" max="3" step="0.1" value="1">
+    <label for="wg">Fixed fishing gear <span id="wg-v">1</span></label><input id="wg" type="range" min="0" max="3" step="0.1" value="1">
+    <label for="ww">Wind leases <span id="ww-v">0.3</span></label><input id="ww" type="range" min="0" max="3" step="0.1" value="0.3">
     <canvas id="c-cum" height="230"></canvas>
     <p class="note" id="cum-note"></p>
   </section>
 
-  <section id="tab-about">
-    <h3>What this shows</h3>
+  <section id="tab-about" role="tabpanel" aria-labelledby="tabbtn-about" tabindex="0">
+    <h2 class="sec">What this shows</h2>
     <p class="note">Monthly right whale density (Duke University MGEL model v12.2), vessel traffic (MarineCadastre AIS 2025; DFO AIS 2025 for Canada), fishing gear, wind leases, ocean temperature (GLORYS12) and management areas, on the model's 5 km grid. Data are processed by a scripted, verified pipeline and served from PostGIS.</p>
-    <h3>Read with care</h3>
+    <h2 class="sec">Read with care</h2>
     <ul class="note">
       <li>Risk values are relative rankings (whales × traffic), not strike or mortality probabilities.</li>
       <li>The density model covers U.S. waters and Canadian basins only in Aug–Sep; it does not cover the Gulf of St. Lawrence.</li>
@@ -195,11 +105,14 @@
       <li>Community sightings come from iNaturalist (research grade, Creative Commons-licensed records with a location accurate to 50 km or better; observer and license in the map popup). iNaturalist obscures locations of this Critically Endangered species to about 28 km, drawn as circles. They show where people looked, not survey effort, and are not used by the risk layers; the SDM drops all records with location uncertainty above 5 km (iNaturalist, Happywhale, acoustic detections).</li>
       <li>SDM v1 (species distribution model) is a learning exercise: a presence–background model of OBIS sightings 2010–2019 with depth, slope, distance to the shelf break and seasonal temperature. With target-group background (other baleen whales from the same surveys) it compares right whales with other whales, not with all ocean. Spatial-CV AUC 0.69 (target-group) vs 0.95 (random, inflated by survey effort); see Documents/SDM.md.</li>
     </ul>
-    <h3>Data loads</h3>
+    <h2 class="sec">Data loads</h2>
     <div id="runs" class="note"></div>
   </section>
 </aside>
-<div id="map"></div>
+<main id="main" aria-label="Map">
+  <div id="map"></div>
+  <button id="panel-toggle" type="button" aria-controls="panel" aria-expanded="true">Hide panel</button>
+</main>
 
 <script src="/static/index.js"></script>
 </body>

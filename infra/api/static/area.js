@@ -137,7 +137,7 @@
         if (!r.ok) throw new Error(res.detail || ('error ' + r.status));
       }
       S.res = res; showSel(res.geometry); showCells();
-      if (S.keepView) S.keepView = false; else map.fitBounds(bboxOf(res.geometry), { padding: 60, maxZoom: 9, duration: 600 });
+      if (S.keepView) S.keepView = false; else map.fitBounds(bboxOf(res.geometry), { padding: window.mapPadding ? mapPadding() : 60, maxZoom: 9, duration: 600 });
       $('a-name').textContent = res.area.name;
       $('a-summary').textContent = '';
       const ovOn = id => { const c = $('ov-' + id); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); const d = c && c.closest('details'); if (d) d.open = true; } };

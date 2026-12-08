@@ -290,8 +290,12 @@ function buildGroups() {
   for (const [name, ids] of GROUPS) {
     const det = document.createElement('details'); det.className = 'ovg';
     const sum = document.createElement('summary'), all = document.createElement('input'), t = document.createElement('span'), cnt = document.createElement('span');
-    all.type = 'checkbox'; all.title = 'Switch all layers in this group (source images excluded)'; t.textContent = name; cnt.className = 'cnt';
-    sum.append(all, t, cnt); det.appendChild(sum);
+    all.type = 'checkbox'; all.className = 'ovg-all'; all.title = 'Switch all layers in this group (source images excluded)'; all.setAttribute('aria-label', 'All layers: ' + name);
+    t.textContent = name; cnt.className = 'cnt';
+    const gap = document.createElement('span'); gap.className = 'gap'; gap.setAttribute('aria-hidden', 'true');
+    sum.append(gap, t, cnt); det.appendChild(sum);
+    // the switch-all box sits beside the summary (not inside it: no control nested in another), drawn in the same row
+    const wrap = document.createElement('div'); wrap.className = 'ovg-wrap'; wrap.append(all, det);
     const mains = [];
     for (const id of ids) {
       const r = row(id); if (!r) continue; mains.push(r.querySelector('input')); det.appendChild(r);
@@ -304,7 +308,7 @@ function buildGroups() {
     all.onchange = () => { mains.forEach(c => { if (c.checked !== all.checked) { c.checked = all.checked; c.dispatchEvent(new Event('change')); } }); upd(); };
     det.addEventListener('change', e => { if (e.target !== all) upd(); });
     upd(); det.open = boxes().some(c => c.checked);      // groups with a layer on (defaults or ?ov=) start open
-    dets.push(det);
+    dets.push(wrap);
   }
   box.prepend(...dets);                                   // anything not in GROUPS stays below
   // whale observations have their own section above the overlays (their month tools are added by initTime)
@@ -485,6 +489,7 @@ function applySightings() {                       // month colors always; option
 async function setMonth(m, src) {                 // src 'period': the Period menu already shows this month
   T.m = ((m - 1) % 12 + 12) % 12 + 1;
   document.getElementById('t-month').value = T.m; document.getElementById('t-label').textContent = MNAME[mm(T.m)];
+  const sm = document.getElementById('obs-show-m'); if (sm) sm.textContent = MNAME[mm(T.m)];
   const u = new URL(location.href); u.searchParams.set('month', mm(T.m)); history.replaceState(null, '', u);
   applySightings();
   const p = document.getElementById('period');
@@ -505,9 +510,10 @@ async function prefetchNext() {
     map.setLayoutProperty('gridpre', 'visibility', 'visible');
   } catch (e) { /* prefetch is only a speed-up */ }
 }
+const ICON_PLAY = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5L12 7L3 12.5z"/></svg>', ICON_PAUSE = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5h3v11H3zM8 1.5h3v11H8z"/></svg>';
 async function togglePlay() {
   const b = document.getElementById('t-play');
-  T.playing = !T.playing; b.textContent = T.playing ? '❚❚' : '▶';
+  T.playing = !T.playing; b.innerHTML = T.playing ? ICON_PAUSE : ICON_PLAY;
   b.setAttribute('aria-label', T.playing ? 'Pause' : 'Play through the months'); b.title = b.getAttribute('aria-label');
   if (!T.playing) { if (map.getLayer('gridpre')) map.setLayoutProperty('gridpre', 'visibility', 'none'); return; }
   if (obsOn() && !T.only) setShow('month');      // playing shows one month of sightings at a time ('All months' brings them back)
@@ -534,22 +540,25 @@ async function initTime() {
   const labs = document.createElement('div'); labs.className = 'mlabels';
   MONTH_COLORS.forEach((c, i) => {
     const n = byM[i + 1] || 0, b = document.createElement('button');
-    b.type = 'button'; b.style.background = c; b.style.height = Math.max(2, Math.round(42 * n / mx)) + 'px';
+    const pct = n ? Math.max(4, Math.round(100 * n / mx)) : 0;     // the whole column is the button; the fill shows the count
+    b.type = 'button'; b.style.background = `linear-gradient(to top, ${c} ${pct}%, transparent ${pct}%)`; b.dataset.month = i + 1;
     b.title = `${MNAME[mm(i + 1)]}: ${n.toLocaleString()} records; click to show this month only`;
     b.setAttribute('aria-label', b.title);
     b.onclick = () => { if (!T.only) setShow('month'); setMonth(i + 1); };
     bars.appendChild(b);
     const l = document.createElement('span'); l.textContent = ML[i]; labs.appendChild(l);
   });
-  const show = document.createElement('div'); show.className = 'radios'; show.setAttribute('role', 'radiogroup'); show.setAttribute('aria-label', 'Which sightings to show');
-  const cap = document.createElement('span'); cap.textContent = 'Show:'; show.appendChild(cap);
-  [['all', 'All months'], ['month', "The slider's month"], ['trail', "The slider's month + the two before it, fainter"]].forEach(([v, text]) => {
-    const l = document.createElement('label'), i = document.createElement('input'); i.type = 'radio'; i.name = 'obs-show'; i.value = v; i.checked = v === 'all';
-    i.onchange = () => setShow(v); l.append(i, ' ' + text); show.appendChild(l); });
+  const cap = document.createElement('p'); cap.className = 'seg-cap'; cap.id = 'obs-show-cap'; cap.textContent = 'Show sightings from';
+  const show = document.createElement('div'); show.className = 'seg'; show.setAttribute('role', 'radiogroup'); show.setAttribute('aria-labelledby', 'obs-show-cap');
+  [['all', 'All months', 'Every record, colored by month'], ['month', MNAME[mm(T.m)], "Only the slider's month"],
+   ['trail', '+ 2 before', "The slider's month and the two months before it, fainter"]].forEach(([v, text, tip]) => {
+    const l = document.createElement('label'), i = document.createElement('input'), t = document.createElement('span');
+    i.type = 'radio'; i.name = 'obs-show'; i.value = v; i.checked = v === 'all'; i.onchange = () => setShow(v);
+    t.textContent = text; if (v === 'month') t.id = 'obs-show-m'; l.title = tip; l.append(i, t); show.appendChild(l); });
   const note = document.createElement('p'); note.className = 'note';
   note.textContent = `Color = month of the record (${total.toLocaleString()} survey records` + (byM.none ? `; gray = no month, ${byM.none.toLocaleString()}` : '') +
     '). Records show where surveys looked as well as where whales were.';
-  leg.append(bars, labs, show, note);
+  leg.append(bars, labs, cap, show, note);
   row.after(leg);
   const showLeg = () => { leg.style.display = obsOn() ? '' : 'none'; updateTimeNote(); };
   document.getElementById('ov-obs').addEventListener('change', showLeg); showLeg();
@@ -574,14 +583,52 @@ async function onCellClick(e) {
   new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(d).addTo(map);
 }
 
-// ---------- tabs ----------
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
+// ---------- tabs (ARIA tabs: arrow keys, Home and End move between them) ----------
+const TABS = [...document.querySelectorAll('nav [role=tab]')];
+TABS.forEach(b => b.onclick = () => {
+  TABS.forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; });
+  document.querySelectorAll('section[role=tabpanel]').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
   document.body.classList.toggle('wide', b.dataset.tab === 'area'); setTimeout(() => map.resize(), 50);
+  if (window.sheetAtLeast) sheetAtLeast(b.dataset.tab === 'map' ? 'peek' : 'half');
   if (b.dataset.tab === 'charts') drawCharts();
   if (b.dataset.tab === 'about') drawRuns();
 });
+document.querySelector('nav[role=tablist]').addEventListener('keydown', e => {
+  const i = TABS.indexOf(document.activeElement); if (i < 0) return;
+  const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key]; if (j === undefined) return;
+  e.preventDefault(); const t = TABS[(j + TABS.length) % TABS.length]; t.focus(); t.click();
+});
+Chart.defaults.font.family = getComputedStyle(document.body).fontFamily; Chart.defaults.font.size = 12; Chart.defaults.color = '#56636b';
+
+// ---------- panel: collapsible on wide screens, a bottom sheet (peek, half, full) on phones ----------
+(() => {
+  const body = document.body, aside = document.getElementById('panel'), handle = document.getElementById('sheet-handle'), tog = document.getElementById('panel-toggle');
+  const phone = window.matchMedia('(max-width: 900px)'), ORDER = ['peek', 'half', 'full'];
+  const set = st => { body.dataset.sheet = st; handle.setAttribute('aria-label', `Resize the panel (now ${st === 'peek' ? 'minimized' : st === 'half' ? 'half height' : 'full height'})`);
+                      setTimeout(() => map.resize(), 260); };
+  // on phones the sheet covers the lower map, so zooming to an area keeps it in the open part
+  window.mapPadding = () => { if (!phone.matches) return 60; const h = Math.min(innerHeight * 0.5, aside.getBoundingClientRect().height);
+    return { top: 70, left: 24, right: 56, bottom: Math.round(h) + 24 }; };
+  window.sheetAtLeast = st => { if (phone.matches && ORDER.indexOf(body.dataset.sheet) < ORDER.indexOf(st)) set(st); };
+  set('half');
+  // on phones a tab change scrolls the sheet to the tabs, so the chosen view's content is in sight
+  TABS.forEach(t => t.addEventListener('click', () => { if (!phone.matches) return; const nav = document.querySelector('nav[role=tablist]');
+    if (aside.scrollTop > nav.offsetTop - 28 || aside.scrollTop + aside.clientHeight < nav.offsetTop + 200) aside.scrollTo({ top: nav.offsetTop - 28 }); }));
+  handle.onclick = () => { if (!moved) set(ORDER[(ORDER.indexOf(body.dataset.sheet) + 1) % 3]); };
+  handle.addEventListener('keydown', e => { const i = ORDER.indexOf(body.dataset.sheet);
+    if (e.key === 'ArrowUp') { e.preventDefault(); set(ORDER[Math.min(2, i + 1)]); } if (e.key === 'ArrowDown') { e.preventDefault(); set(ORDER[Math.max(0, i - 1)]); } });
+  // drag the handle; on release the sheet snaps to the nearest of the three heights
+  let y0 = null, h0 = 0, moved = false;
+  handle.addEventListener('pointerdown', e => { y0 = e.clientY; h0 = aside.getBoundingClientRect().height; moved = false; handle.setPointerCapture(e.pointerId); aside.classList.add('dragging'); });
+  handle.addEventListener('pointermove', e => { if (y0 === null) return; const dy = y0 - e.clientY; if (Math.abs(dy) > 4) moved = true;
+    if (moved) aside.style.height = Math.max(96, Math.min(innerHeight - 48, h0 + dy)) + 'px'; });
+  handle.addEventListener('pointerup', () => { if (y0 === null) return; y0 = null; aside.classList.remove('dragging');
+    if (!moved) return; const h = aside.getBoundingClientRect().height; aside.style.height = '';
+    const hs = { peek: 132, half: innerHeight * 0.5, full: innerHeight - 48 };
+    set(ORDER.reduce((a, k) => Math.abs(hs[k] - h) < Math.abs(hs[a] - h) ? k : a, 'peek')); });
+  tog.onclick = () => { const c = body.classList.toggle('collapsed'); tog.textContent = c ? 'Show panel' : 'Hide panel'; tog.setAttribute('aria-expanded', !c);
+    setTimeout(() => map.resize(), 50); };
+})();
 const ML = ['J','F','M','A','M','J','J','A','S','O','N','D'];
 function mk(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart(document.getElementById(id), cfg); }
 

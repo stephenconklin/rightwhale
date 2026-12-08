@@ -21,7 +21,7 @@ Deep links: `/?tab=charts`, `/?tab=scenario`, `/?tab=about`, and `/?layer=<varia
 | db | imresamu/postgis:17-3.5 | PostGIS (DATABASE.md) |
 | martin | ghcr.io/maplibre/martin 2.0.0 (pinned by digest) | Vector tiles: only the 23 views in schema `tiles` (one per layer the page draws, built by `sql/03_dashboard.sql`), plus the function `grid.cell_tiles` (any grid layer, by query parameters; empty below zoom 5). A new table elsewhere is never published by accident |
 | titiler | ghcr.io/developmentseed/titiler 2.5.1 (pinned) | Raster tiles from `Data/cogs` (hillshade relief; grid layers at zooms below 7, with an interval colormap). On an internal Docker network with no outbound access; Caddy passes only `/cog/tiles/WebMercatorQuad/…` with a single `url=/cogs/…` |
-| api | built from `infra/api` (FastAPI, python:3.12.16-slim) | JSON endpoints and the web page (`static/index.html` + `index.js`; MapLibre GL JS + Chart.js from jsDelivr with SRI hashes) |
+| api | built from `infra/api` (FastAPI, python:3.12.16-slim) | JSON endpoints and the web page (`static/index.html` + `app.css` + `index.js`; MapLibre GL JS + Chart.js from jsDelivr with SRI hashes) |
 | web | caddy 2.11.9 (pinned) | Single entry point on 127.0.0.1:8080. Routes: `/tiles/*` → Martin (`/tiles/catalog` blocked), `/cog/tiles/…` → TiTiler (checked, see below), everything else → API. Request bodies ≤ 256 KB; Content-Security-Policy (no inline scripts), X-Frame-Options |
 
 The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells made tiles of up to 1.4 MB there, and as vector cells from zoom 7. Clicking the map at any zoom shows the cell's values across months (`/api/cell_at`).
@@ -39,7 +39,7 @@ The grid is drawn as raster tiles below zoom 7, because the 5 km vector cells ma
   - Speed-zone compliance 2008–2026 for any SMA (NOAA metrics).
   - SDM v1 response curves.
 - **Scenario:** sliders for the cumulative-index stressor weights, applied to the selected area (default: all modeled waters) and compared with the default weights.
-- **Area results:** see "Area analysis" below.
+- **Results** (was *Area results*): see "Area analysis" below.
 - **About:** caveats and the database load history.
 
 ## API (current, 2026-12-06)
@@ -144,6 +144,16 @@ How the panel behaves:
 - **Default overlays (2026-12-07):** on at start: SMAs, DMA/Slow Zones, Canadian zones, critical habitat; ENC shipping layers, wind leases; OBIS sightings; DFO habitat (both versions), Duke footprint; place names, contours, seafloor features, EEZ. Off: 2022 proposed zones, Boston TSS corridors, iNaturalist, NEFSC survey lines (off from 2026-12-07 12:25), both source images. Set by the `visible` flag in `OVERLAYS` (`static/index.js`); `?ov=` adds layers on top.
 - The page is served with `Cache-Control: no-cache`, so browsers pick up dashboard updates on reload.
 
+## Redesign, phase 1: design system, accessibility, phone layout (2026-12-07)
+Plan and audit: the claude.ai doc "Exposure Explorer: design audit and plan" (18 findings, 3 phases). Phase 1 changes no numbers and no API.
+- **Stylesheet** moved out of the page into `static/app.css` (same-origin, allowed by the CSP). Design tokens as CSS variables at its top: colors (ink #1d2a33, muted #56636b at 6.2:1, line, surface-2 #f4f6f8 for the area bar instead of cream, accent #0b5d8c), a five-size type scale (title 20, section 15, label 13, body 14, note 12 px; nothing smaller), 4/8/12/16/24/32 px spacing, 32 px rows. Buttons, menus and inputs use the page's system font (they fell back to Arial before). Charts use the same font, 12 px, muted labels.
+- **Controls:** every overlay and observation row is a 32 px row and the whole row toggles; group headers 36 px with a chevron; the group "switch all" box sits beside the summary (not inside it: no nested controls) and is labeled "All layers: <group>"; selects 36 px; Play is a 36 px round accent button with play/pause icons; **segmented controls** (native radios underneath, so arrow keys work) for *Grid layer color scale: Compare months · Fit this month* and *Show sightings from: All months · <month> · + 2 before*; the month bars are full-height column buttons (the fill shows the count); area buttons *Pick on map · Rectangle · Polygon · Clear*.
+- **Accessibility:** a visible focus ring (2 px accent, 2 px offset) on every control; ARIA tabs (`role=tablist/tab/tabpanel`, one tab in the Tab order, ←/→/Home/End move and open tabs); `<main>` landmark around the map, the panel is a labeled `<aside>`; headings in order (h1, then h2 for sections); scenario sliders labeled. The tab "Area results" is now **Results**.
+- **Hide panel / Show panel** button on the map (top right, wide screens) gives the map the full width.
+- **Phone and narrow tablet (≤ 900 px):** the map fills the screen and the panel becomes a **bottom sheet** with a handle: minimized (132 px), half (50%) and full height; tap the handle to cycle, drag it to snap to the nearest height, or ↑/↓ on it. Only the tabs stick at the top of the sheet. Opening a tab other than Map raises the sheet to half and scrolls to the tabs; zooming to an area leaves room for the sheet so the area shows above it.
+- **Checks:** no text under 12 px and one font family on all controls (measured in the browser); no visible target under 24 px (desktop and 390 px); keyboard walk through the tabs; axe-core 4.10 on all five tabs: no critical or serious issues (one minor: an empty table header in the area results); screenshots at 1440, 768 and 390 px in `Data/_verify/phase1/`; run_area_checks.
+- Phases 2 (legend card on the map, overlay presets with Essentials as the start view, cartography, color-vision-safe month colors) and 3 (header, chart theme, report tables, loading states, favicon) are next.
+
 ## Selection drawn as a halo under the boundaries (2026-12-07)
 On the dashboard map and the report map, the selected area (cyan line on a dark casing, now 4 px on 7 px) and the "Show cells used" layer are drawn **below** the reference overlays (critical habitat is the lowest) and above the grid layer. When the selection's edge coincides with a boundary (picking an SMA or a critical habitat unit), that boundary still shows, down the middle of the cyan band.
 
@@ -163,7 +173,7 @@ area results *Average month, expected whales (mean of 12 months)*, *Share of ris
   - Other layers (`PERIOD_RULES` / `gridPeriod()`): *Annual* (risk sums), *Annual total* (AIS transits: all of 2025, averaged over the 100 m cells in each 5 km cell), *Annual average* (landings 2020–2024), *Annual mean* (temperature 2010–2020), a season (*Winter (Dec–Feb)*; density-change and SDM layers), *Change between eras*, *Trend per decade*, *Recent change* (temperature), or *Fixed / no time period* (depth, slope, SMA share, coverage, wind stressor).
   - When the grid layer is not monthly but the sightings show one month, a line below adds *Sightings: March, all years*.
 - **Annual or static grid layers:** the slider then moves the sightings only, and says so.
-- **OBIS sightings colored by month**, Figure 1's palette (Scripts/style_sightings.py; gray = no month), with a thin dark outline so they show on the orange ramps. Under the OBIS checkbox, while it is on: a 12-bar chart of records per month in the same colors (`/api/sighting_months`; click a bar for that month), and **Show: All months / The slider's month / The slider's month + the two before it, fainter** (a trail; the current month is drawn on top), with the note that records show survey effort as well as whales. Play switches to *The slider's month*; *All months* brings every record back.
+- **OBIS sightings colored by month**, Figure 1's palette (Scripts/style_sightings.py; gray = no month), with a thin dark outline so they show on the orange ramps. Under the OBIS checkbox, while it is on: a 12-bar chart of records per month in the same colors (`/api/sighting_months`; click a bar for that month), and **Show sightings from: All months / <the slider's month> / + 2 before** (the last is a trail: the slider's month and the two before it, fainter; the current month is drawn on top), with the note that records show survey effort as well as whales. Play switches to *The slider's month*; *All months* brings every record back.
 - **Speed:** each month change rebuilds the sightings layer in MapLibre (about 1 s; 12 per-month layers were tried and were not clearly faster).
 
 ## Area analysis (pick or draw an area)

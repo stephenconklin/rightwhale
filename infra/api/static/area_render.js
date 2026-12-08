@@ -25,7 +25,7 @@
     const wrap = el('div'); wrap.style.position = 'relative'; wrap.style.height = height + 'px';
     const cv = document.createElement('canvas'); wrap.appendChild(cv); box.appendChild(wrap); parent.appendChild(box);
     cfg.options = Object.assign({ responsive: true, maintainAspectRatio: false, animation: false,
-      interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 } } } } }, cfg.options || {});
+      interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { boxWidth: 10, font: { size: 12 } } } } }, cfg.options || {});
     charts.push(new Chart(cv, cfg));
   }
   function table(parent, head, rows, cls = 'ar-table') {
@@ -85,7 +85,7 @@
         { label: 'Independent-cells range', data: w.monthly.map(x => x.range_independent && x.range_independent[1]), borderColor: C.whale, borderDash: [3, 3], borderWidth: 1, pointRadius: 0 },
         { label: '(low)', data: w.monthly.map(x => x.range_independent && x.range_independent[0]), borderColor: C.whale, borderDash: [3, 3], borderWidth: 1, pointRadius: 0 },
         { label: 'Expected (2003–2009)', data: w.monthly.map(x => x.expected_2003_2009), borderColor: C.whale2, backgroundColor: C.whale2, borderDash: [6, 3] } ] },
-        options: { plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 }, filter: i => !['Rough range, low', '(low)'].includes(i.text) } } },
+        options: { plugins: { legend: { labels: { boxWidth: 10, font: { size: 12 }, filter: i => !['Rough range, low', '(low)'].includes(i.text) } } },
                    scales: { y: { min: 0, title: { display: true, text: 'whales' } } } } });
       const ins = w.inside;
       chart(sw, 'Expected whales inside management areas', 'The part of this area inside each layer (areas can overlap each other).', { type: 'line', data: { labels: MN, datasets: [
