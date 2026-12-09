@@ -547,6 +547,11 @@ def report_page():
     return FileResponse(os.path.join(HERE, 'static', 'report.html'), headers={'Cache-Control': 'no-cache'})
 
 
+@app.get('/pipeline')
+def pipeline_page():
+    return FileResponse(os.path.join(HERE, 'static', 'pipeline.html'), headers={'Cache-Control': 'no-cache'})   # data lifecycle explainer (static, no scripts)
+
+
 app.mount('/static', StaticFiles(directory=os.path.join(HERE, 'static')), name='static')
 
 

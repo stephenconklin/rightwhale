@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data lifecycle</title>
+<meta name="claude:search" content="A one-page explainer of how the data behind the North Atlantic Right Whale Exposure Explorer moves from download to the map. Fifteen steps in five phases (acquire, prepare, analyze, publish, operate) are shown as an overview track, then as a vertical pipeline with a short note per step. Also called a data pipeline diagram, data lineage page, or methods flowchart.">
+<meta name="description" content="How the North Atlantic Right Whale Exposure Explorer's data moves from source download to the map: fifteen steps in five phases.">
+<style>
+/* VOICE: calm technical methods page, a survey report's appendix
+   IDEA: a survey track line, data moving station to station
+   PICTURE: five-phase overview track on a deep sea band
+   COLOUR and TYPE: sea teal dominant, pale sea support; system sans, no web fonts (CSP-safe)
+   LAYOUT: band with overview, metadata rail note, vertical pipeline per phase, footer */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1a1f);--ink:light-dark(#0f2a30,#e4eef0);--muted:light-dark(#4a6369,#9db3b8);--sea:light-dark(#0e5f6e,#5cc3cf);--tint:light-dark(#e6f2f4,#12313a);--line:light-dark(#c9dde1,#25464e);--band:light-dark(#0e5f6e,#0f3d47);--coral:light-dark(#b8432a,#ff8a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+.tag{display:inline-block;font-size:13px;font-weight:600;line-height:1;padding:4px 8px;border-radius:999px;border:1px solid var(--coral);color:var(--coral);white-space:nowrap;vertical-align:middle}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--band);color:#fff}
+.hero h1{font-size:clamp(32px,4.6vw,50px);max-width:20ch}
+.hero .lede{font-size:17px;max-width:68ch;margin:16px 0 28px;color:#d7ecef}
+.track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px;margin:0;padding:0;list-style:none}
+.phase{position:relative;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:16px 16px 14px}
+.phase:not(:last-child)::after{content:"";position:absolute;top:28px;right:-18px;width:14px;height:2px;background:#9fd6de}
+.phase:not(:last-child)::before{content:"";position:absolute;top:24px;right:-19px;border:5px solid transparent;border-left:7px solid #9fd6de;border-right:0}
+.phase h2{font-size:17px;color:#fff}
+.phase p{font-size:13px;color:#bfe1e6;margin:2px 0 10px}
+.phase ul{margin:0;padding:0;list-style:none}
+.phase li{font-size:14px;padding:5px 0;border-top:1px solid rgba(255,255,255,.14);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.loop{margin:18px 0 0;font-size:14px;color:#bfe1e6}
+@media(max-width:980px){.track{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.phase::before,.phase::after{display:none}}
+@media(max-width:600px){.track{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band hero">
+  <div class="wrap">
+    <h1>From download to the map: how the Exposure Explorer's data is made</h1>
+    <p class="lede">Every layer on the North Atlantic Right Whale Exposure Explorer comes from public or requested scientific data. Each one goes through the same fifteen steps, so any number on the map can be traced back to the file it came from.</p>
+    <ol class="track" aria-label="Five phases of the data lifecycle">
+      <li class="phase"><h2>Acquire</h2><p>Get the data and keep it intact</p><ul><li>Source registry</li><li>Download source</li><li>Procurement method</li><li>Immutable raw archive</li></ul></li>
+      <li class="phase"><h2>Prepare</h2><p>Make it trustworthy and comparable</p><ul><li>File type inspection</li><li>Validate and profile</li><li>Cleaning</li><li>Warping</li></ul></li>
+      <li class="phase"><h2>Analyze</h2><p>Turn data into results</p><ul><li>Analysis and statistics</li><li>Verify results</li></ul></li>
+      <li class="phase"><h2>Publish</h2><p>Fix it, store it, serve it</p><ul><li>Defensible source</li><li>Store for the web</li><li>Catalog and attribute</li><li>Serve and display</li></ul></li>
+      <li class="phase"><h2>Operate</h2><p>Keep it current and safe</p><ul><li>Monitor, back up, refresh</li></ul></li>
+    </ol>
+    <p class="loop">↻ When a source publishes new data, the cycle starts again at the source registry.</p>  </div>
+</header>
+
+<style>
+.rail{background:var(--tint);border-bottom:1px solid var(--line)}
+.rail .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px;align-items:start}
+.rail h2{font-size:22px;color:var(--sea)}
+.rail p{margin:0;max-width:68ch}
+.rail ul{margin:10px 0 0;padding-left:1.2em}
+@media(max-width:700px){.rail .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band rail" aria-labelledby="meta-h">
+  <div class="wrap">
+    <h2 id="meta-h">Metadata and lineage at every step</h2>
+    <div>
+      <p>Metadata isn't added at the end. Each step records what it took in, what it did and what it produced:</p>
+      <ul>
+        <li>the source and its data version</li>
+        <li>the processing run that touched it</li>
+        <li>a checksum of every file</li>
+        <li>each choice made along the way (filters, nodata rules, resampling method)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+.pipe{max-width:920px;margin:0 auto}
+.stage{display:grid;grid-template-columns:150px minmax(0,1fr);gap:28px;padding:28px 0;border-top:1px solid var(--line)}
+.stage:first-child{border-top:0;padding-top:0}
+.stage>h2{font-size:22px;color:var(--sea);position:sticky;top:16px;align-self:start}
+.stage>h2 small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:6px;line-height:1.4}
+.steps{list-style:none;margin:0;padding:0;position:relative}
+.steps::before{content:"";position:absolute;left:7px;top:10px;bottom:10px;width:2px;background:var(--line)}
+.step{position:relative;padding:0 0 22px 34px}
+.step:last-child{padding-bottom:0}
+.step::before{content:"";position:absolute;left:0;top:5px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:3px solid var(--sea)}
+.step h3{font-size:18px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.step p{margin:6px 0 0;max-width:66ch}
+.step .here{color:var(--muted);font-size:15px}
+.step .here b{color:var(--ink);font-weight:600}
+@media(max-width:700px){.stage{grid-template-columns:minmax(0,1fr);gap:14px}.stage>h2{position:static}}
+</style>
+<main class="band">
+  <div class="pipe">
+
+    <section class="stage" aria-labelledby="p1">
+      <h2 id="p1">Acquire<small>Get the data and keep it intact</small></h2>
+      <ol class="steps">
+        <li class="step"><h3>Source registry</h3>
+          <p>One record per source: the provider, its license and terms, the required citation, how often it updates, and a contact.</p>
+          <p class="here"><b>Here:</b> it supplies the source credits on this site and the license check for iNaturalist records (licensed one by one), Duke's model terms and Copernicus attribution.</p></li>
+        <li class="step"><h3>Download source</h3>
+          <p>Each dataset is pulled from the organization that publishes it.</p>
+          <p class="here"><b>Here:</b> NOAA, BOEM, Duke University's right whale density model, Copernicus Marine (GLORYS ocean reanalysis), OBIS, iNaturalist, Natural Earth, Transport Canada and Fisheries and Oceans Canada.</p></li>
+        <li class="step"><h3>Procurement method</h3>
+          <p>How the data arrives sets how often it can be refreshed and what has to be documented.</p>
+          <p class="here"><b>Here:</b> by API (OBIS, iNaturalist), by bulk download (AIS vessel traffic, GLORYS), by formal data request (North Atlantic Right Whale Consortium sightings, pending), and by digitizing a published map (DFO 2025 important habitat).</p></li>
+        <li class="step"><h3>Immutable raw archive</h3>
+          <p>Every file is kept exactly as received, read-only, with its SHA-256 checksum, the date it was retrieved and where it came from. Nothing later in the pipeline edits it.</p></li>
+      </ol>
+    </section>
+
+    <section class="stage" aria-labelledby="p2">
+      <h2 id="p2">Prepare<small>Make it trustworthy and comparable</small></h2>
+      <ol class="steps">
+        <li class="step"><h3>File type inspection</h3>
+          <p>Read each file's format and structure: its coordinate system, units, nodata value, time steps and fields.</p>
+          <p class="here"><b>Here:</b> shapefiles, NetCDF, GeoTIFF, CSV and nautical chart data.</p></li>
+        <li class="step"><h3>Validate and profile</h3>
+          <p>Automatic checks before anything changes: the coordinate system matches the documentation, values fall in plausible ranges, coverage in time and space is complete, and geometries are valid. A failed check stops the run and is logged.</p></li>
+        <li class="step"><h3>Cleaning</h3>
+          <p>Fix what validation found: remove duplicates, set nodata, filter records, and standardize field names and types. Each rule is written down, so the record shows what was found and what was changed.</p></li>
+        <li class="step"><h3>Warping</h3>
+          <p>Reproject everything to one coordinate system, resample the rasters and align them to the shared 5 km analysis grid. The resampling method is chosen and recorded per layer.</p></li>
+      </ol>
+    </section>
+
+    <section class="stage" aria-labelledby="p3">
+      <h2 id="p3">Analyze<small>Turn data into results</small></h2>
+      <ol class="steps">
+        <li class="step"><h3>Analysis and statistics</h3>
+          <p>Monthly whale density, vessel traffic and speeds, relative vessel-strike risk, whale–fishing gear overlap, a cumulative stressor index, a species distribution model, and statistics for 98 ready-made areas or any area a user draws.</p></li>
+        <li class="step"><h3>Verify results</h3>
+          <p>Automated tests, a comparison with the previous data version, and uncertainty carried into the results. A data version that fails a check is not published.</p></li>
+      </ol>
+    </section>
+
+    <section class="stage" aria-labelledby="p4">
+      <h2 id="p4">Publish<small>Fix it, store it, serve it</small></h2>
+      <ol class="steps">
+        <li class="step"><h3>Defensible source</h3>
+          <p>Versioned output files with their metadata and lineage, which the pipeline can rebuild from the raw archive. Files come first; the database is loaded from them, so the files remain the record.</p>
+          <p class="here"><b>Here:</b> one data version tag names the vintage of every major input, such as the AIS year, the Duke model release, the GLORYS month and the OBIS download date.</p></li>
+        <li class="step"><h3>Store for the web</h3>
+          <p>PostGIS holds vectors, observations, results and the 5 km grid. Rasters are stored as Cloud Optimized GeoTIFFs. The static map layers come from one PMTiles file, and the area data downloads include GeoParquet alongside CSV.</p>
+          <p class="here"><b>Generalizing for the web:</b> overviews, zoom ranges and simplification are checked, so speed is never gained by distorting a regulatory boundary.</p></li>
+        <li class="step"><h3>Catalog and attribute</h3>
+          <p>A STAC catalog of the rasters, a file catalog with checksums, and visible source credits and license notes on the site.</p></li>
+        <li class="step"><h3>Serve and display</h3>
+          <p>Martin serves vector tiles, TiTiler serves raster tiles and FastAPI runs the area analyses, all behind the Caddy web server, with a MapLibre map in the browser. The database is read through a read-only role.</p></li>
+      </ol>
+    </section>
+
+    <section class="stage" aria-labelledby="p5">
+      <h2 id="p5">Operate<small>Keep it current and safe</small></h2>
+      <ol class="steps">
+        <li class="step"><h3>Monitor, back up, refresh</h3>
+          <p>A monthly check for new source data, backups of the database and files, an uptime alarm, and a rule for when old data versions are retired. New data starts the cycle again at the source registry.</p></li>
+      </ol>
+    </section>
+
+  </div>
+</main>
+
+<style>
+.foot{background:var(--tint);border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.foot .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+.foot a{color:var(--sea);font-weight:600}
+</style>
+<footer class="band foot">
+  <div class="wrap">
+    <span>Part of the North Atlantic Right Whale Exposure Explorer · Stephen Conklin, <a href="https://conklingeospatial.com/">Conklin Geospatial</a> · December 2026</span>
+    <a href="https://rightwhale.conklingeospatial.com/">Open the dashboard</a>
+  </div>
+</footer>
+
+</body>
+</html>
