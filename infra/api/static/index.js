@@ -5,6 +5,7 @@ let VINTAGE = null, charts = {};
 // sources and licenses (/api/sources, workstream L): every map source carries the short credits of the data it draws, so the
 // attribution control shows the credits of the visible layers; the About tab lists every source with its license
 let SRC = null;
+let HS_COG = null;      // the hillshade COG TiTiler draws (/api/health: its Web Mercator display copy when there is one; follow-up F)
 const ATTR = (kind, name) => AreaRender.attribution(SRC, kind, name);
 // change a source's tiles and its credit together (MapLibre re-reads the attribution from the source options on reload)
 function setTilesAttr(id, tiles, attribution) { const s = map.getSource(id); s._options.attribution = attribution; s.setTiles(tiles); }
@@ -151,13 +152,13 @@ function mapMessage(t) { const e = document.getElementById('maperr'); e.textCont
 function tiles(path) { return StaticTiles.urls(path); }   // static layers from the PMTiles archive, sightings from Martin (tilesrc.js)
 
 map.on('load', async () => {
-  try { const h = await api('/api/health'); VINTAGE = h.vintage; StaticTiles.init(h); CogTiles.init(h);
+  try { const h = await api('/api/health'); VINTAGE = h.vintage; HS_COG = h.hillshade; StaticTiles.init(h); CogTiles.init(h);
         document.getElementById('vintage').textContent = 'Data as of ' + asOf(h.vintage); document.getElementById('vintage-full').textContent = h.vintage;
         SRC = await api('/api/sources').catch(() => null); drawSources(); }
   catch (e) { document.getElementById('vintage').textContent = 'Data service not answering';
               mapMessage('The data service is not answering right now (' + e.message.replace(/\.$/, '') + '). Try reloading the page in a minute.'); return; }
-  // relief from the GEBCO hillshade COG (TiTiler)
-  const hs = `/cogs/${VINTAGE}/covariates/gebco2026_hillshade_1km_range_laea.tif`;
+  // relief from the GEBCO hillshade COG (TiTiler): its Web Mercator display copy when /api/health names one (credited as the COG)
+  const hs = HS_COG || `/cogs/${VINTAGE}/covariates/gebco2026_hillshade_1km_range_laea.tif`;
   map.addSource('hillshade', { type: 'raster', tileSize: 256,
     tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255' + CogTiles.q()],
     attribution: ATTR('cog', 'covariates/gebco2026_hillshade_1km_range_laea.tif') });
@@ -477,7 +478,7 @@ async function applyLayer() {
     const c = await apiMemo(`/api/layer_cog?variable=${encodeURIComponent(v)}&period=${per}`);
     if (my !== APPLY) return;
     LAST_CM = pooled ? JSON.stringify(cm) : null;
-    const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(JSON.stringify(cm))}${CogTiles.q()}`;
+    const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.display || c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(JSON.stringify(cm))}${CogTiles.q()}`;
     if (map.getSource('gridr')) setTilesAttr('gridr', [url], ATTR('var', v));
     else { map.addSource('gridr', { type: 'raster', tileSize: 256, tiles: [url], attribution: ATTR('var', v) });
            map.addLayer({ id: 'gridr', type: 'raster', source: 'gridr', maxzoom: 7, paint: { 'raster-opacity': +document.getElementById('opacity').value, 'raster-resampling': 'nearest' } }, 'grid'); }
@@ -499,7 +500,7 @@ async function applyLayer() {
     (v.startsWith('sdm__') ? ' Relative suitability (0–1): not a probability of presence.' : '') + eraNote(v);
 }
 // "Download this layer (COG)" and its STAC item for the grid layer on the map, current period (workstream R): from /api/layer_cog,
-// whose path is also the public download path (/cogs/<vintage>/...); built as nodes, not HTML
+// whose path is also the public download path (/cogs/<vintage>/...; the map's tiles may come from c.display, never the link); built as nodes, not HTML
 function layerDownload(c, per) {
   const p = document.getElementById('layerdl'); p.replaceChildren();
   if (!c || !c.path) { p.hidden = true; return; }
@@ -652,7 +653,7 @@ async function prefetchNext() {
   if (!monthly() || !LAST_CM || map.getZoom() >= 7) return;      // vector cell tiles above z7 are not prefetched
   try {
     const c = await apiMemo(`/api/layer_cog?variable=${encodeURIComponent(current()[1])}&period=${mm(T.m % 12 + 1)}`);
-    const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(LAST_CM)}${CogTiles.q()}`;
+    const url = `${O}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=${encodeURIComponent(c.display || c.path)}&bidx=${c.bidx}&colormap=${encodeURIComponent(LAST_CM)}${CogTiles.q()}`;
     if (map.getSource('gridpre')) setTilesAttr('gridpre', [url], ATTR('var', current()[1]));
     else { map.addSource('gridpre', { type: 'raster', tileSize: 256, tiles: [url], attribution: ATTR('var', current()[1]) });
            map.addLayer({ id: 'gridpre', type: 'raster', source: 'gridpre', maxzoom: 7, paint: { 'raster-opacity': 0 } }, 'gridr'); }

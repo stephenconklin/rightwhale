@@ -28,6 +28,7 @@ Estimate North Atlantic right whale (NARW) exposure to vessel strike risk inside
 - `Scripts/pipeline/` the scripted pipeline (s00–s40, run_all.py, rw.sh); `Scripts/tests/` area-analysis and API tests
 - `infra/` Docker Compose stack for the dashboard (PostGIS, Martin, TiTiler, FastAPI app in `infra/api`, Caddy); `infra/oci/` Oracle Cloud rebuild and deploy scripts (HOSTING_OCI.md); `sql/` database schema, analysis views, dashboard SQL
 - `Data/_verify/` verification-mode outputs, comparison results, layout renders
+- `Data/cogs/<vintage>/` COGs of the processed rasters (step s31: downloads, STAC, the area ZIP); `Data/cogs/_display/<vintage>/` their Web Mercator display copies for the map's raster tiles (step s31b; not data files); `Data/public/` STAC, PMTiles and GeoParquet (steps s36, s37, s38)
 - `RightWhaleMap/styles/` QML styles, layout templates (.qpt) and manifest for rebuilding the project
 - `Documents/` this README, ROADMAP.md (plan), NEXT_SESSION.md, METHODS.md, DATA_SOURCES.md, DATA_GAPS.md, DATA_REQUESTS.md, QA_LOG.md, FIGURES.md, VERIFICATION.md, DATABASE.md (PostGIS), DASHBOARD.md, AREA_ANALYSIS.md, SDM.md, HOSTING_OCI.md (Oracle Cloud server), CODE_REVIEW_FINDINGS.md, WORKLOG_<date>.md; `metadata/` (ISO 19115-2 record)
 
@@ -75,6 +76,7 @@ The first-pass steps were originally run interactively. They are now scripts, an
 | s07c_dfo_ais_raster.py | DFO monthly vessel-density GeoTIFFs averaged to 5 km (replaces point sampling) | dfo_ais/ |
 | s18b_risk_monthly_traffic.py | Relative risk with monthly traffic (monthly share of AIS track segments) | risk_monthly_traffic/ |
 | s30_load_postgis.py ... s33_project_postgis.py | PostGIS load, COGs, analysis views, PostGIS copy of the project (see DATABASE.md). `run_all` adds s32, s34 and s35 whenever s30 runs | database `rightwhale`, Data/cogs/, RightWhaleMap_postgis.qgz |
+| s31b_display_cogs.py | Web Mercator display copies of the COGs the map draws (grid layers, hillshade), each tile warped as TiTiler warps the original, so TiTiler no longer reprojects; checks every cell value; added by `run_all` whenever s30 or s31 runs; not registered as data files (DASHBOARD.md "Raster tile speed") | Data/cogs/_display/<vintage>/ |
 | s34_dashboard_db.py | Applies sql/03_dashboard.sql (web tables, labels, ready-made areas, shipping corridors, tile function), grants, checks | `web` schema |
 | s35_area_catalog.py | Precomputes the area analysis for all ready-made areas (AREA_ANALYSIS.md) | results.area_catalog |
 | s36_stac.py | STAC 1.1 catalog of the COGs (license, credits, checksums, download and tile links) and of the GeoParquet files (`tables` collection); added by `run_all` whenever s30, s31 or s38 runs | Data/public/stac/ (served at /stac/) |
@@ -129,7 +131,7 @@ The project folder is a git repository, created once with `Scripts/git_setup.sh`
    - SDM: s40a, s40b, s40c, s40
    - outputs: s22 (figures), s23 (metadata)
    - project: s12 (style export), s13 (rebuild check)
-   - database and dashboard: s30 (PostGIS load), s31 (COGs), s32 (views), s33 (PostGIS project), s34 (dashboard SQL, grants), s35 (area catalog), s38 (GeoParquet), s36 (STAC catalog), s37 (PMTiles of the static overlays). `run_all` always adds s32, s34 and s35 when s30 runs, s38 when s35 runs, s36 when s30, s31 or s38 runs, and s37 when s30 or s34 runs.
+   - database and dashboard: s30 (PostGIS load), s31 (COGs), s31b (display copies of the COGs for the map), s32 (views), s33 (PostGIS project), s34 (dashboard SQL, grants), s35 (area catalog), s38 (GeoParquet), s36 (STAC catalog), s37 (PMTiles of the static overlays). `run_all` always adds s32, s34 and s35 when s30 runs, s31b when s30 or s31 runs, s38 when s35 runs, s36 when s30, s31 or s38 runs, and s37 when s30 or s34 runs.
    - A step that raises stops the run (`--keep-going` to continue); the exit code is 1 if a step raised or recorded a FAIL.
 3. **Authoring tools, only when a figure or style design changes:** `Scripts/fig1..fig5*.py`, `rw_layout.py`, `style_sightings.py`. They rebuild layouts in the open project; save the project afterwards and re-run s12 and s22.
 

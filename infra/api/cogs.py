@@ -8,10 +8,17 @@ One mapping, shared so that nothing is guessed twice:
 
 COGs live in Data/cogs/<vintage>/<rel> (step s31), are served at /cogs/<vintage>/<rel> (Caddy) and are mounted read-only at
 /cogs in the TiTiler and API containers, so '/cogs/<vintage>/<rel>' is both the public URL path and the container path.
-STAC items are at /stac/<vintage>/<collection>/<stem>/<stem>.json (step s36)."""
+STAC items are at /stac/<vintage>/<collection>/<stem>/<stem>.json (step s36).
+
+Display copies (cloud-native follow-up F, step s31b): every COG the map draws as raster tiles (each grid layer's COG and the
+hillshade) also has a copy in Web Mercator on the map's tile grid at Data/cogs/_display/<vintage>/<rel>, served to TiTiler as
+/cogs/_display/<vintage>/<rel>, so TiTiler no longer reprojects every tile. They are for the map only: downloads, STAC, the
+area ZIP and catalog.files keep the originals. The folder sits beside the vintage folders, so nothing that walks
+Data/cogs/<vintage>/ picks the copies up."""
 import posixpath
 
 HILLSHADE = 'covariates/gebco2026_hillshade_1km_range_laea.tif'   # the relief under the dashboard and the report map
+DISPLAY = '_display'          # Data/cogs/_display/<vintage>/: the map's Web Mercator display copies (step s31b)
 
 
 def cog_rel(variable, period, source_path):
@@ -45,6 +52,12 @@ def stac_collection(rel):
 def cog_href(vintage, rel):
     """Public URL path of a COG (also its path inside the TiTiler and API containers)."""
     return f'/cogs/{vintage}/{rel}'
+
+
+def display_href(vintage, rel):
+    """Public URL path (and TiTiler/API container path) of a COG's Web Mercator display copy (step s31b). It may not exist:
+    the API checks the file and falls back to cog_href()."""
+    return f'/cogs/{DISPLAY}/{vintage}/{rel}'
 
 
 def stac_href(vintage, rel):

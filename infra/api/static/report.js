@@ -18,15 +18,17 @@ const HILLSHADE = 'covariates/gebco2026_hillshade_1km_range_laea.tif';
 const mapTables = res => ['ref_land_ne10m', 'ref_states_provinces_lines_ne10m', 'narw_critical_habitat_us_ca', 'speed_zones_us_sma', 'wind_leases_boem',
   'label_places', ...(res.area.kind === 'port' ? ['shipping_regs_enc'] : res.area.kind === 'tss' ? ['boston_tss_corridors'] : [])];
 
-function drawMap(res, vintage, src) {
+function drawMap(res, h, src) {
   const A = (kind, name) => AreaRender.attribution(src, kind, name);
   // credits in full (not collapsed), so they print with the map
   const map = new maplibregl.Map({ container: 'map', interactive: false, attributionControl: { compact: false }, preserveDrawingBuffer: true,
     style: { version: 8, glyphs: O + '/static/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dde8ef' } }] } });
   const tiles = p => StaticTiles.urls(p);            // static layers from the PMTiles archive (tilesrc.js)
   map.on('load', () => {
-    const hg = (res.layers_used || []).find(g => g.use === 'report map');     // the API's list names the hillshade COG (workstream R)
-    const hs = hg ? hg.files[0].href : `/cogs/${vintage}/${HILLSHADE}`;
+    // relief: /api/health names the COG TiTiler draws (its Web Mercator display copy, follow-up F); else the hillshade COG the
+    // area result lists (workstream R; its download link in the report stays that original)
+    const hg = (res.layers_used || []).find(g => g.use === 'report map');
+    const hs = h.hillshade || (hg ? hg.files[0].href : `/cogs/${h.vintage}/${HILLSHADE}`);
     map.addSource('hs', { type: 'raster', tileSize: 256, tiles: [O + '/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=' + encodeURIComponent(hs) + '&rescale=0,255' + CogTiles.q()],
                           attribution: A('cog', HILLSHADE) });
     map.addLayer({ id: 'hs', type: 'raster', source: 'hs', paint: { 'raster-opacity': 0.35 } });
@@ -81,7 +83,7 @@ function drawMap(res, vintage, src) {
     $('r-link').textContent = 'Link: ' + location.href;
     AreaRender.renderArea($('results'), res);
     AreaRender.renderDownloads($('results'), res, O);    // the COGs behind the results (workstream R), last: an appendix when printed
-    await drawMap(res, h.vintage, src);
+    await drawMap(res, h, src);
     $('b-print').disabled = false;
   } catch (e) { $('r-title').textContent = 'Report could not be made'; $('msg').textContent = e.message + ' You can go back to the dashboard and try again.'; }
 })();

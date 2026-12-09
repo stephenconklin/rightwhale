@@ -210,13 +210,15 @@ with section('A19'):
         # versioned TiTiler tiles (2026-12-08): /api/health's cogs_version = a hash of the vintage's COG files (path, size,
         # modification time), recomputed here from Data/cogs; with v=<token> a tile is cached for a year, with a malformed v
         # for a day; a missing tile is never cached; every TiTiler tile URL in the page scripts carries the token
+        # (since follow-up F the token also covers the Web Mercator display copies in Data/cogs/_display/<vintage>/, step s31b)
         import hashlib as _hl
-        hh, n, croot = _hl.sha256(), 0, f'{ROOT}/Data/cogs/{vin}'
-        for dp, dns, fns in os.walk(croot):
-            dns.sort()
-            for f in sorted(fns):
-                st = os.stat(os.path.join(dp, f)); n += 1
-                hh.update(f'{os.path.relpath(os.path.join(dp, f), croot)}\0{st.st_size}\0{st.st_mtime_ns}\n'.encode())
+        hh, n = _hl.sha256(), 0
+        for croot, pre in ((f'{ROOT}/Data/cogs/{vin}', ''), (f'{ROOT}/Data/cogs/_display/{vin}', '_display/')):
+            for dp, dns, fns in os.walk(croot):
+                dns.sort()
+                for f in sorted(fns):
+                    st = os.stat(os.path.join(dp, f)); n += 1
+                    hh.update(f'{pre}{os.path.relpath(os.path.join(dp, f), croot)}\0{st.st_size}\0{st.st_mtime_ns}\n'.encode())
         tok = get('/api/health').get('cogs_version')
         if not n or tok != hh.hexdigest()[:12]: bad.append(f'cogs_version {tok} vs {hh.hexdigest()[:12]} from {n} files')
         tq = '/cog/tiles/WebMercatorQuad/{}.png?url=' + urllib.parse.quote(rel) + '&rescale=0,255&v={}'
@@ -419,6 +421,85 @@ with section('A24'):
     if 'layerDownload' not in get('/static/index.js', raw=True)[2].decode(): bad.append('map without the layer download link')
     check('A24', 'COG downloads: layers_used = every engine layer + hillshade, on disk, in STAC, links 206; ZIP cogs/ one per COG, cells exact (CRS, transform, nodata, bands); DATA_LINKS/LICENSES; all-domain links only; report; map link',
           not bad, '; '.join(bad[:6]) or f"{nfiles} layer files in 2 results, {len(seen)} distinct COGs answered 206; all-domain zip {len(zb) // 1024} KB, links only")
+
+with section('A25'):
+    # A25 Web Mercator display copies (CLOUD_NATIVE_PLAN follow-up F, step s31b): /api/layer_cog names a display copy for the
+    # map's tiles (a Duke month, a band of a multi-band AIS file, a temperature water year) and /api/health the hillshade's; the
+    # copies are EPSG:3857 COGs with the original's bands; the download path and STAC item stay the original; Caddy lets TiTiler
+    # read them with the year-long cache; rendered through the front door with the page's colormap, the copy's tiles match the
+    # original's at zooms 5-7 (identical but for cell edges moved by at most one pixel; the copy samples the 5 km cells exactly,
+    # TiTiler's per-tile reprojection approximates) and the hillshade within a few grey levels; the page draws the copies and
+    # links the originals; no display copy is in STAC or in an area result's downloads
+    import numpy as np
+    from PIL import Image
+    from osgeo import gdal
+    gdal.UseExceptions()
+    sys.path.insert(0, ROOT + '/infra/api'); import cogs as CG
+    bad = []; notes = []
+    vin = get('/api/health')['vintage']; tok = get('/api/health').get('cogs_version')
+    SEQ = ['#fff7bc', '#fee391', '#fec44f', '#fe9929', '#ec7014', '#cc4c02', '#a3190f', '#67000d']
+    def colormap(var, per, pooled):           # the page's sequential classes (index.js applyLayer)
+        st = get(f'/api/layer_stats?variable={var}' + ('&pool=months' if pooled else f'&period={per}'))
+        br = sorted(set(float(f'{x:.2g}') for x in (st.get('qpos') or st['q']) if x is not None)); cols = SEQ[len(SEQ) - len(br) - 1:]
+        e = [-1e30] + br + [1e30]; rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+        return [[[-1e30, 1e-30], [0, 0, 0, 0]]] + [[[1e-30 if i == 0 else e[i], e[i + 1]], rgb(cols[i]) + [255]] for i in range(len(e) - 1)]
+    def tile(path, z, x, y, q):
+        s_, h_, b_ = get(f'/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url={urllib.parse.quote(path)}&{q}&v={tok}', raw=True)
+        return (np.asarray(Image.open(io.BytesIO(b_)).convert('RGBA')).astype(int) if s_ == 200 else None), h_
+    def near(P, Q):                            # P's colour found in Q within one pixel
+        Qp = np.pad(Q, ((1, 1), (1, 1), (0, 0)), mode='edge'); ok = np.zeros(P.shape[:2], bool)
+        for dy in (0, 1, 2):
+            for dx in (0, 1, 2): ok |= (Qp[dy:dy + P.shape[0], dx:dx + P.shape[1]] == P).all(axis=2)
+        return ok
+    TILES = {5: [(5, x, y) for x in (9, 10) for y in (11, 12)], 6: [(6, x, y) for x in (19, 20) for y in (22, 23)],
+             7: [(7, x, y) for x in (38, 39) for y in (46, 47)]}       # Gulf of Maine to the Mid-Atlantic
+    for var, per, band, pooled in (('duke_density_2010_2019', '04', None, True), ('ais_speed__ais_speed__seg_ge65ft', '04', 'seg_ge65ft', True),
+                                   ('temperature__bottomt_wy_mean_5km_cetmap', 'wy2015', None, False)):
+        c = get(f'/api/layer_cog?variable={var}&period={per}'); rel = c.get('path', '')[len(f'/cogs/{vin}/'):]
+        if not c.get('display') or c['display'] != f'/cogs/_display/{vin}/{rel}' or c['path'] != f'/cogs/{vin}/{rel}' or c.get('band') != band \
+                or c.get('stac') != CG.stac_href(vin, rel):
+            bad.append(f'layer_cog {var}: {c}'); continue
+        d = gdal.Open(ROOT + '/Data' + c['display']); o = gdal.Open(ROOT + '/Data' + c['path'])
+        if d.GetSpatialRef().GetAuthorityCode(None) != '3857' or d.GetMetadataItem('LAYOUT', 'IMAGE_STRUCTURE') != 'COG' or d.RasterCount != o.RasterCount \
+                or d.GetRasterBand(c['bidx']).GetDescription() != o.GetRasterBand(c['bidx']).GetDescription():
+            bad.append(f'{var}: display copy is not an EPSG:3857 COG with the original\'s bands')
+        d = o = None
+        q = f"bidx={c['bidx']}&colormap=" + urllib.parse.quote(json.dumps(colormap(var, per, pooled)))
+        for z, ts in TILES.items():
+            n = same = edge = 0
+            for (z_, x, y) in ts:
+                a, _ = tile(c['path'], z, x, y, q); b, hb = tile(c['display'], z, x, y, q)
+                if hb.get('Cache-Control') != 'public, max-age=31536000, immutable': bad.append(f"{var} z{z}: display tile cache {hb.get('Cache-Control')}")
+                if a is None or b is None:
+                    if (a is None) != (b is None): bad.append(f'{var} {z}/{x}/{y}: tile on one side only')
+                    continue
+                dif = np.abs(a - b).max(axis=2) > 0
+                n += dif.size; same += int((~dif).sum()); edge += int((dif & near(a, b) & near(b, a)).sum())
+            if not n: bad.append(f'{var} z{z}: no tiles'); continue
+            if same / n < 0.99 or (same + edge) / n < 0.999: bad.append(f'{var} z{z}: {same / n * 100:.2f}% identical, {(same + edge) / n * 100:.3f}% with moved edges')
+            notes.append(f'{var.split("__")[-1][:12]} z{z} {same / n * 100:.2f}%')
+    # hillshade: /api/health names the display copy; grey levels close to the original's
+    h = get('/api/health')
+    if h.get('hillshade') != f'/cogs/_display/{vin}/covariates/gebco2026_hillshade_1km_range_laea.tif': bad.append(f"health hillshade {h.get('hillshade')}")
+    else:
+        dd = []
+        for z, ts in TILES.items():
+            for (z_, x, y) in ts:
+                a, _ = tile(f'/cogs/{vin}/covariates/gebco2026_hillshade_1km_range_laea.tif', z, x, y, 'rescale=0,255'); b, _ = tile(h['hillshade'], z, x, y, 'rescale=0,255')
+                if a is not None and b is not None: dd.append(np.abs(a[..., 0] - b[..., 0]).ravel())
+        m = float(np.concatenate(dd).mean()) if dd else 999
+        if m > 3: bad.append(f'hillshade: mean grey difference {m:.1f}')
+        notes.append(f'hillshade mean difference {m:.2f} grey levels')
+    # the page draws the copies and links the originals; nothing published points at a copy
+    ij = get('/static/index.js', raw=True)[2].decode(); rj = get('/static/report.js', raw=True)[2].decode()
+    tl = [l for l in ij.splitlines() if '/cog/tiles/' in l and 'c.' in l]
+    if len(tl) != 2 or any('c.display || c.path' not in l for l in tl): bad.append('index.js: grid tiles not from c.display || c.path')
+    if 'a(c.path,' not in ij or 'HS_COG = h.hillshade' not in ij or 'h.hillshade ||' not in rj: bad.append('page: download link or hillshade source')
+    stac_hits = [os.path.join(dp, f) for dp, _, fs in os.walk(ROOT + '/Data/public/stac') for f in fs if f.endswith('.json') and '_display' in open(os.path.join(dp, f), encoding='utf-8').read()]
+    if stac_hits: bad.append(f'STAC mentions _display: {stac_hits[:2]}')
+    if '_display' in json.dumps(get('/api/area?id=sma:cape-cod-bay').get('layers_used')): bad.append('area downloads name a display copy')
+    check('A25', 'display copies: layer_cog/health name them, EPSG:3857 COGs with the original bands; downloads/STAC unchanged; tiles via Caddy (year cache) match the original at z5-7 (cell edges only); hillshade close; page draws copies, links originals',
+          not bad, '; '.join(bad[:5]) or ', '.join(notes))
 
 with section('A21'):
     # A21 PMTiles of the static overlays (CLOUD_NATIVE_PLAN workstream C, step s37): /api/health names the archive (from

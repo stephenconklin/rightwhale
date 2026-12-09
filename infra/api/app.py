@@ -101,26 +101,38 @@ _COGV = {}            # vintage -> (time computed, token)
 
 
 def cog_version(vintage):
-    """A short token over the vintage's COG files (path, size, modification time), from the read-only /cogs mount. The page
-    adds it to TiTiler tile URLs as v=..., and Caddy caches those tiles for a year: a COG rebuilt within a vintage, or newly
-    copied to the server, changes the token and so the URLs. Recomputed at most once a minute (about 400 stat calls)."""
+    """A short token over the vintage's COG files and their Web Mercator display copies (path, size, modification time), from
+    the read-only /cogs mount. The page adds it to TiTiler tile URLs as v=..., and Caddy caches those tiles for a year: a COG
+    or display copy rebuilt within a vintage, or newly copied to the server, changes the token and so the URLs. Recomputed at
+    most once a minute (about 700 stat calls)."""
     hit = _COGV.get(vintage)
     if hit and time.time() - hit[0] < 60: return hit[1]
-    root, h, n = os.path.join('/cogs', vintage), hashlib.sha256(), 0
-    for dp, dns, fns in os.walk(root):
-        dns.sort()
-        for f in sorted(fns):
-            st = os.stat(os.path.join(dp, f)); n += 1
-            h.update(f'{os.path.relpath(os.path.join(dp, f), root)}\0{st.st_size}\0{st.st_mtime_ns}\n'.encode())
+    h, n = hashlib.sha256(), 0
+    for root, pre in ((CO.cog_href(vintage, '').rstrip('/'), ''), (CO.display_href(vintage, '').rstrip('/'), CO.DISPLAY + '/')):
+        for dp, dns, fns in os.walk(root):
+            dns.sort()
+            for f in sorted(fns):
+                st = os.stat(os.path.join(dp, f)); n += 1
+                h.update(f'{pre}{os.path.relpath(os.path.join(dp, f), root)}\0{st.st_size}\0{st.st_mtime_ns}\n'.encode())
     tok = h.hexdigest()[:12] if n else None        # no COGs mounted: no token, tiles keep the 1-day cache
     _COGV[vintage] = (time.time(), tok)
     return tok
 
 
+def display_or(vintage, rel):
+    """Path of a COG's Web Mercator display copy (step s31b) if that file is in the /cogs mount, else None (copies not built,
+    or not yet copied to the server: the map then draws the COG itself). Downloads always use the original (cogs.cog_href)."""
+    d = CO.display_href(vintage, rel)
+    return d if os.path.isfile(d) else None
+
+
 @app.get('/api/health')
 def health():
     r = q('SELECT grid.current_vintage() AS vintage, count(*) AS layers FROM grid.layer WHERE vintage = grid.current_vintage()')[0]
-    return {'ok': True, **r, 'pmtiles': PMTILES, 'cogs_version': cog_version(r['vintage']) if r.get('vintage') else None}
+    v = r.get('vintage')
+    # hillshade: the path TiTiler draws the relief from (display copy if present; the download and credit stay the original)
+    return {'ok': True, **r, 'pmtiles': PMTILES, 'cogs_version': cog_version(v) if v else None,
+            'hillshade': (display_or(v, CO.HILLSHADE) or CO.cog_href(v, CO.HILLSHADE)) if v else None}
 
 
 @app.get('/api/layers')
@@ -184,15 +196,16 @@ def cell(cell_id: int, variable: str):
 
 @app.get('/api/layer_cog')
 def layer_cog(variable: str, period: str = 'annual'):
-    """COG of a grid layer: path (inside the TiTiler container, also the public download path /cogs/...) and band for the
-    low-zoom raster view; stac = its STAC item (the map's "Download this layer" links, workstream R)."""
+    """COG of a grid layer: path (inside the TiTiler container, also the public download path /cogs/...) and band;
+    stac = its STAC item (the map's "Download this layer" links, workstream R); display = its Web Mercator display copy for
+    the low-zoom raster view (follow-up F, step s31b; same bands), or null when there is none (the page then draws path)."""
     r = q('SELECT vintage, source_path FROM grid.layer WHERE variable = %s AND period = %s AND vintage = grid.current_vintage()', variable, period)
     if not r: raise HTTPException(404, 'no such layer')
     v = r[0]['vintage']
     c = CO.cog_rel(variable, period, r[0]['source_path'])
     if not c: raise HTTPException(404, 'no COG for this layer')
     rel, band = c
-    path = CO.cog_href(v, rel); out = {'path': path, 'bidx': 1, 'stac': CO.stac_href(v, rel), 'band': band}
+    path = CO.cog_href(v, rel); out = {'path': path, 'bidx': 1, 'stac': CO.stac_href(v, rel), 'band': band, 'display': display_or(v, rel)}
     if band is None: return out
     for i, (_, desc) in enumerate(band_descriptions(path), start=1):     # multi-band file: the band named by the variable
         if desc == band: return {**out, 'bidx': i}
@@ -201,7 +214,7 @@ def layer_cog(variable: str, period: str = 'annual'):
 
 @functools.lru_cache(maxsize=256)
 def band_descriptions(path):
-    """Band descriptions of a COG, from TiTiler's /cog/info (the API container has no data mount)."""
+    """Band descriptions of a COG, from TiTiler's /cog/info (the band index is the same in its display copy)."""
     with urllib.request.urlopen('http://titiler:8000/cog/info?url=' + urllib.parse.quote(path), timeout=10) as r:
         return tuple(tuple(b) for b in json.load(r).get('band_descriptions', []))
 

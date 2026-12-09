@@ -402,6 +402,18 @@ else
     cc=$(curl -s -o /dev/null -D - --max-time 20 --resolve "$SITE:443:$IP" "https://$SITE/cog/tiles/WebMercatorQuad/5/9/11.png?url=%2Fcogs%2F$L_VINT%2Fcovariates%2Fgebco2026_hillshade_1km_range_laea.tif&rescale=0,255&v=$H_COGV" | tr -d '\r' | grep -i '^cache-control:' | cut -d' ' -f2- || true)
     if [[ "$cc" == 'public, max-age=31536000, immutable' ]]; then note "TiTiler tile with v=$H_COGV: cached a year ok"
     else printf '    FAIL TiTiler tile with v=%s: Cache-Control %s\n' "$H_COGV" "${cc:-none}"; FAILS=$((FAILS+1)); fi
+    # the map's Web Mercator display copies (CLOUD_NATIVE_PLAN follow-up F, step s31b): health names the hillshade's copy
+    # when the Mac has one, and TiTiler draws a tile from it (cached a year)
+    if [[ -f Data/cogs/_display/$L_VINT/covariates/gebco2026_hillshade_1km_range_laea.tif ]]; then
+      hs="/cogs/_display/$L_VINT/covariates/gebco2026_hillshade_1km_range_laea.tif"
+      if [[ "$H" != *"\"hillshade\":\"$hs\""* ]]; then printf '    FAIL health does not name the hillshade display copy\n'; FAILS=$((FAILS+1))
+      else
+        hd=$(curl -s -o /dev/null -D - -w '%{http_code}' --max-time 20 --resolve "$SITE:443:$IP" "https://$SITE/cog/tiles/WebMercatorQuad/5/9/11.png?url=${hs//\//%2F}&rescale=0,255&v=$H_COGV" | tr -d '\r' || true)
+        cc=$(grep -i '^cache-control:' <<<"$hd" | cut -d' ' -f2- || true)
+        if [[ "${hd: -3}" == 200 && "$cc" == 'public, max-age=31536000, immutable' ]]; then note "200 ok   display copy tile (hillshade), cached a year"
+        else printf '    FAIL display copy tile: %s, Cache-Control %s\n' "${hd: -3}" "${cc:-none}"; FAILS=$((FAILS+1)); fi
+      fi
+    fi
   fi
   nw=$(rrun 'docker exec rightwhale-titiler-1 sh -c "ps -eo args | grep -c \"[b]in/gunicorn -k\""' || true)
   if [[ "$nw" == 3 ]]; then note "TiTiler: 2 workers ok"
