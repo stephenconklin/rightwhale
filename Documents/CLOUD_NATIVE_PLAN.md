@@ -376,6 +376,19 @@ The area engine already knows which layers it read. Make it return that list in 
 
 **Docs:** a "Bulk data (GeoParquet)" section in `DASHBOARD.md` and `METHODS.md` (how to open the files, with a DuckDB and a QGIS example), and the README data-access paragraph.
 
+### Proposed follow-up: F. Web Mercator display copies of the grid COGs (2026-12-08; not started, needs Steve's go-ahead)
+
+**Why.** After the 2026-12-08 speed fixes (DASHBOARD.md "Raster tile speed": 2 TiTiler workers, year-long caching of versioned tiles, class breaks computed once), the remaining wait at zooms below 7 is TiTiler drawing tiles: about 1.5 s for a new month at the start view, and most of the 5 s first view (69 grid and hillshade tiles). On the server one tile takes about 0.08 s, mostly because TiTiler reprojects the 5 km grid from the CetMap Albers CRS (SRID 910001) into Web Mercator for every tile.
+
+**Idea.**
+- A pipeline step (in s31 or right after it) writes a display copy of each 5 km grid COG the map draws (267 of the 360 COGs are on the 5 km grid; the hillshade too) to `Data/cogs/<vintage>/display/`, already in Web Mercator on the map's tile grid: `gdal_translate -of COG -co TILING_SCHEME=GoogleMapsCompatible`, nearest-neighbour resampling so every pixel keeps its cell's value, a zoom level fine enough that the 5 km cells stay crisp, and the same nodata.
+- `/api/layer_cog` returns the display copy for the map. The "Download this layer" link, STAC (s36), the area ZIP (clip.py) and `catalog.files` keep the original COGs, so analysts still get the data in its own CRS. The display copies are not registered as data files.
+- The COG version token in `/api/health` already covers new files under `/cogs/<vintage>/`, so the cached tiles change with them.
+
+**Before building:** prototype one layer and measure on the server: tile time (one at a time and 32 at once), the extra disk space for all copies, and the pixel-for-pixel match of a rendered tile against today's tile (cell values and edges).
+
+**Checks:** sampled cell values of the display copy equal the original's at cell centres; rendered tiles match today's within edge pixels; A19/A24 still pass (downloads unchanged); before and after timings in the work log.
+
 ### Not in scope (recorded so they aren't redone)
 - **D. COGs from object storage.** With one server the gain is small, and it means reworking the Caddy rule that lets TiTiler open only `/cogs/…`, which is a security control.
   - Users get the same benefit from the COG downloads served by this server (workstream 0).
@@ -397,7 +410,8 @@ TASK
 Implement Documents/CLOUD_NATIVE_PLAN.md, workstreams in this order: 0 (static publishing, COG downloads, caching),
 L (licenses and credits), A (STAC), R (COG downloads in the report, PDF and ZIP), C (PMTiles), B (GeoParquet bulk
 tables). The plan's "Decisions" section is settled: everything is served, all licenses are complied with. Do NOT do
-D (object storage) or E (Zarr), and do not add Parquet to the area download zip. If ROADMAP item 9 shows some
+D (object storage), E (Zarr) or F (Web Mercator display COGs: a proposed follow-up that needs Steve's go-ahead), and
+do not add Parquet to the area download zip. If ROADMAP item 9 shows some
 workstreams done, continue with the first one not done.
 Read first, completely: Documents/CLOUD_NATIVE_PLAN.md, Documents/ROADMAP.md, Documents/DASHBOARD.md,
 Documents/DATABASE.md, Documents/HOSTING_OCI.md, Documents/DATA_SOURCES.md, Documents/AREA_ANALYSIS.md ("Data
