@@ -124,10 +124,14 @@ with section('A17'):
     pooled = get(f'/api/layer_stats?variable={v}&period=04&pool=months')
     single = [get(f'/api/layer_stats?variable={v}&period={m:02d}') for m in range(1, 13)]
     sm = get('/api/sighting_months')
+    # the page asks for pooled stats without a period (one request for all months); the API keeps answers per data load,
+    # so every form gives the same numbers (2026-12-08)
+    same = [get(f'/api/layer_stats?variable={v}&pool=months'), get(f'/api/layer_stats?variable={v}&period=11&pool=months')]
     ok = (pooled.get('n') == sum(x['n'] for x in single) and abs(pooled['max'] - max(x['max'] for x in single)) < 1e-9
+          and all(x == pooled for x in same) and get(f'/api/layer_stats?variable={v}&period=04') == single[3]
           and get(f'/api/layer_stats?variable={v}&period=04&pool=x').get('_status') == 400
           and isinstance(sm, list) and {r['month'] for r in sm if r['month']} == set(range(1, 13)) and sum(r['n'] for r in sm) > 1000)
-    check('A17', 'month slider API: pooled stats = the 12 months together; bad pool 400; OBIS records in all 12 months', ok,
+    check('A17', 'month slider API: pooled stats = the 12 months together, the same with any or no period and when asked again; bad pool 400; OBIS records in all 12 months', ok,
           f"pooled n {pooled.get('n')} vs {sum(x['n'] for x in single)}; records {sum(r['n'] for r in sm) if isinstance(sm, list) else sm}")
 
 with section('A18'):

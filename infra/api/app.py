@@ -133,12 +133,28 @@ def layers():
 MONTHS12 = [f'{m:02d}' for m in range(1, 13)]
 
 
+# Class breaks change only with a data load. Pooled stats (12 months, about 500,000 cell-months) took 3.4-4.5 s on the
+# server for every month the slider showed (2026-12-08), so answers are kept in memory, keyed by the load: the current
+# vintage and its highest run_id (checked at most once a minute). Only valid layers are stored, so the size is bounded
+# by the layers and periods of the database.
+_STATS, _STAMP = {}, [0.0, None]
+
+
+def _load_stamp():
+    if _STAMP[1] is None or time.time() - _STAMP[0] > 60:
+        r = q('SELECT grid.current_vintage() AS v, max(run_id) AS r FROM grid.layer WHERE vintage = grid.current_vintage()')[0]
+        _STAMP[:] = [time.time(), (r['v'], r['r'])]
+    return _STAMP[1]
+
+
 @app.get('/api/layer_stats')
 def layer_stats(variable: str, period: str = 'annual', pool: str | None = None):
     """Class-break statistics for one period, or pooled over the 12 monthly periods (pool=months: one color scale for
     every month, so a month slider compares like with like)."""
     if pool not in (None, 'months'): raise HTTPException(400, 'pool must be "months"')
     ps = MONTHS12 if pool == 'months' else [period]
+    key = (_load_stamp(), variable, tuple(ps))      # pooled: the same answer for every period
+    if key in _STATS: return _STATS[key]
     r = q('SELECT count(*) AS n, min(v.value) AS min, max(v.value) AS max, '
           'percentile_cont(ARRAY[0.1,0.25,0.5,0.75,0.9,0.95,0.99]) WITHIN GROUP (ORDER BY v.value) AS q, '
           'percentile_cont(ARRAY[0.1,0.25,0.5,0.75,0.9,0.95,0.99]) WITHIN GROUP (ORDER BY v.value) FILTER (WHERE v.value > 0.001 * m.mx) AS qpos, '
@@ -148,6 +164,7 @@ def layer_stats(variable: str, period: str = 'annual', pool: str | None = None):
           'WHERE l.variable = %s AND l.period = ANY(%s) AND l.vintage = grid.current_vintage() GROUP BY m.mx', variable, ps, variable, ps)
     if not r or not r[0]['n']:
         raise HTTPException(404, 'no such layer')
+    _STATS[key] = r[0]
     return r[0]
 
 

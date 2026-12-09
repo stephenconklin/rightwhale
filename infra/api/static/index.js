@@ -460,7 +460,7 @@ async function applyLayer() {
   const [label, v, , kind] = current(); const per = document.getElementById('period').value;
   updatePmask();
   const pooled = MONTHS.includes(per) && monthly() && document.getElementById('t-fixed').checked;   // one scale for all 12 months
-  const st = await apiMemo(`/api/layer_stats?variable=${encodeURIComponent(v)}&period=${per}` + (pooled ? '&pool=months' : ''));
+  const st = await apiMemo(`/api/layer_stats?variable=${encodeURIComponent(v)}` + (pooled ? '&pool=months' : `&period=${per}`));   // pooled: one request for all 12 months
   if (my !== APPLY) return;
   let breaks, cols;
   if (kind === 'div') { const m = st.q[6] !== null ? Math.max(Math.abs(st.q[0]), Math.abs(st.q[6])) : st.maxabs; breaks = [-0.75,-0.5,-0.25,0,0.25,0.5,0.75].map(f => f * m); cols = DIV; }
