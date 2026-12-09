@@ -77,7 +77,8 @@ The first-pass steps were originally run interactively. They are now scripts, an
 | s30_load_postgis.py ... s33_project_postgis.py | PostGIS load, COGs, analysis views, PostGIS copy of the project (see DATABASE.md). `run_all` adds s32, s34 and s35 whenever s30 runs | database `rightwhale`, Data/cogs/, RightWhaleMap_postgis.qgz |
 | s34_dashboard_db.py | Applies sql/03_dashboard.sql (web tables, labels, ready-made areas, shipping corridors, tile function), grants, checks | `web` schema |
 | s35_area_catalog.py | Precomputes the area analysis for all ready-made areas (AREA_ANALYSIS.md) | results.area_catalog |
-| s36_stac.py | STAC 1.1 catalog of the COGs (license, credits, checksums, download and tile links); added by `run_all` whenever s30 or s31 runs | Data/public/stac/ (served at /stac/) |
+| s36_stac.py | STAC 1.1 catalog of the COGs (license, credits, checksums, download and tile links) and of the GeoParquet files (`tables` collection); added by `run_all` whenever s30, s31 or s38 runs | Data/public/stac/ (served at /stac/) |
+| s38_geoparquet.py | GeoParquet 1.1 bulk tables: the 5 km grid (one column per layer) and its data dictionary, the ready-made areas with headline results, the redistributable sightings with per-record licenses; added by `run_all` whenever s35 runs, before s36 (which lists them in STAC) | Data/public/parquet/<vintage>/ (served at /parquet/) |
 | s37_pmtiles.py | PMTiles archive of the 21 static vector overlays and label layers (each tile built by PostGIS with Martin's SQL; checked against Martin's tiles); added by `run_all` whenever s30 or s34 runs | Data/public/pmtiles/static_<sha8>.pmtiles (served at /pmtiles/), infra/api/pmtiles.json |
 | s40a_obis_targetgroup.py / s40b_inat_sightings.py / s40_sdm.py | SDM v1: target-group background pull, iNaturalist pull, model fit and validation (SDM.md) | sdm/ |
 | s40c_obis_licenses.py | License and citation of every OBIS dataset behind the right whale records and the SDM background, from the OBIS API (cached in Data/raw/obis/) | infra/api/obis_datasets.csv (tracked) |
@@ -128,7 +129,7 @@ The project folder is a git repository, created once with `Scripts/git_setup.sh`
    - SDM: s40a, s40b, s40c, s40
    - outputs: s22 (figures), s23 (metadata)
    - project: s12 (style export), s13 (rebuild check)
-   - database and dashboard: s30 (PostGIS load), s31 (COGs), s32 (views), s33 (PostGIS project), s34 (dashboard SQL, grants), s35 (area catalog), s36 (STAC catalog), s37 (PMTiles of the static overlays). `run_all` always adds s32, s34 and s35 when s30 runs, s36 when s30 or s31 runs, and s37 when s30 or s34 runs.
+   - database and dashboard: s30 (PostGIS load), s31 (COGs), s32 (views), s33 (PostGIS project), s34 (dashboard SQL, grants), s35 (area catalog), s38 (GeoParquet), s36 (STAC catalog), s37 (PMTiles of the static overlays). `run_all` always adds s32, s34 and s35 when s30 runs, s38 when s35 runs, s36 when s30, s31 or s38 runs, and s37 when s30 or s34 runs.
    - A step that raises stops the run (`--keep-going` to continue); the exit code is 1 if a step raised or recorded a FAIL.
 3. **Authoring tools, only when a figure or style design changes:** `Scripts/fig1..fig5*.py`, `rw_layout.py`, `style_sightings.py`. They rebuild layouts in the open project; save the project afterwards and re-run s12 and s22.
 
@@ -136,6 +137,7 @@ The project folder is a git repository, created once with `Scripts/git_setup.sh`
 - **Dashboard:** https://rightwhale.conklingeospatial.com/ (About tab: sources, licenses and the data catalog).
 - **Rasters:** every COG is downloadable at `/cogs/<vintage>/<path>.tif` and readable in place over HTTP (Range requests; `/vsicurl/` in GDAL and QGIS). The STAC catalog at `/stac/catalog.json` lists each one with its units, time span, footprint, checksum, license and credits (step s36; DASHBOARD.md "Data catalog (STAC)").
 - **Vector overlays:** the 21 static layers of the map (management zones, boundaries, contours, labels) are one PMTiles archive at `/pmtiles/static_<sha8>.pmtiles` (its name is in `/api/health`); QGIS 3.32+ and GDAL read it over HTTP (`/vsicurl/`; no CORS header, so browser tools on other sites cannot) (step s37; DASHBOARD.md "PMTiles").
+- **Bulk tables:** GeoParquet 1.1 files at `/parquet/<vintage>/`: the 5 km grid with one column per layer (75 MB; a bounding-box query over HTTP reads only a few MB), its data dictionary, the 98 ready-made areas with headline results, and the redistributable sightings with each record's license and credit. QGIS 3.36+, GDAL, geopandas and DuckDB read them in place; listed in the STAC catalog (`tables`) (step s38; DASHBOARD.md "Bulk data (GeoParquet)", METHODS.md for DuckDB and QGIS examples).
 - **Licenses:** derived data CC BY 4.0, SDM layers CC BY-NC 4.0, upstream data under their own terms; the site is non-commercial (DATA_SOURCES.md "License audit").
 
 ## Key decisions

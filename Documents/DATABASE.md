@@ -28,10 +28,11 @@ python3 setup_db.py              # first time only: writes .env (random password
 | s32_db_views | (Re)creates `sql/02_views.sql` and compares the views with the pipeline's tables |
 | s36_stac | STAC 1.1 catalog of the COGs of the current vintage → `Data/public/stac/` (served at `/stac/`), from `catalog.files`, `grid.layer` and the files; writes nothing to the database (DASHBOARD.md, "Data catalog (STAC)") |
 | s37_pmtiles | The 21 static `tiles` views → one PMTiles archive `Data/public/pmtiles/static_<sha8>.pmtiles` (served at `/pmtiles/`), each tile built by PostGIS with the SQL Martin runs; writes `infra/api/pmtiles.json` (the file the page uses, via `/api/health`) and one `catalog.files` row (kind `pmtiles`). Runs after s30 or s34 (DASHBOARD.md, "PMTiles") |
+| s38_geoparquet | GeoParquet 1.1 bulk tables → `Data/public/parquet/<vintage>/` (served at `/parquet/`): the grid (from `grid.cell`, `grid.layer`, `grid.cell_value` by binary COPY) and its data dictionary, the ready-made areas (`results.area_catalog` + `web.analysis_areas`), the redistributable sightings (`obs.sightings_obis` of datasets with `catalog.obis_datasets.redistribute`, and `web.inat_sightings`); registers the files in `catalog.files` (kind `parquet`). Runs after s35, before s36 (DASHBOARD.md, "Bulk data (GeoParquet)") |
 | s35_area_catalog | Precomputes area-analysis results for the 98 ready-made areas, then replaces `results.area_catalog` in one transaction, and checks one against a fresh computation (AREA_ANALYSIS.md) |
 | s33_project_postgis | Writes `RightWhaleMap_postgis.qgz` and checks it renders like the working project |
 
-`run_all.py` adds s32, s34 and s35 whenever s30 runs, because a table whose columns change is re-created with CASCADE, and s36 whenever s30 or s31 runs, so the STAC catalog never describes stale COGs. Run them with `Scripts/pipeline/rw.sh --steps s30 s31 s32 s33` (they also run at the end of a full `rw.sh`). **Verification mode writes nothing to the database** (read-only sessions; since 2026-12-06): s30, s32, s34 and s35 only check, s31 checks the existing COGs, s33 writes its project copy to `Data/_verify/`.
+`run_all.py` adds s32, s34 and s35 whenever s30 runs, because a table whose columns change is re-created with CASCADE, s38 whenever s35 runs (the GeoParquet files hold the grid and the area catalog), and s36 whenever s30, s31 or s38 runs, so the STAC catalog never describes stale COGs or Parquet files. Run them with `Scripts/pipeline/rw.sh --steps s30 s31 s32 s33` (they also run at the end of a full `rw.sh`). **Verification mode writes nothing to the database** (read-only sessions; since 2026-12-06): s30, s32, s34 and s35 only check, s31 checks the existing COGs, s33 writes its project copy to `Data/_verify/`.
 
 ## Layout (`sql/01_schema.sql`)
 | Schema | Holds |
@@ -60,7 +61,7 @@ python3 setup_db.py              # first time only: writes .env (random password
 | grid layers `duke_*_se`, `_p05`, `_p95` (2010–2019) | Duke standard error and 5th/95th percentiles, used for the uncertainty ranges |
 
 ## Data catalog (STAC)
-The COGs are described by a static STAC catalog (step s36; DASHBOARD.md, "Data catalog (STAC)"), at `/stac/catalog.json`. Its item metadata comes from `catalog.files` (path, size, sha256, footprint), `grid.layer` (which variable and period each COG holds; `catalog.files.variable`/`period`/`units` stay empty for COGs) and the files themselves (bands, nodata, statistics, projection). The database is not changed by s36, and the reader role still cannot read `catalog.files`.
+The COGs are described by a static STAC catalog (step s36; DASHBOARD.md, "Data catalog (STAC)"), at `/stac/catalog.json`. Its item metadata comes from `catalog.files` (path, size, sha256, footprint), `grid.layer` (which variable and period each COG holds; `catalog.files.variable`/`period`/`units` stay empty for COGs) and the files themselves (bands, nodata, statistics, projection). The database is not changed by s36, and the reader role still cannot read `catalog.files`. Its `tables` collection (workstream B) describes the GeoParquet files of s38 from the files' own Parquet metadata.
 
 ## Example queries
 ```sql

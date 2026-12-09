@@ -164,3 +164,16 @@ Port routing measures (NOAA ENC traffic lanes, separation zones, precautionary a
 
 ### Temperature by water year for any area (2026-12-06)
 s20 now also writes each water-year mean (WY2004–2026, bottom and surface) on the 5 km grid; the area analysis averages them over an area, and over its cells deeper than 150 m. The eight hand-drawn temperature regions remain the basis of the regional tables (s10, s20) but are no longer offered on the dashboard.
+
+### Bulk data (GeoParquet) (2026-12-08)
+Pipeline step s38 writes the 5 km grid (one row per cell, one column per grid layer), the 98 ready-made areas with their headline results and the redistributable sightings as GeoParquet 1.1 files, served at `/parquet/<vintage>/` and listed in the STAC catalog (`tables` collection); details, sizes and checks in DASHBOARD.md "Bulk data (GeoParquet)". The grid values are the ones loaded in PostGIS (every column's cell count and sum equal `grid.layer`; a sample is compared cell by cell), so a result computed from the file matches the dashboard. Licenses: derived data CC BY 4.0, `sdm__*` columns CC BY-NC 4.0, `duke_*` columns the Duke model's CC BY 4.0; sightings keep each record's license (`LICENSE.txt` next to the files).
+
+How to open them (`$V` = the vintage in `/api/health`, e.g. `ais2025_duke12.2_glorys2026-09_obis2026-12-04`):
+- **DuckDB** (reads only the row groups and columns it needs over HTTP; needs the `httpfs` extension, and `spatial` for the geometry):
+  ```sql
+  -- expected right whales in April per 5 km cell in Cape Cod Bay (density per 100 km² × 25 km²)
+  SELECT cell_id, duke_density_2010_2019__04 / 100 * 25 AS expected_whales
+  FROM read_parquet('https://rightwhale.conklingeospatial.com/parquet/$V/grid_$V.parquet')
+  WHERE bbox.xmin <= -69.95 AND bbox.xmax >= -70.65 AND bbox.ymin <= 42.15 AND bbox.ymax >= 41.70;
+  ```
+- **QGIS 3.36+:** *Layer → Add Layer → Add Vector Layer*, Source type *Protocol: HTTP(S)*, URI `https://rightwhale.conklingeospatial.com/parquet/$V/grid_$V.parquet`; style any column (graduated; the whale-density columns are very skewed, so use manual or logarithmic breaks, not quantiles). The column names, units and licenses are in `grid_layers_$V.parquet`.

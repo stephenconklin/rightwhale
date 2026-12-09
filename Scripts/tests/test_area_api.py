@@ -166,7 +166,7 @@ with section('A19'):
         r = c.getresponse(); b = r.read(); h = {k.lower(): v for k, v in r.getheaders()}; c.close(); return r.status, h, b
     PUB = ROOT + '/Data/public'; probe = os.urandom(4096); made = []
     want = {'stac': ('public, max-age=300', True), 'pmtiles': ('public, max-age=31536000, immutable', False),
-            'parquet': ('public, max-age=31536000, immutable', True)}
+            'parquet': ('public, max-age=86400', True)}       # stable GeoParquet names: a day, like /cogs/ (workstream B)
     bad = []
     try:
         for d in want:
@@ -479,5 +479,112 @@ with section('A21'):
     check('A21', 'PMTiles: /api/health names the archive; Range 206 (no encoding, 1-year cache); PMTiles v3 MVT; metadata = the 21 static layers; '
           'sha256 = name; tile over HTTP = Martin; pages load pmtiles pinned with SRI', not bad,
           '; '.join(bad[:5]) or f'{fn}, {size / 1e6:.1f} MB, {len(names)} layers, {ncmp} layers of tile 5/9/11 equal to Martin')
+
+with section('A22'):
+    # A22 GeoParquet bulk tables (CLOUD_NATIVE_PLAN workstream B, step s38): found from the STAC root through the `tables`
+    # collection; each file answers Range requests (206, no Content-Encoding, a day's cache, CORS) and its STAC size and sha256;
+    # read with pyarrow, GDAL's Parquet driver and DuckDB (QGIS's Python); GeoParquet 1.1 `geo` metadata; every grid layer column's
+    # non-null count and sum = grid.layer; the areas = results.area_catalog; the sightings = the map's redistributable records;
+    # a bbox read over HTTP (GDAL /vsicurl/) gives the same cells as a local read and fetches a small part of the file
+    import hashlib, http.client, re as _re
+    import pyarrow as pa, pyarrow.parquet as pq, pyarrow.compute as pc, duckdb, psycopg2
+    from urllib.parse import urljoin
+    from osgeo import gdal, ogr
+    gdal.UseExceptions()
+    bad = []
+    vin = get('/api/health')['vintage']
+    root = get('/stac/catalog.json')
+    vurl = urljoin('/stac/catalog.json', next(l['href'] for l in root['links'] if l['rel'] == 'child' and vin in l['href']))
+    vcat = get(vurl)
+    turl = next((urljoin(vurl, l['href']) for l in vcat['links'] if l['rel'] == 'child' and l['href'].startswith('./tables/')), None)
+    files = {}                                 # key -> (local path, served path, STAC asset)
+    if not turl: bad.append('no tables collection in the vintage catalog')
+    else:
+        tcol = get(turl)
+        if tcol.get('type') != 'Collection' or not tcol.get('providers') or not any(l['rel'] == 'license' for l in tcol['links']): bad.append('tables collection')
+        for il in [l for l in tcol['links'] if l['rel'] == 'item']:
+            iurl = urljoin(turl, il['href']); it = get(iurl)
+            for a in it['assets'].values():
+                served = urljoin(iurl, a['href']); key = served.rsplit('/', 1)[1].replace(f'_{vin}.parquet', '')
+                files[key] = (ROOT + '/Data/public' + served, served, a)
+            if it['properties'].get('table:row_count') is None or not it['properties'].get('table:columns'): bad.append(f"{it['id']}: table extension")
+    if sorted(files) != ['areas', 'grid', 'grid_layers', 'sightings']: bad.append(f'files from STAC: {sorted(files)}')
+    def rng(path, a, b):
+        c = http.client.HTTPConnection('127.0.0.1', 8080, timeout=60); c.request('GET', path, headers={'Range': f'bytes={a}-{b}', 'Accept-Encoding': 'gzip'})
+        r = c.getresponse(); bb = r.read(); h = {k.lower(): v for k, v in r.getheaders()}; c.close(); return r.status, h, bb
+    for key, (local, served, a) in files.items():
+        size = os.path.getsize(local)
+        if not served.startswith(f'/parquet/{vin}/') or size != a['file:size'] or '1220' + hashlib.sha256(open(local, 'rb').read()).hexdigest() != a['file:checksum']:
+            bad.append(f'{key}: STAC size/sha256/path')
+        s, h, tail = rng(served, size - 8, size - 1)
+        if s != 206 or tail[4:] != b'PAR1' or 'content-encoding' in h or h.get('cache-control') != 'public, max-age=86400' or h.get('access-control-allow-origin') != '*':
+            bad.append(f"{key}: Range {s} {tail[4:]} enc {h.get('content-encoding')} cc {h.get('cache-control')} cors {h.get('access-control-allow-origin')}")
+    s, h, b = get(f'/parquet/{vin}/LICENSE.txt', raw=True)
+    if s != 200 or b'Conklin Geospatial' not in b or b'CC BY-NC' not in b: bad.append(f'LICENSE.txt {s}')
+    # geo metadata and the three readers
+    for key, types in (('grid', ['Polygon']), ('areas', ['MultiPolygon']), ('sightings', ['Point'])):
+        if key not in files: continue
+        md = pq.read_schema(files[key][0]).metadata
+        geo = json.loads(md[b'geo']); c = geo['columns'][geo['primary_column']]
+        if not (geo['version'] == '1.1.0' and geo['primary_column'] == 'geometry' and c['encoding'] == 'WKB' and c['geometry_types'] == types
+                and c['crs']['type'] == 'GeographicCRS' and c['crs']['id'] == {'authority': 'OGC', 'code': 'CRS84'}
+                and c['covering']['bbox'] == {k: ['bbox', k] for k in ('xmin', 'ymin', 'xmax', 'ymax')} and len(c['bbox']) == 4):
+            bad.append(f'{key}: geo metadata')
+        if not all(k in md for k in (b'license', b'credit', b'sources')): bad.append(f'{key}: license metadata')
+    con = psycopg2.connect(service='rightwhale'); con.set_session(readonly=True, autocommit=True); cur = con.cursor()
+    cur.execute('SELECT variable, period, n_cells, sum_value FROM grid.layer WHERE vintage=%s', (vin,)); LAY = cur.fetchall()
+    cur.execute('SELECT count(*) FROM grid.cell WHERE in_model OR ocean'); ncell = cur.fetchone()[0]
+    cur.execute('SELECT area_id, area_km2, ocean_km2, on_grid, risk_annual_per_1000km2, expected_whales_max FROM results.area_catalog'); CAT = {r[0]: r[1:] for r in cur.fetchall()}
+    cur.execute("SELECT (SELECT count(*) FROM web.sightings) - (SELECT count(*) FROM obs.sightings_obis s LEFT JOIN catalog.obis_datasets d USING (dataset_id) "
+                "WHERE s.geom IS NOT NULL AND NOT coalesce(d.redistribute, false)), (SELECT count(*) FROM web.inat_sightings)"); n_obis, n_inat = cur.fetchone()
+    cur.execute('SELECT dataset_id FROM catalog.obis_datasets WHERE NOT redistribute'); nored = {r[0] for r in cur.fetchall()}
+    con.close()
+    G = pq.read_table(files['grid'][0])
+    off = []
+    for v, p, n, sv in LAY:
+        c = G.column(f'{v}__{p}'); sm = pc.sum(c.cast(pa.float64())).as_py() or 0.0
+        if len(c) - c.null_count != n or abs(sm - sv) > 1e-5 * max(abs(sv), 1): off.append(f'{v}__{p}')
+    if G.num_rows != ncell or off: bad.append(f'grid: {G.num_rows} rows (cells {ncell}); count/sum off for {len(off)} layers {off[:3]}')
+    # cell by cell: every layer's values in 200 random cells (sums alone cannot see values on the wrong cells)
+    import random
+    pick = random.sample(G.column('cell_id').to_pylist(), 200); at = {c: i for i, c in enumerate(G.column('cell_id').to_pylist())}
+    con = psycopg2.connect(service='rightwhale'); con.set_session(readonly=True, autocommit=True); cur = con.cursor()
+    cur.execute("SELECT l.variable || '__' || l.period, v.cell_id, v.value FROM grid.cell_value v JOIN grid.layer l USING (layer_id) "
+                "WHERE l.vintage = %s AND v.cell_id = ANY(%s)", (vin, pick)); DBV = {(n, c): x for n, c, x in cur.fetchall()}; con.close()
+    cbad = [(n, c) for n in [f'{v}__{p}' for v, p, _, _ in LAY] for c, x in zip(pick, [G.column(n)[at[c]].as_py() for c in pick])
+            if (x is None) != ((n, c) not in DBV) or (x is not None and abs(x - DBV[(n, c)]) > 1e-6 * max(abs(DBV[(n, c)]), 1e-30))]
+    if cbad: bad.append(f'grid: {len(cbad)} cell values differ from grid.cell_value, e.g. {cbad[:2]}')
+    D = pq.read_table(files['grid_layers'][0]).to_pylist()
+    if [d['column'] for d in D] != [n for n in G.column_names if '__' in n] or len(D) != len(LAY): bad.append('grid_layers: columns differ from the grid file')
+    A = pq.read_table(files['areas'][0]).to_pylist()
+    adiff = [r['area_id'] for r in A if r['area_id'] not in CAT or (r['area_km2'], r['ocean_km2'], r['on_grid'], r['risk_annual_per_1000km2'], r['whales_max_expected']) != CAT[r['area_id']]]
+    if len(A) != len(CAT) or adiff: bad.append(f'areas: {len(A)} vs {len(CAT)}; differ {adiff[:3]}')
+    S = pq.read_table(files['sightings'][0]).to_pylist()
+    so = [r for r in S if r['source'] == 'OBIS']; si = [r for r in S if r['source'] == 'iNaturalist']
+    sbad = [r['record_id'] for r in S if not r['license'] or not r['credit'] or r['dataset_id'] in nored or r['noncommercial'] != ('-NC' in r['license'])]
+    if len(so) != n_obis or len(si) != n_inat or sbad: bad.append(f'sightings: OBIS {len(so)} vs {n_obis}, iNaturalist {len(si)} vs {n_inat}; bad {sbad[:3]}')
+    CCB = (-70.65, 41.70, -69.95, 42.15)                                 # Cape Cod Bay
+    def gdal_cells(path):    # the cells in the box with one layer column, as an analyst would query (only the columns read are fetched)
+        ds = gdal.OpenEx(path, gdal.OF_VECTOR); lyr = ds.GetLayer(0); d = lyr.GetLayerDefn(); keep = {'cell_id', 'duke_density_2010_2019__04'}
+        lyr.SetIgnoredFields([d.GetFieldDefn(i).GetName() for i in range(d.GetFieldCount()) if d.GetFieldDefn(i).GetName() not in keep])
+        lyr.SetSpatialFilterRect(*CCB)
+        out = sorted((f.GetField('cell_id'), f.GetField('duke_density_2010_2019__04')) for f in lyr); ds = None; return out
+    loc = gdal_cells(files['grid'][0])
+    gdal.SetConfigOption('CPL_VSIL_NETWORK_STATS_ENABLED', 'YES'); gdal.VSICurlClearCache(); gdal.NetworkStatsReset()
+    rem = gdal_cells('/vsicurl/' + B + files['grid'][1])
+    stats = json.loads(gdal.NetworkStatsGetAsSerializedJSON() or '{}')
+    gdal.SetConfigOption('CPL_VSIL_NETWORK_STATS_ENABLED', None)
+    got = (stats.get('methods', {}).get('GET', {}) or {}).get('downloaded_bytes', 0)
+    gsize = os.path.getsize(files['grid'][0])
+    if not loc or rem != loc or not (0 < got < 0.05 * gsize): bad.append(f'remote bbox read: {len(rem)} cells vs {len(loc)} local; {got / 1e6:.1f} of {gsize / 1e6:.1f} MB fetched')
+    dk = duckdb.connect()
+    n_d = dk.execute('SELECT count(*) FROM read_parquet(?) WHERE bbox.xmin <= ? AND bbox.xmax >= ? AND bbox.ymin <= ? AND bbox.ymax >= ?',
+                     [files['grid'][0], CCB[2], CCB[0], CCB[3], CCB[1]]).fetchone()[0]
+    n_s = dk.execute('SELECT count(*) FROM read_parquet(?)', [files['sightings'][0]]).fetchone()[0]; dk.close()
+    if n_d != len(loc) or n_s != len(S): bad.append(f'duckdb: bbox {n_d} vs {len(loc)}, sightings {n_s} vs {len(S)}')
+    check('A22', 'GeoParquet: from STAC (tables) to 4 files; Range 206 (no encoding, 1-day cache, CORS), size/sha256; geo metadata 1.1; pyarrow/GDAL/DuckDB; '
+          'grid counts and sums = grid.layer; areas = area_catalog; sightings = map\'s licensed records; bbox over HTTP = local, small part fetched', not bad,
+          '; '.join(bad[:5]) or f'{G.num_rows:,} cells x {len(LAY)} layers, {len(A)} areas, {len(S):,} sightings; Cape Cod Bay {len(loc)} cells over HTTP with '
+          f'{got / 1e6:.1f} of {gsize / 1e6:.1f} MB fetched (2 columns)')
 
 nf = sum(r[3] == 'FAIL' for r in RES); print(f'{len(RES)} checks, {nf} failed'); sys.exit(1 if nf else 0)

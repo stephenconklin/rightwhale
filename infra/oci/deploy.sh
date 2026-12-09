@@ -362,7 +362,7 @@ DNS=$(dig +short "$SITE" 2>/dev/null | tail -1)
 closed() { if nc -z -G 3 "$IP" "$1" 2>/dev/null; then warn "port $1 is reachable from outside"; else note "port $1 closed from outside: ok"; fi; }
 closed 5433; closed 5432; closed 8080
 FAILS=0
-if [[ $DRY -eq 1 ]]; then would "check over HTTPS: health + vintage, page, Martin tile, TiTiler tile (and its year-long cache with the COG version), TiTiler 2 workers, COG and PMTiles Range requests, blocked routes and listings, HTTP->HTTPS"
+if [[ $DRY -eq 1 ]]; then would "check over HTTPS: health + vintage, page, Martin tile, TiTiler tile (and its year-long cache with the COG version), TiTiler 2 workers, COG, PMTiles and GeoParquet Range requests, blocked routes and listings, HTTP->HTTPS"
 else
   C=(curl -s -o /dev/null --max-time 20 --resolve "$SITE:443:$IP" --resolve "$SITE:80:$IP" -w '%{http_code}')
   note "waiting for HTTPS (Caddy obtains the certificate on first start) ..."
@@ -388,6 +388,13 @@ else
     if [[ "$got" == 206 ]]; then note "206 ok   https://$SITE/pmtiles/$H_PMF (Range)"
     else printf '    FAIL %s (wanted 206)  PMTiles archive %s\n' "$got" "$H_PMF"; FAILS=$((FAILS+1)); fi
   fi
+  # the GeoParquet grid file of the vintage (CLOUD_NATIVE_PLAN workstream B, step s38): Range request 206, cached a day
+  if [[ -f Data/public/parquet/$L_VINT/grid_$L_VINT.parquet ]]; then
+    hd=$(curl -s -o /dev/null -D - --max-time 20 --resolve "$SITE:443:$IP" -H 'Range: bytes=0-3' -w '%{http_code}' "https://$SITE/parquet/$L_VINT/grid_$L_VINT.parquet" | tr -d '\r' || true)
+    cc=$(grep -i '^cache-control:' <<<"$hd" | cut -d' ' -f2- || true)
+    if [[ "${hd: -3}" == 206 && "$cc" == 'public, max-age=86400' ]]; then note "206 ok   https://$SITE/parquet/$L_VINT/grid_$L_VINT.parquet (Range, cached a day)"
+    else printf '    FAIL GeoParquet grid file: %s, Cache-Control %s (wanted 206, a day)\n' "${hd: -3}" "${cc:-none}"; FAILS=$((FAILS+1)); fi
+  fi
   # TiTiler tiles with the COG version from /api/health are cached for a year; TiTiler runs 2 workers (2026-12-08)
   H_COGV=$(grep -o '"cogs_version":"[0-9a-f]\{12\}"' <<<"$H" | grep -o '[0-9a-f]\{12\}' || true)
   if [[ -z $H_COGV ]]; then printf '    FAIL health gives no cogs_version\n'; FAILS=$((FAILS+1))
@@ -401,6 +408,7 @@ else
   else printf '    FAIL TiTiler gunicorn processes: %s (wanted 3: the master and 2 workers)\n' "${nw:-?}"; FAILS=$((FAILS+1)); fi
   chk 404 "https://$SITE/cogs/"
   chk 404 "https://$SITE/stac/"
+  chk 404 "https://$SITE/parquet/$L_VINT/"
   chk 403 "https://$SITE/cog/info?url=/etc/passwd"
   chk 308 "http://$SITE/"
 fi

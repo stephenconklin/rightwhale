@@ -28,8 +28,9 @@ Order (STEPS below; `rw.sh` without --verify OVERWRITES Data/processed and RELOA
   SDM                  s40a target-group pull; s40b iNaturalist pull; s40c OBIS dataset licenses (writes infra/api/obis_datasets.csv); s40 model
   outputs, project     s22 figure export; s23 ISO metadata; s12 style export; s13 project rebuild check
   database, dashboard  s30 PostGIS load; s31 COGs; s32 views; s33 PostGIS project; s34 dashboard SQL + grants; s35 area catalog;
-                       s36 STAC catalog of the COGs (Data/public/stac); s37 PMTiles of the static overlays (Data/public/pmtiles)
-                       (s32, s34, s35 are added whenever s30 runs; s36 whenever s30 or s31 runs; s37 whenever s30 or s34 runs)
+                       s38 GeoParquet bulk tables (Data/public/parquet; runs before s36, which lists them);
+                       s36 STAC catalog of the COGs and the GeoParquet files (Data/public/stac); s37 PMTiles of the static overlays (Data/public/pmtiles)
+                       (s32, s34, s35 are added whenever s30 runs; s38 whenever s35 runs; s36 whenever s30, s31 or s38 runs; s37 whenever s34 runs)
 Not in STEPS (standalone background downloads): s07b (DFO points, superseded by s07c), s17 (AIS track speeds, ~1 h).
 A step that raises stops the run unless keep_going=True (--keep-going); summary_failed() / the exit code report a raised step
 or a recorded FAIL. Figure authoring scripts (Scripts/fig1..fig5, rw_layout, style_sightings) are outside the pipeline."""
@@ -43,9 +44,9 @@ STEPS = ['s00_setup', 's01_download_sources', 's01b_check_data_updates', 's01c_n
          's08_reference_layers', 's09_dfo_2025_habitat', 's10_temperature_eras', 's11_density_change',
          's14_speed_zones', 's15_speed_zone_coverage', 's16_speed_zone_canada', 's18_risk_speed_weighted', 's18b_risk_monthly_traffic',
          's19_uncertainty_ranges', 's20_temperature_trend', 's21_emolt_check', 's40a_obis_targetgroup', 's40b_inat_sightings', 's40c_obis_licenses', 's40_sdm', 's22_export_figures', 's23_iso_metadata',
-         's12_export_styles', 's13_build_project', 's30_load_postgis', 's31_cogs', 's32_db_views', 's33_project_postgis', 's34_dashboard_db', 's35_area_catalog', 's36_stac', 's37_pmtiles']
+         's12_export_styles', 's13_build_project', 's30_load_postgis', 's31_cogs', 's32_db_views', 's33_project_postgis', 's34_dashboard_db', 's35_area_catalog', 's38_geoparquet', 's36_stac', 's37_pmtiles']
 # s07b (DFO AIS sampler) and s17 (AIS track speeds) are long downloads run separately in the background; see their docstrings.
-NO_COMPARE = {'s35_area_catalog', 's36_stac', 's37_pmtiles', 's40c_obis_licenses', 's40a_obis_targetgroup', 's40b_inat_sightings', 's34_dashboard_db', 's33_project_postgis', 's32_db_views', 's30_load_postgis', 's31_cogs', 's01c_noaa_services', 's01b_check_data_updates', 's22_export_figures', 's23_iso_metadata', 's00_setup', 's01_download_sources', 's07a_dfo_ais_points', 's12_export_styles', 's13_build_project'}   # checked by other means
+NO_COMPARE = {'s35_area_catalog', 's38_geoparquet', 's36_stac', 's37_pmtiles', 's40c_obis_licenses', 's40a_obis_targetgroup', 's40b_inat_sightings', 's34_dashboard_db', 's33_project_postgis', 's32_db_views', 's30_load_postgis', 's31_cogs', 's01c_noaa_services', 's01b_check_data_updates', 's22_export_figures', 's23_iso_metadata', 's00_setup', 's01_download_sources', 's07a_dfo_ais_points', 's12_export_styles', 's13_build_project'}   # checked by other means
 
 
 def _inventory(ver_dir, gpkg):
@@ -81,8 +82,12 @@ def run(steps=None, verify=False, results=None, params=None, quiet=False, keep_g
     # and recompute the area catalog (s35), whose numbers come from the reloaded grid
     if 's30_load_postgis' in sel and not verify:
         sel += [d for d in ('s32_db_views', 's34_dashboard_db', 's35_area_catalog') if d not in sel]
-    # the STAC catalog (s36) describes the COGs (s31) of the current vintage (s30): rebuild it after either, or it goes stale
-    if ('s30_load_postgis' in sel or 's31_cogs' in sel) and not verify and 's36_stac' not in sel:
+    # the GeoParquet files (s38) hold the grid values (s30) and the area catalog (s35, which runs after every s30): rebuild after s35
+    if 's35_area_catalog' in sel and not verify and 's38_geoparquet' not in sel:
+        sel.append('s38_geoparquet')
+    # the STAC catalog (s36) describes the COGs (s31) of the current vintage (s30) and the GeoParquet files (s38, its `tables`
+    # collection): rebuild it after any of them, or it goes stale. s38 runs before s36 (STEPS order), so s36 stays the one writer
+    if ('s30_load_postgis' in sel or 's31_cogs' in sel or 's38_geoparquet' in sel) and not verify and 's36_stac' not in sel:
         sel.append('s36_stac')
     # the PMTiles of the static overlays (s37) are built from the tiles views (s34, which runs after every s30): rebuild after s34
     if 's34_dashboard_db' in sel and not verify and 's37_pmtiles' not in sel:
