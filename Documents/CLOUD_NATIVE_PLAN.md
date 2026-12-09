@@ -376,18 +376,118 @@ The area engine already knows which layers it read. Make it return that list in 
 
 **Docs:** a "Bulk data (GeoParquet)" section in `DASHBOARD.md` and `METHODS.md` (how to open the files, with a DuckDB and a QGIS example), and the README data-access paragraph.
 
-### Proposed follow-up: F. Web Mercator display copies of the grid COGs (2026-12-08; not started, needs Steve's go-ahead)
+### Follow-up F. Web Mercator display copies of the grid COGs (planned 2026-12-08; approved by Steve 2026-12-08)
+
+Proposed 2026-12-08 as a short note; this is the full plan, written after a prototype the same day. Steve approved building it on 2026-12-08.
 
 **Why.** After the 2026-12-08 speed fixes (DASHBOARD.md "Raster tile speed": 2 TiTiler workers, year-long caching of versioned tiles, class breaks computed once), the remaining wait at zooms below 7 is TiTiler drawing tiles: about 1.5 s for a new month at the start view, and most of the 5 s first view (69 grid and hillshade tiles). On the server one tile takes about 0.08 s, mostly because TiTiler reprojects the 5 km grid from the CetMap Albers CRS (SRID 910001) into Web Mercator for every tile.
 
-**Idea.**
-- A pipeline step (in s31 or right after it) writes a display copy of each 5 km grid COG the map draws (267 of the 360 COGs are on the 5 km grid; the hillshade too) to `Data/cogs/<vintage>/display/`, already in Web Mercator on the map's tile grid: `gdal_translate -of COG -co TILING_SCHEME=GoogleMapsCompatible`, nearest-neighbour resampling so every pixel keeps its cell's value, a zoom level fine enough that the 5 km cells stay crisp, and the same nodata.
-- `/api/layer_cog` returns the display copy for the map. The "Download this layer" link, STAC (s36), the area ZIP (clip.py) and `catalog.files` keep the original COGs, so analysts still get the data in its own CRS. The display copies are not registered as data files.
-- The COG version token in `/api/health` already covers new files under `/cogs/<vintage>/`, so the cached tiles change with them.
+**Goal.** Make the map's low-zoom raster tiles (grid layers below zoom 7, and the hillshade at every zoom) about 3 times
+cheaper for TiTiler to draw, by giving it copies already in Web Mercator on the map's tile grid, so it no longer
+reprojects every tile. Nothing that users download changes.
 
-**Before building:** prototype one layer and measure on the server: tile time (one at a time and 32 at once), the extra disk space for all copies, and the pixel-for-pixel match of a rendered tile against today's tile (cell values and edges).
+**Measured (prototype, 2026-12-08, Mac, throwaway TiTiler 2.5.1 container, 1 worker, 1 CPU; files in the session scratchpad):**
 
-**Checks:** sampled cell values of the display copy equal the original's at cell centres; rendered tiles match today's within edge pixels; A19/A24 still pass (downloads unchanged); before and after timings in the work log.
+| | today (reprojected per tile) | Web Mercator copy | file |
+|---|---|---|---|
+| whale density, April (5 km grid, CetMap Albers) | 43 ms per tile with data | 14 ms (copy at zoom 6) | 0.18 MB → 0.45 MB (zoom 6), 0.74 MB (zoom 7); 0.16–0.26 s to write |
+| GEBCO hillshade (1 km, range LAEA) | 64 ms per tile | 24 ms (copy at zoom 7, its native resolution) | 44 MB → 57 MB; 8 s to write |
+
+- Rendered density tiles, copy at zoom 6 against today's, zooms 4–6 (45 tiles with data): 21 identical; 0.12% of pixels
+  differ on average, at cell edges. Hillshade (bilinear twice): mean difference 4 of 255 grey levels (median 1, 95th
+  percentile 17, max 125), about 1.4 levels at the map's 35% opacity.
+- On the server a density tile takes about 76 ms today (2 TiTiler workers since 2026-12-08). Expected (not measured): a new
+  month at low zoom about 1.5 s → 0.6–0.8 s; TiTiler's share of a first view about 3–4 s → 1–1.5 s.
+
+**Facts (checked 2026-12-08):**
+- `Data/cogs/<vintage>/` holds 360 COGs: 303 on the 5 km grid (408 × 518, 93 MB in all) and 57 others (1.08 GB: range-wide
+  layers, GLORYS native, the hillshade, source images).
+- The map draws a grid layer from the COG `/api/layer_cog` names (`cogs.cog_rel`; multi-band files: band by description);
+  the same answer's `path` is also the "Download this layer (COG)" link (`layerDownload` in `index.js`).
+- The hillshade: `index.js` builds `/cogs/<vintage>/covariates/gebco2026_hillshade_1km_range_laea.tif`; `report.js` takes
+  the hillshade's download `href` from the area result's `layers_used`.
+- Things that walk `Data/cogs/<vintage>/` and would pick up anything put inside it: s31 (registration in `catalog.files`,
+  its file count), s36 (STAC: every `.tif` on disk), test A24 (its COG list), the COG version token (`app.cog_version`, test
+  A19). Hence the copies go beside the vintage folder, not inside it.
+- TiTiler mounts all of `Data/cogs` at `/cogs`; Caddy lets TiTiler open any `url=/cogs/…` (no `..`, one `url`): a sibling
+  folder needs no mount or security-rule change. `deploy.sh` rsyncs all of `Data/cogs`. Caddy's `/cogs/` download route
+  would serve the copies too (harmless: public data; not linked anywhere).
+
+**Design:**
+- **Folder:** `Data/cogs/_display/<vintage>/<rel>`, the same `<rel>` as the original (URL `/cogs/_display/<vintage>/<rel>`).
+  The leading underscore keeps it apart from vintage names.
+- **New pipeline step `s31b_display_cogs.py`**, right after s31 in `STEPS`; `run_all` adds it whenever s30 or s31 runs
+  (like s36); in `NO_COMPARE` (own checks).
+  - Which files: every COG `/api/layer_cog` can return for the current vintage (each `grid.layer` row through
+    `cogs.cog_rel`, distinct files), plus the hillshade (`cogs.HILLSHADE`). Not the source images (chart, Fig. 33).
+  - How: `gdal.Translate(format='COG', TILING_SCHEME=GoogleMapsCompatible, ZOOM_LEVEL=6, RESAMPLING=NEAREST,
+    COMPRESS=DEFLATE, PREDICTOR=3 for floats, ADD_ALPHA=NO)`, nodata and band descriptions kept. Overview resampling: the
+    same rule as s31 (NEAREST for p-values, masks, fractions, class-like; AVERAGE otherwise) unless the prototype tile
+    comparison shows NEAREST is closer to today's tiles at zooms 4–5: decide by measurement, record in QA_LOG. Hillshade:
+    `ZOOM_LEVEL=7`, BILINEAR, PREDICTOR=2.
+  - Rebuilt only when the original is newer than the copy (or FORCE): an unchanged copy keeps its modification time, so
+    the COG version token, and the browsers' year-long tile cache, stay valid.
+  - Copies whose original no longer exists, or of an older vintage, are moved to `_to_delete/` (never deleted).
+  - Not registered in `catalog.files` (they are not data files), so the database does not change: deploys stay `--no-db`.
+  - Verification mode: rebuilds into `Data/_verify/cogs_display/<vintage>/` and checks the published copies byte for byte
+    (GDAL's COG writer is deterministic: confirm in the prototype; if not, compare values).
+- **API (`app.py`):**
+  - `/api/layer_cog` adds `display` = `/cogs/_display/<vintage>/<rel>` when that file exists in the mount, else null; `path`
+    (download), `stac`, `bidx`, `band` unchanged.
+  - `/api/health` adds `hillshade` = the display copy's path if it exists, else the original's.
+  - `cog_version` hashes `/cogs/<vintage>` and `/cogs/_display/<vintage>` (so new copies change the tile URLs).
+- **Page:** `index.js` grid raster and month prefetch use `c.display || c.path` for tiles; `layerDownload` keeps `c.path`.
+  Hillshade from `h.hillshade` (fallback: today's path). `report.js` hillshade tiles from `h.hillshade` (its `layers_used`
+  download link stays the original). Without copies (e.g. not yet rsynced) everything falls back to today's COGs.
+
+**Checks:**
+- **s31b:** every expected copy exists, is a COG with the GoogleMapsCompatible tiling scheme and EPSG:3857, has the original's
+  band count, band descriptions and nodata. **Values:** for every 5 km cell with data in every copied file, the display pixel
+  at the cell centre equals the cell's value (exact: at zoom 6 a pixel is at most 2.4 km wide and lies inside one 5 km cell).
+  Hillshade: mean absolute difference against the original at sample points within a stated tolerance. Count, time and MB
+  written.
+- **New API test A25:** `/api/layer_cog` gives `display` for a few layers (a Duke month, a multi-band traffic band, a
+  temperature water year) and the file answers; `/api/health` `hillshade` is the display copy; rendered TiTiler tiles of the
+  copy against the original at zooms 4–6: at least 99% of pixels identical per tile (cell edges only); the download `path`
+  is still the original (A24 unchanged); the COG version token in A19 covers `_display`.
+- **Browser (headless Chrome):** the C before/after screenshot set, popups, presets, pick-on-map, report map, axe; pixel diff
+  against today (expect only cell-edge and faint hillshade differences; look at them).
+- **Timing:** the TiTiler benchmark on the Mac and on the server (one at a time, 32 at once), and the live page timing
+  (start view, month changes) before and after the deploy, in the work log.
+- `zsh Scripts/tests/run_area_checks.sh`: engine 38/0, s35 98/0, API all pass; s31b in verification mode: byte-identical.
+
+**Costs:** about 140 MB of copies on the 5 km grid at zoom 6 plus 57 MB for the hillshade (about 0.2 GB beside 1.1 GB);
+1–1.5 minutes added to a pipeline run that includes s31 (twice that in verification mode); the first deploy after the
+build uploads about 0.2 GB once, later deploys only changed copies; browsers fetch each tile once more after that deploy.
+
+**Docs:** DASHBOARD.md ("Raster tile speed": the copies and the numbers; the titiler row), README.md (s31b row, run order,
+data layout), DATABASE.md (steps table), HOSTING_OCI.md (data size), CLAUDE.md (step coupling: s31b after s30 or s31; the
+`_display` folder in the request path), ROADMAP.md item 9 row F, CLOUD_NATIVE_PLAN.md (this section and Status), QA_LOG.md
+(the overview-resampling decision and any problem found), today's work log.
+
+**Order of work:**
+1. Wait until workstream B is committed, pushed and (if Steve wants) deployed; `git pull`; working tree clean.
+2. Prototype the open choices on one Duke month, one multi-band file and the hillshade: overview resampling, byte-for-byte
+   determinism, the cell-centre value check. Measure before building.
+3. Before captures: browser screenshot set, the Mac TiTiler benchmark, the live page timing.
+4. Build s31b, run_all rule, API, page, tests; run s31b real, then verify.
+5. Checks above; docs; signed commit; push.
+6. Deploy only with Steve's go-ahead: `--dry-run --no-db`, then the real run; live timing after.
+
+**Session prompt (paste into a new Claude Code session on `RightWhale.code-workspace`, after B is done):**
+
+```text
+Continue Steve Conklin's RightWhale project. CLAUDE.md has the commands, architecture and rules: follow them.
+TASK: build follow-up F, Web Mercator display copies of the grid COGs, exactly as planned in
+Documents/CLOUD_NATIVE_PLAN.md, section "Proposed follow-up: F" (if that section is still the short proposal, the full plan
+is in /private/tmp/claude-501/s/188759088052/scratchpad/F_display_cogs_plan.md: copy it into the plan first and commit).
+Steve approved building it (2026-12-08). Read first: the F section, DASHBOARD.md "Raster tile speed", Scripts/pipeline/s31_cogs.py,
+s36_stac.py, run_all.py, infra/api/cogs.py, app.py (layer_cog, health, cog_version), static/index.js (applyLayer,
+prefetchNext, layerDownload, hillshade), static/report.js, Scripts/tests/test_area_api.py (A19, A24). Re-check the plan's
+facts against the code and say what changed. Follow its "Order of work": prototype the open choices first, measure before
+and after, keep everything that users download unchanged, no database change. Deploy only with my go-ahead in the session
+(--dry-run --no-db first). Docs as the plan lists. Summarize with the before/after timings.
+```
 
 ### Not in scope (recorded so they aren't redone)
 - **D. COGs from object storage.** With one server the gain is small, and it means reworking the Caddy rule that lets TiTiler open only `/cogs/…`, which is a security control.
@@ -470,3 +570,4 @@ anything not done and why, the commits, and whether the live site needs a deploy
 - 2026-12-08: **workstream C done** on the Mac. New step s37 builds `Data/public/pmtiles/static_<sha8>.pmtiles` (now `static_c1221935`, 30.0 MB, zooms 0–12, land and boundaries 0–10) from the 21 static `tiles` views; the page reads them through a shared `pmtiles://` protocol (`static/tilesrc.js`, pinned `pmtiles@4.5.0` with SRI); sightings and grid cells stay on Martin. **Design changes from the plan:** (1) tiles are made by PostGIS with Martin's own SQL and written by s37's own PMTiles writer, because GDAL's writer dropped the Cape Cod Bay SMA's main polygon at zoom 9 (tippecanoe not needed); (2) the page keeps one source per overlay over one shared fetch instead of one `static` source, so the workstream L credits, popups, presets and filters stay as they are; (3) the archive's name comes from `infra/api/pmtiles.json` in the API image (`/api/health`), not `catalog.files`, because the server's database changes only by a restore (s37 still registers the file there). **Facts found:** Martin's tile cache outlives a reload on the Mac (s37 checks and restarts it); Martin's feature order is table order for most layers, not fixed for the larger ones (its SQL has no `ORDER BY`), and it decides label collisions, so s37 builds in table order and checks it; three NOAA ENC polygons differ from PostGIS at zoom 12 exactly as Martin's tiles do. Checks: s37 9/9 (verify 10/10, byte-identical); A21; area checks engine 38/0, s35 98/0, API 23/0; headless Chrome: start view 44 → 10 vector tile requests (271 KB vs 113 KB on a first visit, then cached a year), popups, presets, credits, pick-on-map, report and map key unchanged, axe clean. Deployed da9df2b (`--no-db`; all deploy checks passed; live start view 10 vector tile requests, popups, presets and pick-on-map as on the Mac). Next: workstream B in a fresh session.
 - 2026-12-08: **workstream B done** on the Mac (not deployed). New step s38 writes GeoParquet 1.1 to `Data/public/parquet/<vintage>/`: `grid_` (156,088 cells × 363 float32 layer columns, 75 MB), `grid_layers_` (data dictionary with units, licenses and COG/STAC links), `areas_` (98 areas, headline results, no SDM values), `sightings_` (24,140 OBIS records of licensed datasets + 322 iNaturalist; per-record SPDX license, credit, noncommercial flag) and `LICENSE.txt`. Written with pyarrow (own `geo` metadata, bbox covering, OGC:CRS84), rows in Hilbert order, 8,192 per row group, zstd with BYTE_STREAM_SPLIT floats (122 → 75 MB). s36 lists them in a ninth STAC collection, `tables` (table extension); s36's file-name rules moved to `cog_rules.py`, shared with s38 for units and descriptions (COG items byte-identical). **Design changes from the plan:** (1) stable vintage names and a one-day cache for `/parquet/*` instead of a year (`immutable`), because a file can change within a vintage (Caddyfile, A19); (2) s38 runs before s36 in `STEPS` (added after s35; s36 after s30, s31 or s38), so s36 stays the catalog's one writer; (3) checks compare values cell by cell too (a sample), not only counts and sums. Checks: s38 10/10 (verify: byte-identical), s36 11/11 (stac-validator 374/374), A22; area checks engine 38/0, s35 98/0, API 24/0; DuckDB 2.0.1 over HTTP in a throwaway container; geopandas bbox read; QGIS 4.4 opened the grid file over HTTP and styled April density (screenshot). deploy.sh checks the grid file by a Range request. Needs a deploy (`--no-db`: Caddyfile and Data/public only; the database is unchanged).
 - 2026-12-08: **workstream B deployed** (4deb398, `--no-db`; Data/public rsynced, 379 files, 89 MB; Caddy restarted with the new Caddyfile; all deploy checks passed, including the GeoParquet Range request with a day's cache). Live check: STAC root → `tables` → grid item → DuckDB over HTTPS: 103 Cape Cod Bay cells in 1.1 s. All six workstreams of the plan are done and live.
+- 2026-12-08: **follow-up F** planned in full (prototype on the Mac: 3 times cheaper tiles) and approved by Steve. Building it.
