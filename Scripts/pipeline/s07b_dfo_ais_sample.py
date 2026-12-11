@@ -5,7 +5,7 @@ Reads Data/raw/dfo_ais/dfo_ais_2025_points.csv and asks the DFO MapServer identi
 Service: egisp.dfo-mpo.gc.ca .../open_data_donnees_ouvertes/nw_atlantic_vessel_density_2025_ais_densite_des_navires_nw_atlantique_2025_sia/MapServer
 Output: Data/raw/dfo_ais/dfo_ais_2025_identify_samples.csv (one row per point; m01..m12 empty where the layer has no data)."""
 import csv, json, os, subprocess, sys, time
-PROJ = sys.argv[1] if len(sys.argv) > 1 else '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+PROJ = sys.argv[1] if len(sys.argv) > 1 else '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rw_config.py')).read())   # DFO_AIS_* and F()
 SVC = DFO_AIS_SERVICE
 PTS = PROJ + '/Data/raw/' + F('dfo_points')

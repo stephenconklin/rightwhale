@@ -7,7 +7,7 @@ per 5 km cell per month, each segment counted once per cell) give each cell's mo
     risk_mt[m] = expected whales[m] x transits_month[m]         (= risk_index[m] x 12 x share[m])
 Outputs: risk_monthly_traffic/risk_mt_month01-12.tif, risk_mt_annual_sum.tif, traffic_share_month01-12.tif and
 risk_monthly_traffic_summary.csv (monthly totals for the model domain and the action area, with and without monthly traffic)."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import numpy as np
 MIN_SEG = 12

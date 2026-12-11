@@ -14,7 +14,7 @@ Checks recorded in Data/_verify/verification_results.csv (s09): mask pixels vs t
 critical-habitat outlines vs DFO's official polygons (centroid offsets: PASS <= 5 km, CLOSE <= 10 km). Code review PIPE-24.
 Outputs: rightwhale.gpkg:dfo_2025_important_habitat_digitized (4 features: 2 categories x as digitized / isobath-refined);
 fig33 masks re-derived to Data/_verify/ (verification) and compared with the saved masks."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 from scipy import ndimage
 

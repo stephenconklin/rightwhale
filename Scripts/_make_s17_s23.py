@@ -10,13 +10,13 @@ conv('ais_speed_monthly.py', 's17_ais_speed_monthly.py',
 
 conv('make_iso_metadata.py', 's23_iso_metadata.py', 'ISO 19115-2 record for the speed-weighted risk product (needs lxml).', [
     ("PROJ = os.environ.get('RW_PROJ', os.path.expanduser('~/mnt/RightWhale'))\nOUT = PROJ + '/Documents/metadata/narw_speedweighted_strike_risk_iso19115-2.xml'",
-     "PROJ = os.environ.get('RW_PROJ', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale')\n"
+     "PROJ = os.environ.get('RW_PROJ', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale')\n"
      "OUT = PROJ + ('/Data/_verify/metadata/' if os.environ.get('RW_VERIFY') == '1' else '/Documents/metadata/') + 'narw_speedweighted_strike_risk_iso19115-2.xml'\n"
      "os.makedirs(os.path.dirname(OUT), exist_ok=True)", 1)])
 
 conv('check_data_updates.py', 's01b_check_data_updates.py', 'Check every source for a newer release than the versions in rw_config.py.', [
-    ("PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'\n",
-     "PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'\n"
+    ("PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'\n",
+     "PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'\n"
      "exec(open(PROJ + '/Scripts/pipeline/rw_config.py').read())   # versions currently used\n", 1),
     ("yr = 2025", "yr = AIS_YEAR", 1),
     ("'24,148 records (2026-12-04)'", "f'{OBIS_RECORDS:,} records ({OBIS_PULL})'", 1),
@@ -29,7 +29,7 @@ open('pipeline/s22_export_figures.py', 'w').write('''"""Step 22. Export every pr
 Real mode: Exports/figures/. Verification mode: Data/_verify/figures/, and each PNG is compared pixel by pixel with the one
 in Exports/figures (share of pixels differing by more than 30/255), results to Data/_verify/verification_results.csv.
 The layouts themselves are built by the authoring scripts Scripts/fig1..fig5 (run those only when a figure design changes)."""
-PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'
+PIPE = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline'
 exec(open(PIPE + '/rw_common.py').read())
 import csv, time
 from qgis.core import QgsProject, QgsLayoutExporter

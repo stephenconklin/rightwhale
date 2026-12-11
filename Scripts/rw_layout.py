@@ -1,7 +1,7 @@
 """Shared print-layout helpers for the Right Whale project (run inside QGIS).
 
 Usage in the QGIS Python console:
-    exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/rw_layout.py').read())
+    exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/rw_layout.py').read())
 """
 import os
 from qgis.core import (
@@ -13,12 +13,12 @@ from qgis.core import (
 )
 from qgis.PyQt.QtGui import QColor, QFont
 
-PROJ = "/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale"
+PROJ = "/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale"
 OUT = PROJ + "/Exports/figures"
 PAGE_W, PAGE_H = 279.4, 215.9          # US Letter, landscape (mm)
 FONT = "Helvetica"
 NORTH_SVG = "/Applications/QGIS-final-4_4_0.app/Contents/Resources/qgis/svg/arrows/NorthArrow_02.svg"
-AUTHOR = "Map: Stephen Conklin, Conklin Geospatial · 4 Dec 2026 · Practice analysis, not an official NOAA or DFO product"
+AUTHOR = "Map: Stephen Conklin, Conklin Geospatial · 11 Dec 2026 · Independent analysis, not an official NOAA or DFO product"
 
 P = QgsProject.instance()
 WGS = QgsCoordinateReferenceSystem("EPSG:4326")
@@ -190,6 +190,36 @@ def add_north(layout, mapitem, x, y, size=8):
     return p
 
 
+def scale_box(layout, mapitem, km_per_seg, nseg=2, corner="bl", size=6.0, inset=2.0, pad=1.2, arrow=5.5):
+    """Scale bar and a small true-north arrow together in one white box, inside a corner of the map frame.
+    corner: 'bl', 'br', 'tl' or 'tr'. Returns (box, scalebar, arrow)."""
+    s = QgsLayoutItemScaleBar(layout)
+    s.setLinkedMap(mapitem); s.applyDefaultSettings()
+    s.setStyle("Single Box")
+    s.setUnits(Qgis.DistanceUnit.Kilometers); s.setUnitLabel("km")
+    s.setUnitsPerSegment(km_per_seg); s.setNumberOfSegments(nseg); s.setNumberOfSegmentsLeft(0)
+    s.setHeight(1.2); s.setTextFormat(tf(size)); s.setBoxContentSpace(0.4); s.setLabelBarSpace(0.8)
+    s.setBackgroundEnabled(False); s.setFrameEnabled(False)
+    layout.addLayoutItem(s); s.update()
+    s.attemptResize(QgsLayoutSize(1, 1)); s.refreshItemSize()   # shrink to its content (the item never shrinks by itself)
+    sw, sh = s.sizeWithUnits().width(), s.sizeWithUnits().height()
+    bw, bh = pad + sw + pad + arrow + pad, max(sh, arrow) + 2 * pad
+    mp, ms = mapitem.positionWithUnits(), mapitem.sizeWithUnits()
+    x = mp.x() + inset if corner[1] == "l" else mp.x() + ms.width() - inset - bw
+    y = mp.y() + inset if corner[0] == "t" else mp.y() + ms.height() - inset - bh
+    box = rect(layout, x, y, bw, bh, fill="255,255,255,225", outline="#9a9a9a", width="0.15")
+    box.setZValue(s.zValue() - 1)
+    s.attemptMove(QgsLayoutPoint(x + pad, y + (bh - sh) / 2))
+    n = QgsLayoutItemPicture(layout)
+    n.setPicturePath(NORTH_SVG); n.setLinkedMap(mapitem)
+    n.setNorthMode(QgsLayoutItemPicture.NorthMode.TrueNorth)
+    n.attemptMove(QgsLayoutPoint(x + pad + sw + pad, y + (bh - arrow) / 2)); n.attemptResize(QgsLayoutSize(arrow, arrow))
+    layout.addLayoutItem(n)
+    for it in (box, s, n):
+        it.setId(f"scalebox_{mapitem.id() or mapitem.displayName()}")
+    return box, s, n
+
+
 def export(layout, base):
     os.makedirs(OUT, exist_ok=True)
     ex = QgsLayoutExporter(layout)
@@ -220,8 +250,8 @@ def colorbar(layout, layer_name, x, y, w, title, size=6.3, sw_h=3.2, skip_labels
 SIGHT_LAYER = "OBIS sightings 2010-2026 (fig)"
 MONTH_EXPR = 'coalesce(to_int("month"), to_int(substr("eventDate", 6, 2)))'
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-MONTH_COLORS = ["#3b0f70", "#7b1fa2", "#c2185b", "#e53935", "#f4511e", "#fb8c00",
-                "#f9c80e", "#b5c934", "#66a61e", "#1b7837", "#00897b", "#1e6fd9"]
+MONTH_COLORS = ["#513b75", "#8013b5", "#c12063", "#d6223f", "#f45e17", "#ff9800",   # dashboard palette (2026-12-07):
+                "#ffd32e", "#adcb67", "#6ca85d", "#1f6f2c", "#00897b", "#2572e3"]   # color-vision safe, DASHBOARD.md
 
 
 def style_override(mapitem, style_name, layer_name=SIGHT_LAYER):

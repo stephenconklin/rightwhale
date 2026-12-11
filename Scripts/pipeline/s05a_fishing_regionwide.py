@@ -15,7 +15,7 @@ Requests are cached row by row in Data/raw/fishing_footprints (the run resumes a
 Outputs: cumulative/fishing_{pot_lobster,pot_other,gillnet_sink}_landings_lbs_2020_2024.tif (now region-wide; step 05
 still uses only the action-area cells), cumulative/fishing_gear_coverage_domain.tif (1 = covered),
 cumulative/fishing_regionwide_summary.csv. Verification mode rebuilds from the cache and spot-checks SPOT_CELLS cells live."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import random, threading, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed

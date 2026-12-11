@@ -4,7 +4,7 @@ Uses the same code as the dashboard API (infra/api/area_analysis.py), so a ready
 same numbers as drawing it. The table also gives each area's rank: annual relative risk per 1,000 km2 of ocean, among all
 ready-made areas on the grid. Run after s34 (needs web.analysis_areas and web.mgmt_pieces); run_all adds it after s30.
 Checks: every area computed without error; JSON round-trips; one stored area (Cape Cod Bay SMA) equals a fresh computation."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import sys, psycopg2, psycopg2.extras
 sys.path.insert(0, PROJ + '/infra/api'); import area_analysis as AA

@@ -1,4 +1,4 @@
-exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/rw_layout.py').read())
+exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/rw_layout.py').read())
 LAEA = QgsCoordinateReferenceSystem("USER:100001")
 lay = new_layout(
     "Fig1_range_habitat",
@@ -12,7 +12,8 @@ layers = ["Place names", "U.S. EEZ / maritime boundary", "International boundary
           "Right whale critical habitat (U.S. + Canada)", "OBIS sightings 2010-2026 (fig)",
           "DFO 2025 important habitat (isobath-refined, unofficial)", "Land (Natural Earth 10m)",
           "GEBCO 2026 hillshade range-wide (1 km)", "GEBCO 2026 elevation range-wide (1 km)"]
-m = add_map(lay, 10, 26, 190, 172.5, LAEA, (-82, 25, -42, 56), layers, grid_deg=5)
+m = add_map(lay, 10, 26, 190, 167,   # 167 mm: longitude labels clear the sources rule
+            LAEA, (-82, 25, -42, 56), layers, grid_deg=5)
 lx = 205
 add_legend(lay, m, [
     ("Right whale critical habitat (U.S. + Canada)", "Critical habitat (legally designated)"),
@@ -33,5 +34,5 @@ style_override(m, "by month")
 mc = month_counts()
 month_wheel(lay, lx + 32, 98, mc, f"Sightings 2010–2026 by month (n = {sum(mc.values()):,})", r=11, dmax=5.5, label_r=18)
 text(lay, "Dot area<br>∝ records", lx + 22, 98 - 3.5, 20, 7, size=5.6, italic=True, color="#555555", halign="center", html=True)
-add_scalebar(lay, m, 160, 181, 250, 2)
+scale_box(lay, m, 250, 2, 'br')
 lay.refresh()

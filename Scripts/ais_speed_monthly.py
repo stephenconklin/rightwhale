@@ -8,7 +8,7 @@ import sys, time, os
 import numpy as np, shapely, pyproj, subprocess, tempfile
 import pyarrow.parquet as pq
 from osgeo import gdal, osr
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'
 OUT = PROJ + '/Data/processed/ais_speed/'
 REF = PROJ + '/Data/processed/risk/risk_index_month01.tif'
 YEAR = int(sys.argv[1]) if len(sys.argv) > 1 else 2025

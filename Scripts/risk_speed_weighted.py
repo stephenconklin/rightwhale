@@ -4,7 +4,7 @@ Vanderlaan & Taggart 2007 logistic). Cells with transit counts but no track segm
 This weights where whales and traffic overlap by how fast the traffic moves there; it is still a relative index."""
 import os, csv, calendar, numpy as np
 from osgeo import gdal, ogr
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'
 R = PROJ + '/Data/processed/risk/'; S = PROJ + '/Data/processed/ais_speed/'; OUTD = PROJ + '/Data/processed/risk_speed/'
 os.makedirs(OUTD, exist_ok=True)
 GPKG = PROJ + '/Data/processed/rightwhale.gpkg'

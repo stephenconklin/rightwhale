@@ -6,7 +6,7 @@ TIF_for_Download_Albers_2025.zip; Open Government Licence - Canada). s01 lists t
 Method: gdal.Warp average (NoData -9999 ignored), exact transformer (errorThreshold=0), to the Duke CetMap_NA 5 km grid.
 A 5 km cell holds 25 one-km cells, so the value is the mean vessels/day over the cell's valid 1 km cells.
 Outputs: dfo_ais/dfo_ais_<year>_vpd_month01..12.tif and dfo_ais_<year>_vpd_annual.tif (from ALL_VPD_<year>.tif)."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import numpy as np
 MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER']

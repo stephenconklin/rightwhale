@@ -174,9 +174,9 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Land gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_land_ne10m">Land_gray__fig__47595066_f35b_4a7f_9c8a_3bfffb07d65c</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Land gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_land_ne10m">Land_gray__fig__47595066_f35b_4a7f_9c8a_3bfffb07d65c</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -508,14 +508,14 @@
    <customproperties>
     <Option/>
    </customproperties>
-   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598" legend_exp="" legend_split_behavior="0" name="Action area (mock)" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">
+   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598" legend_exp="" legend_split_behavior="0" name="Action area (mock)" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">
     <customproperties>
      <Option type="Map">
       <Option name="legend/label-0" type="QString" value="Action area (mock)"/>
      </Option>
     </customproperties>
    </layer-tree-layer>
-   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b" legend_exp="" legend_split_behavior="0" name="Critical habitat (U.S. Unit 1)" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">
+   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b" legend_exp="" legend_split_behavior="0" name="Critical habitat (U.S. Unit 1)" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">
     <customproperties>
      <Option type="Map">
       <Option name="legend/label-0" type="QString" value="Critical habitat (U.S. Unit 1)"/>
@@ -789,7 +789,7 @@
    <customproperties>
     <Option/>
    </customproperties>
-   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Jan_density_6bf9bc9d_2cbf_4d47_aa18_4c500278d2a1" legend_exp="" legend_split_behavior="0" name="Density (animals / 100 km²)" patch_size="-1,-1" providerKey="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month01.img">
+   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Jan_density_6bf9bc9d_2cbf_4d47_aa18_4c500278d2a1" legend_exp="" legend_split_behavior="0" name="Density (animals / 100 km²)" patch_size="-1,-1" providerKey="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month01.img">
     <customproperties>
      <Option type="Map">
       <Option name="cached_name" type="QString" value="Density (animals / 100 km²)"/>
@@ -1246,10 +1246,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Dec density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month12.img">Dec_density_538ebdaf_ff05_4762_9cbb_32b24fb4abb4</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Dec density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month12.img">Dec_density_538ebdaf_ff05_4762_9cbb_32b24fb4abb4</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -1397,10 +1397,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Nov density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month11.img">Nov_density_1c77c53c_e458_4cb6_9d50_e7c85eeb3f51</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Nov density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month11.img">Nov_density_1c77c53c_e458_4cb6_9d50_e7c85eeb3f51</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -1548,10 +1548,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Oct density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month10.img">Oct_density_d6c95d1f_bfaa_4d29_9a10_5fa04603725b</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Oct density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month10.img">Oct_density_d6c95d1f_bfaa_4d29_9a10_5fa04603725b</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -1699,10 +1699,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Sep density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month09.img">Sep_density_602b52e1_9fc0_4d61_85e9_81bed519254b</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Sep density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month09.img">Sep_density_602b52e1_9fc0_4d61_85e9_81bed519254b</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -1850,10 +1850,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Aug density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month08.img">Aug_density_7380bae5_68fb_44bd_8690_6de66271f74d</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Aug density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month08.img">Aug_density_7380bae5_68fb_44bd_8690_6de66271f74d</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -2001,10 +2001,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Jul density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month07.img">Jul_density_ae1b26cf_58c6_4b9b_a880_a5c3a92a30a2</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Jul density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month07.img">Jul_density_ae1b26cf_58c6_4b9b_a880_a5c3a92a30a2</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -2152,10 +2152,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Jun density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month06.img">Jun_density_1dca67ca_8272_4145_8259_40402a70546f</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Jun density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month06.img">Jun_density_1dca67ca_8272_4145_8259_40402a70546f</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -2303,10 +2303,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="May density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month05.img">May_density_4ef714b4_b699_455a_ae1f_7b7f82286b68</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="May density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month05.img">May_density_4ef714b4_b699_455a_ae1f_7b7f82286b68</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -2454,10 +2454,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Apr density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month04.img">Apr_density_426f74ad_c715_4dca_9d7b_9e1a3ee4e12b</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Apr density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month04.img">Apr_density_426f74ad_c715_4dca_9d7b_9e1a3ee4e12b</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -2605,10 +2605,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Mar density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month03.img">Mar_density_f7986b63_ceed_411b_b3be_acab1a82fdad</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Mar density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month03.img">Mar_density_f7986b63_ceed_411b_b3be_acab1a82fdad</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -2756,10 +2756,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Feb density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month02.img">Feb_density_b227b394_5b31_46b1_b6a8_2b41078014a0</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Feb density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month02.img">Feb_density_b227b394_5b31_46b1_b6a8_2b41078014a0</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -2907,10 +2907,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Jan density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month01.img">Jan_density_6bf9bc9d_2cbf_4d47_aa18_4c500278d2a1</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Jan density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month01.img">Jan_density_6bf9bc9d_2cbf_4d47_aa18_4c500278d2a1</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>

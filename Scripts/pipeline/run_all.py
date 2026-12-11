@@ -38,7 +38,7 @@ import os, io, time, traceback, csv
 
 # the pipeline folder: next to this file when run as a script (rw.sh); RW_PIPE or the Mac default when exec'd in QGIS (PIPE-14)
 PIPE = (os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else
-        os.environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline'))
+        os.environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline'))
 STEPS = ['s00_setup', 's01_download_sources', 's01b_check_data_updates', 's01c_noaa_services', 's02_action_area_density', 's03_ais_risk',
          's04_boston_tss', 's05a_fishing_regionwide', 's05_fishing_cumulative', 's06_bathymetry', 's05c_stressors_rangewide', 's07a_dfo_ais_points', 's07c_dfo_ais_raster', 's07_critical_habitat',
          's08_reference_layers', 's09_dfo_2025_habitat', 's10_temperature_eras', 's11_density_change',

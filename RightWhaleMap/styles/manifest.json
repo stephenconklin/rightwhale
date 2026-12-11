@@ -1,8 +1,8 @@
 {
  "project": "RightWhaleMap.qgz",
- "root": "{ROOT} = /Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale",
+ "root": "{ROOT} = /Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale",
  "crs": "PROJCS[\"unknown\",GEOGCS[\"unknown\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563],AUTHORITY[\"EPSG\",\"6326\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433]],PROJECTION[\"Albers_Conic_Equal_Area\"],PARAMETER[\"latitude_of_center\",34],PARAMETER[\"longitude_of_center\",-78],PARAMETER[\"standard_parallel_1\",27.3333333333333],PARAMETER[\"standard_parallel_2\",40.6666666666667],PARAMETER[\"false_easting\",0],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]",
- "crs_authid": "",
+ "crs_authid": "USER:100000",
  "ellipsoid": "EPSG:7019",
  "variables": {
   "qwc_autogen_searchproviders": "False"
@@ -2613,35 +2613,35 @@
    "template": "layouts/Fig3_action_area_monthly_density.qpt",
    "ok": true,
    "pages": 1,
-   "items": 51
+   "items": 52
   },
   {
    "name": "Fig4_strike_risk_and_boston_tss",
    "template": "layouts/Fig4_strike_risk_and_boston_tss.qpt",
    "ok": true,
    "pages": 1,
-   "items": 53
+   "items": 56
   },
   {
    "name": "Fig1_range_habitat",
    "template": "layouts/Fig1_range_habitat.qpt",
    "ok": true,
    "pages": 1,
-   "items": 39
+   "items": 41
   },
   {
    "name": "Fig5_speed_zones_vs_risk",
    "template": "layouts/Fig5_speed_zones_vs_risk.qpt",
    "ok": true,
    "pages": 1,
-   "items": 62
+   "items": 67
   },
   {
    "name": "Fig2_temperature_vs_density",
    "template": "layouts/Fig2_temperature_vs_density.qpt",
    "ok": true,
    "pages": 1,
-   "items": 59
+   "items": 64
   }
  ]
 }

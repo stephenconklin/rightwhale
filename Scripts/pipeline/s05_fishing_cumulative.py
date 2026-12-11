@@ -16,7 +16,7 @@ DOC-17). Otherwise existing rasters are reused and, in verification mode,
 spot-checked against the live service at SPOT_CELLS random cells.
 Outputs: cumulative/fishing_*_landings_lbs_2020_2024.tif, stressor_*_0to1.tif, cumulative_index_month01-12.tif,
 cumulative_index_annual.tif, cumulative_index_monthly.csv, cumulative_index_sensitivity.csv"""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import random
 from scipy import stats as sst

@@ -10,7 +10,7 @@ import csv, numpy as np
 from osgeo import gdal, ogr, osr
 from scipy import stats
 gdal.UseExceptions()
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'
 RAW = PROJ + '/Data/raw/glorys/'; OUT = PROJ + '/Data/processed/temperature/'
 GPKG = PROJ + '/Data/processed/rightwhale.gpkg'
 FILES = {'bottomT': ('glorys12_bottomT_monthly_2003_2020.nc', 'glorys12_bottomT_monthly_2021_2026-09.nc', 'bottomT'),

@@ -405,35 +405,35 @@
    <customproperties>
     <Option/>
    </customproperties>
-   <layer-tree-layer checked="Qt::Checked" expanded="1" id="TSS_corridors_outline__fig__a55945fc_e163_449b_8eb0_33c558c49439" legend_exp="" legend_split_behavior="0" name="Boston shipping lanes" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=boston_tss_corridors">
+   <layer-tree-layer checked="Qt::Checked" expanded="1" id="TSS_corridors_outline__fig__a55945fc_e163_449b_8eb0_33c558c49439" legend_exp="" legend_split_behavior="0" name="Boston shipping lanes" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=boston_tss_corridors">
     <customproperties>
      <Option type="Map">
       <Option name="cached_name" type="QString" value="Boston shipping lanes"/>
      </Option>
     </customproperties>
    </layer-tree-layer>
-   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Shipping_lanes_TSS__fig__f24c4f7a_9b78_40ca_ba3d_ced22d89ae33" legend_exp="" legend_split_behavior="0" name="Shipping lanes and precautionary areas" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/shipping/shipping_lanes_regs_atlantic.geojson|subset=&quot;THEMELAYER&quot; IN ('Traffic Separation Schemes/Traffic Lanes','Traffic Separation Schemes','Precautionary Areas')">
+   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Shipping_lanes_TSS__fig__f24c4f7a_9b78_40ca_ba3d_ced22d89ae33" legend_exp="" legend_split_behavior="0" name="Shipping lanes and precautionary areas" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/shipping/shipping_lanes_regs_atlantic.geojson|subset=&quot;THEMELAYER&quot; IN ('Traffic Separation Schemes/Traffic Lanes','Traffic Separation Schemes','Precautionary Areas')">
     <customproperties>
      <Option type="Map">
       <Option name="legend/label-0" type="QString" value="Shipping lanes and precautionary areas"/>
      </Option>
     </customproperties>
    </layer-tree-layer>
-   <layer-tree-layer checked="Qt::Checked" expanded="1" id="BOEM_wind_lease_outlines_ee428500_e037_4763_8e81_dc886c347c7c" legend_exp="" legend_split_behavior="0" name="Offshore wind leases" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/wind/boem_wind_lease_outlines_2026-12-04.geojson">
+   <layer-tree-layer checked="Qt::Checked" expanded="1" id="BOEM_wind_lease_outlines_ee428500_e037_4763_8e81_dc886c347c7c" legend_exp="" legend_split_behavior="0" name="Offshore wind leases" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/wind/boem_wind_lease_outlines_2026-12-04.geojson">
     <customproperties>
      <Option type="Map">
       <Option name="legend/label-0" type="QString" value="Offshore wind leases"/>
      </Option>
     </customproperties>
    </layer-tree-layer>
-   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b" legend_exp="" legend_split_behavior="0" name="Critical habitat" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">
+   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b" legend_exp="" legend_split_behavior="0" name="Critical habitat" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">
     <customproperties>
      <Option type="Map">
       <Option name="legend/label-0" type="QString" value="Critical habitat"/>
      </Option>
     </customproperties>
    </layer-tree-layer>
-   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598" legend_exp="" legend_split_behavior="0" name="Action area (mock)" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">
+   <layer-tree-layer checked="Qt::Checked" expanded="1" id="Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598" legend_exp="" legend_split_behavior="0" name="Action area (mock)" patch_size="-1,-1" providerKey="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">
     <customproperties>
      <Option type="Map">
       <Option name="legend/label-0" type="QString" value="Action area (mock)"/>
@@ -2745,10 +2745,10 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="TSS corridors outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=boston_tss_corridors">TSS_corridors_outline__fig__a55945fc_e163_449b_8eb0_33c558c49439</Layer>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Apr density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month04.img">Apr_density_426f74ad_c715_4dca_9d7b_9e1a3ee4e12b</Layer>
+   <Layer name="TSS corridors outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=boston_tss_corridors">TSS_corridors_outline__fig__a55945fc_e163_449b_8eb0_33c558c49439</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Apr density" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_density_month04.img">Apr_density_426f74ad_c715_4dca_9d7b_9e1a3ee4e12b</Layer>
   </LayerSet>
   <AtlasMap atlasDriven="0" margin="0.10000000000000001" scalingMode="2"/>
   <labelBlockingItems/>
@@ -3216,14 +3216,14 @@
    </spatialrefsys>
   </crs>
   <LayerSet>
-   <Layer name="Place names" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_places_labels">Place_names_b0d25e17_48f9_416d_bbba_89a94562969b</Layer>
-   <Layer name="TSS separation-zone centerlines" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=boston_tss_centerlines">TSS_separation_zone_centerlines_f83c645f_8017_465a_8541_b32c9f0e825e</Layer>
-   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
-   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
-   <Layer name="BOEM wind lease outlines" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/wind/boem_wind_lease_outlines_2026-12-04.geojson">BOEM_wind_lease_outlines_ee428500_e037_4763_8e81_dc886c347c7c</Layer>
-   <Layer name="Shipping lanes TSS (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/shipping/shipping_lanes_regs_atlantic.geojson|subset=&quot;THEMELAYER&quot; IN ('Traffic Separation Schemes/Traffic Lanes','Traffic Separation Schemes','Precautionary Areas')">Shipping_lanes_TSS__fig__f24c4f7a_9b78_40ca_ba3d_ced22d89ae33</Layer>
-   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
-   <Layer name="Risk annual sum" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/processed/risk/risk_index_annual_sum.tif">Risk_annual_sum_c345fb94_897f_4ceb_b2f8_c74b23d769b5</Layer>
+   <Layer name="Place names" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_places_labels">Place_names_b0d25e17_48f9_416d_bbba_89a94562969b</Layer>
+   <Layer name="TSS separation-zone centerlines" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=boston_tss_centerlines">TSS_separation_zone_centerlines_f83c645f_8017_465a_8541_b32c9f0e825e</Layer>
+   <Layer name="Action area (mock)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=action_area">Action_area__mock__74c23313_20b6_4106_988c_66789e2f0598</Layer>
+   <Layer name="Critical habitat outline (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=narw_critical_habitat_us_ca">Critical_habitat_outline__fig__e5afb285_0e7b_40a7_b668_623073d04d5b</Layer>
+   <Layer name="BOEM wind lease outlines" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/wind/boem_wind_lease_outlines_2026-12-04.geojson">BOEM_wind_lease_outlines_ee428500_e037_4763_8e81_dc886c347c7c</Layer>
+   <Layer name="Shipping lanes TSS (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/shipping/shipping_lanes_regs_atlantic.geojson|subset=&quot;THEMELAYER&quot; IN ('Traffic Separation Schemes/Traffic Lanes','Traffic Separation Schemes','Precautionary Areas')">Shipping_lanes_TSS__fig__f24c4f7a_9b78_40ca_ba3d_ced22d89ae33</Layer>
+   <Layer name="US states gray (fig)" provider="ogr" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/rightwhale.gpkg|layername=ref_us_states_500k">US_states_gray__fig__1bf863bf_e1b2_4a6d_be78_f92c74121be6</Layer>
+   <Layer name="Risk annual sum" provider="gdal" source="/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/processed/risk/risk_index_annual_sum.tif">Risk_annual_sum_c345fb94_897f_4ceb_b2f8_c74b23d769b5</Layer>
   </LayerSet>
   <ComposerMapGrid annotationExpression="" annotationFormat="3" annotationPrecision="0" blendMode="0" bottomAnnotationDirection="0" bottomAnnotationDisplay="2" bottomAnnotationPosition="1" bottomFrameDivisions="0" crossLength="3" frameAnnotationDistance="0.8" frameFillColor1="255,255,255,255,rgb:1,1,1,1" frameFillColor2="0,0,0,255,rgb:0,0,0,1" gridFrameMargin="0" gridFramePenColor="0,0,0,255,rgb:0,0,0,1" gridFramePenThickness="0.29999999999999999" gridFrameSideFlags="15" gridFrameStyle="0" gridFrameWidth="2" gridStyle="0" intervalX="1" intervalY="1" leftAnnotationDirection="0" leftAnnotationDisplay="1" leftAnnotationPosition="1" leftFrameDivisions="0" maximumIntervalWidth="100" minimumIntervalWidth="50" name="graticule" offsetX="0" offsetY="0" position="3" rightAnnotationDirection="0" rightAnnotationDisplay="3" rightAnnotationPosition="1" rightFrameDivisions="0" rotatedAnnotationsEnabled="0" rotatedAnnotationsLengthMode="0" rotatedAnnotationsMarginToCorner="0" rotatedAnnotationsMinimumAngle="0" rotatedTicksEnabled="0" rotatedTicksLengthMode="0" rotatedTicksMarginToCorner="0" rotatedTicksMinimumAngle="0" show="1" showAnnotation="1" topAnnotationDirection="0" topAnnotationDisplay="3" topAnnotationPosition="1" topFrameDivisions="0" unit="0" uuid="{fd7b1f62-3fab-4e94-8a13-a8e1408128e6}">
    <lineStyle>

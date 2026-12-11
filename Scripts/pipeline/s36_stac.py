@@ -30,7 +30,7 @@ collection the xyz link returns a zoom-5 tile (tables: the data file answers a R
 vintage folder is in an item, with the file's row count and column names.
 Verification mode (RW_VERIFY=1): builds the catalog into Data/_verify/public/stac, checks it, and checks that the
 published catalog is byte-identical to it (read-only for Data/public and the database)."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import psycopg2, re, sys, calendar, shutil, urllib.request, urllib.parse, http.client, hashlib, filecmp
 import pyarrow.parquet as pq

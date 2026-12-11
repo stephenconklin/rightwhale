@@ -12,7 +12,7 @@ Writes the tracked list infra/api/obis_datasets.csv (the API image serves it at 
 every area data ZIP; s34 loads it into catalog.obis_datasets). Columns: dataset_id, title, license (CC0-1.0 | CC-BY-4.0 | CC-BY-NC-4.0 | none), redistribute
 (no when no license is stated: shown on the map, never in bulk downloads; Steve, 2026-12-08), used_for, narw_records,
 citation, url. Verification mode (RW_VERIFY=1): writes Data/_verify/obis_datasets.csv and compares it with the tracked file."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import urllib.request, urllib.parse, re, collections
 import pandas as pd

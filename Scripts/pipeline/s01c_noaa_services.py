@@ -9,7 +9,7 @@
 Raw files go to Data/raw/noaa_services/ (snapshots are never overwritten; the others are re-fetched only if missing or FORCE).
 Verification mode (RW_VERIFY=1) downloads nothing into Data/raw: it reads the files already there (latest DMA snapshot) and
 fails if one is missing."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import datetime
 FORCE = globals().get('FORCE', False); FETCH_SPEED_CLASS = globals().get('FETCH_SPEED_CLASS', False)

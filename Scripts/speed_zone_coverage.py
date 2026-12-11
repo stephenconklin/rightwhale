@@ -3,7 +3,7 @@ Run in QGIS after speed_zones.py. Writes Data/processed/speedzones/*.csv and sma
 import os, calendar, csv
 import numpy as np
 from osgeo import gdal, ogr
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'
 GPKG = PROJ + '/Data/processed/rightwhale.gpkg'
 R = PROJ + '/Data/processed/risk/'
 OUTD = PROJ + '/Data/processed/speedzones/'; os.makedirs(OUTD, exist_ok=True)

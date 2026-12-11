@@ -18,7 +18,7 @@ Validation:
     domain, where the Duke model has values - an independent, effort-corrected density model
 Outputs (Data/processed/sdm/): sdm_suitability_{tg,random}_{season}.tif (0-1 relative suitability; 1 = most like the
 presences), sdm_metrics.csv, sdm_coefficients.csv, sdm_response_curves.csv, sdm_points_summary.csv."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import re, csv, numpy as np, pandas as pd
 from scipy import optimize, stats

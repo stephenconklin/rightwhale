@@ -1,10 +1,10 @@
 #!/bin/zsh
 # One-time git setup for the RightWhale project. Run in Terminal:
-#   zsh ~/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/git_setup.sh
+#   zsh ~/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/git_setup.sh
 # Then create an EMPTY private repo on github.com (New repository -> name: rightwhale -> Private -> no README),
 # and push with the two commands printed at the end.
 set -e
-cd ~/Documents/ConklinGeospatial/Projects/RightWhale
+cd ~/Documents/ConklinGeospatial/Projects/GITHub/RightWhale
 if [ -d .git ]; then echo "already a git repository"; exit 0; fi
 git init -b main
 git add .

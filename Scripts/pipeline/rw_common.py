@@ -16,7 +16,7 @@ from qgis.PyQt.QtCore import QMetaType
 gdal.UseExceptions(); ogr.UseExceptions()
 
 # project folder: RW_PROJ, else the parent of the pipeline folder the caller set in PIPE, else the Mac default (PIPE-14)
-PROJ = os.environ.get('RW_PROJ') or (os.path.dirname(os.path.dirname(globals()['PIPE'])) if globals().get('PIPE') else '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale')
+PROJ = os.environ.get('RW_PROJ') or (os.path.dirname(os.path.dirname(globals()['PIPE'])) if globals().get('PIPE') else '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale')
 PIPE = PROJ + '/Scripts/pipeline'
 RAW = PROJ + '/Data/raw'
 PROC_REAL = PROJ + '/Data/processed'

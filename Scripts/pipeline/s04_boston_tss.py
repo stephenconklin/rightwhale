@@ -17,7 +17,7 @@
    Duke 2003-2009 and 2010-2019 eras.
 Outputs: chart_13267_2004_georef_epsg3395.tif; rightwhale.gpkg:boston_tss_centerlines, boston_tss_corridors;
 boston_tss_exposure_comparison.csv"""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 from scipy import ndimage
 

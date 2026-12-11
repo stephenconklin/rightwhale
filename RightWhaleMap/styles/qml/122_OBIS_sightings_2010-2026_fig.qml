@@ -154,7 +154,7 @@
             <Option name="type" type="QString" value="collection"/>
           </Option>
         </data_defined_properties>
-        <layer class="SimpleMarker" enabled="1" id="{ee955885-1946-401a-952e-2e1e384e06d4}" locked="0" pass="0">
+        <layer class="SimpleMarker" enabled="1" id="{ff72c706-dd74-4831-a37d-016bed7a86f6}" locked="0" pass="0">
           <Option type="Map">
             <Option name="angle" type="QString" value="0"/>
             <Option name="cap_style" type="QString" value="square"/>

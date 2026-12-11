@@ -1,4 +1,4 @@
-exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/rw_layout.py').read())
+exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/rw_layout.py').read())
 import csv
 CET = P.crs()
 tss = {(r["era"], r["month"]): r for r in csv.DictReader(open(PROJ + "/Data/processed/boston_tss_exposure_comparison.csv"))}
@@ -17,15 +17,14 @@ m = add_map(lay, 10, 27, 147, 165, CET, bbox,
             ["Place names", "TSS separation-zone centerlines", "Action area (mock)", "Critical habitat outline (fig)",
              "BOEM wind lease outlines", "Shipping lanes TSS (fig)", "US states gray (fig)", "Risk annual sum"],
             bg="#f2f5f8", grid_deg=1)
-add_scalebar(lay, m, 13, 182, 25, 2)
-add_north(lay, m, 147, 181, size=8)
+scale_box(lay, m, 25, 2, 'bl')
 rx, rw = 163, 107
 text(lay, "Inset: Boston shipping lanes before and after 2007", rx, 26, rw, 4, size=7.5, bold=True)
 text(lay, "Background: April whale density, 2010–2019 mean (key below the inset)", rx, 30.2, rw, 4, size=6.2, italic=True)
 ins = add_map(lay, rx, 34, rw, 64, CET, (-71.05, 41.85, -69.75, 42.55),
               ["TSS corridors outline (fig)", "Critical habitat outline (fig)",
                "US states gray (fig)", "Apr density"], bg="#ffffff")
-add_scalebar(lay, ins, rx + 2, 34 + 64 - 9, 10, 2, size=5.5)
+scale_box(lay, ins, 10, 2, 'bl', size=5.5, arrow=4.5)
 colorbar(lay, "Apr density", rx, 100, rw, "Inset: whale density, April 2010–2019 (animals per 100 km²)", size=6.0, sw_h=2.8)
 y = colorbar(lay, "Risk annual sum", rx, 116, rw, "Main map: relative strike risk index (annual sum)", size=6.0, sw_h=2.8)
 add_legend(lay, m, [("TSS corridors outline (fig)", "Boston shipping lanes"),

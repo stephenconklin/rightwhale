@@ -3,7 +3,7 @@ Every 5 km cell that a unit touches (cell fraction > 0): U.S. units 1 point at t
 (offsets 1.25 and 3.75 km from the cell corner), because the basins are small. 5,265 points in all.
 Writes Data/raw/dfo_ais/dfo_ais_2025_points.csv; the sampler (s07b_dfo_ais_sample.py, plain Python, ~35 min) adds the
 monthly values and writes Data/raw/dfo_ais/dfo_ais_2025_identify_samples.csv, which s07 reads."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import pyproj
 UNITS = ['Unit 1 Northeastern U.S. Foraging Area', 'Unit 2 Southeastern U.S. Calving Area', 'Grand Manan Basin (Bassin)', 'Roseway Basin (Bassin)']

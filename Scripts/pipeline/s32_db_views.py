@@ -2,7 +2,7 @@
 This is an independent check of the database: the views recompute results from grid.cell_value with exact polygon
 intersections, while the pipeline used 10 x 10 supersampled cell fractions. PASS within 0.5 %, CLOSE within 2 %.
 Verification mode (RW_VERIFY=1): read-only session; the views are NOT re-created, only compared (results to the CSV only)."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import psycopg2, csv
 os.environ.setdefault('PGSERVICEFILE', PROJ + '/infra/pg_service.conf')

@@ -5,7 +5,7 @@ Canada: coordinates typed from the Interim Order for the Protection of North Atl
 from qgis.core import *
 from qgis.PyQt.QtCore import QMetaType
 P = QgsProject.instance()
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'
 GPKG = PROJ + '/Data/processed/rightwhale.gpkg'
 CET = QgsCoordinateReferenceSystem('USER:100000')
 WGS = QgsCoordinateReferenceSystem('EPSG:4326')

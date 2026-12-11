@@ -8,7 +8,7 @@ results.cumulative__cumulative_index_monthly, and the tile function must return 
 license, credit and terms URL; every grid variable, tile view and COG maps to at least one source (upstream, not only the
 project's own row).
 Verification mode (RW_VERIFY=1): read-only session; the SQL is NOT re-applied and roles are not touched, only the checks run."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import psycopg2, csv, math, sys
 os.environ.setdefault('PGSERVICEFILE', PROJ + '/infra/pg_service.conf')

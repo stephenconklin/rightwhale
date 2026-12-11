@@ -1,4 +1,4 @@
-exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/rw_layout.py').read())
+exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/rw_layout.py').read())
 LAEA = QgsCoordinateReferenceSystem("USER:100001")
 lay = new_layout(
     "Fig2_temperature_vs_density",
@@ -18,7 +18,7 @@ text(lay, "B. Change in modeled June–August whale density (animals per 100 km�
 mB = add_map(lay, 142.4, y0, mw, mh, LAEA, bbox,
              ref + ["Density model footprint Jun-Aug (fig)", "Density change summer"], bg="#ffffff", grid_deg=5)
 text(lay, "Gulf of St. Lawrence:\nnot covered by the\ndensity model", 228, 63, 40, 12, size=6.5, italic=True, color="#333333")
-add_scalebar(lay, mB, 146, y0 + 3, 200, 2)
+scale_box(lay, mA, 200, 2, 'tl'); scale_box(lay, mB, 200, 2, 'tl')
 yl = y0 + mh + 3
 colorbar(lay, "Bottom temp change annual (range)", 10, yl, 100, "Temperature change (°C)")
 rect(lay, 114, yl + 4.5, 6, 3.2, fill="255,255,255,255", outline="#888888", width="0.1")

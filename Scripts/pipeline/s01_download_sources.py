@@ -6,7 +6,7 @@ Raw files are kept exactly as received. Sources that cannot be fetched by script
 Other steps fetch their own data: fishing footprints (s05a region-wide, cached; s05 action area), DFO AIS density (s07c
 rasters; s07a/s07b points, superseded), AIS vessel tracks (s17), NOAA OPR services (s01c), the SDM pulls (s40a, s40b), the
 speed-zone sources (s14 inputs, listed here), eMOLT (listed here)."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import zipfile, urllib.parse
 

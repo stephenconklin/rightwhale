@@ -16,7 +16,7 @@ Range-wide cumulative index (map layer): I[m] = E[m] x (1 x D_vessel + 1 x D_gea
   (cumulative/fishing_gear_coverage_domain.tif), so the index there leaves gear out.
 Outputs: cumulative/stressor_{vessel_traffic,wind_lease,fixed_gear}_rangewide_0to1.tif, cumulative/stressor_rangewide_references.csv,
   cumulative/cumulative_index_rangewide_month01-12.tif, cumulative/cumulative_index_rangewide_annual.tif"""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 OUTD = PROC + '/cumulative/'; os.makedirs(OUTD, exist_ok=True)
 GEAR = ('pot_lobster', 'pot_other', 'gillnet_sink')

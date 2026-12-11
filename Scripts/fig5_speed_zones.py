@@ -1,5 +1,6 @@
-exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/rw_layout.py').read())
+exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/rw_layout.py').read())
 import csv
+from qgis.PyQt.QtCore import Qt
 CET = QgsCoordinateReferenceSystem("USER:100000")
 SZ = PROJ + "/Data/processed/speedzones/"; RS = PROJ + "/Data/processed/risk_speed/"
 sp = {int(r["month"]): r for r in csv.DictReader(open(RS + "risk_speedweighted_monthly.csv"))}
@@ -15,23 +16,26 @@ lay = new_layout(
     "Duke MGEL NARW density model v12.2, 2010–2019; MarineCadastre AIS transit counts and vessel tracks 2025; Vanderlaan & Taggart 2007 lethality curve; OBIS sightings; Natural Earth; U.S. Census.",
     "Projection: Albers equal-area (Duke MGEL 'CetMap_NA'), WGS84")
 text(lay, "A. U.S. East Coast: annual speed-weighted risk not covered by an active SMA", 10, 26, 128, 5, size=8, bold=True)
-mA = add_map(lay, 10, 32, 128, 150, CET, (-81.8, 28.6, -65.2, 45.0),
+mA = add_map(lay, 10, 32, 128, 147,   # 147 mm: longitude labels clear the colour-bar title
+             CET, (-81.8, 28.6, -65.2, 45.0),
              ["U.S. Seasonal Management Areas (10 kn)", "US states gray (fig)", "Land gray (fig)", "Speed-weighted risk outside active SMAs (annual)"],
              bg="#f2f5f8", grid_deg=4)
-add_scalebar(lay, mA, 13, 172, 200, 2)
+scale_box(lay, mA, 200, 2, 'br')
 colorbar(lay, "Speed-weighted risk outside active SMAs (annual)", 10, 184, 100, "Relative risk outside active SMAs (annual sum)", size=6.0, sw_h=2.8)
 rect(lay, 114, 189, 6, 3.2, fill="0,0,0,0", outline="#111111", width="0.5")
 text(lay, "U.S. SMA\n(label: active dates)", 121, 188, 22, 8, size=5.6)
 text(lay, "B. Gulf of St. Lawrence: 2026 zones and sightings by month (2010–2026)", 145, 26, 125, 5, size=8, bold=True)
 mB = add_map(lay, 145, 32, 125, 80, CET, (-66.6, 45.7, -59.2, 50.4),
              ["OBIS sightings 2010-2026 (fig)", "Canada 2026 speed zones (Transport Canada)", "Land gray (fig)"], bg="#f2f5f8", grid_deg=2)
+scale_box(lay, mB, 100, 2, "bl", size=5.5, arrow=4.5)
 style_override(mB, "by month")
-add_legend(lay, mB, [("Canada 2026 speed zones (Transport Canada)", "Canada 2026 zones")], 145, 113, 74, size=5.6)
-y0 = 117
+add_legend(lay, mB, [("Canada 2026 speed zones (Transport Canada)", "Canada 2026 zones")], 145, 116.5, 74, size=5.6)
+y0 = 123.1
 mc = [(i, MONTH_COLORS[i - 1]) for i in range(1, 13)]
 for k, (i, c) in enumerate(mc):
-    rect(lay, 220 + (k % 6) * 8.3, y0 + 2 + (k // 6) * 7, 2.6, 2.6, fill=c, outline="#333333", width="0.1")
-    text(lay, MONTHS[i - 1], 223 + (k % 6) * 8.3, y0 + 1.6 + (k // 6) * 7, 6, 4, size=5.3)
+    rect(lay, 220 + (k % 6) * 8.3, y0 + 1.9 + (k // 6) * 5, 2.6, 2.6, fill=c, outline="#333333", width="0.1")
+    lab = text(lay, MONTHS[i - 1], 223 + (k % 6) * 8.3, y0 + 1.9 + (k // 6) * 5, 6, 2.6, size=5.3)
+    lab.setVAlign(Qt.AlignmentFlag.AlignVCenter)   # label centred on its swatch
 text(lay, "Sighting month", 220, y0 - 2.5, 50, 4, size=6, bold=True)
 def tbl(ms):
     r = "".join(f"<tr><td>{MONTHS[m - 1]}</td><td align='right'>{float(sp[m]['pct_speedweighted_risk_in_active_sma']):.0f}%</td>"
@@ -44,7 +48,7 @@ html = (f"<b>Results</b> &nbsp;U.S. (risk weighted by the chance that a strike a
         "track segments exceed 10.5 kn (12–14% in the Dec–Apr peak), against 38–48% where whales occur outside them.<br>"
         "Canada: 91% of 2015–2026 Gulf sightings fall in a zone, but in October–November most fall south of the southern static zone, "
         "toward Prince Edward Island and Cabot Strait, and the static zones end on November 15.")
-text(lay, html, 145, 147, 125, 26, size=5.8, html=True)
+text(lay, html, 145, 150.5, 125, 20, size=5.8, html=True)
 text(lay, tbl(range(1, 7)), 145, 172, 61, 22, size=5.4, html=True)
 text(lay, tbl(range(7, 13)), 208, 172, 62, 22, size=5.4, html=True)
 text(lay, "Relative indices; density 2010–19, traffic 2025. Canadian sightings follow survey effort. Map B shows all 2010–2026 sightings; the table uses 2015–2026.",

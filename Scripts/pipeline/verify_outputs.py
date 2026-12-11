@@ -9,7 +9,7 @@ import os, csv, math, time
 import numpy as np
 from osgeo import gdal, ogr
 gdal.UseExceptions(); ogr.UseExceptions()
-PROJ = os.environ.get('RW_PROJ', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale')
+PROJ = os.environ.get('RW_PROJ', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale')
 REAL = PROJ + '/Data/processed'; VER = PROJ + '/Data/_verify/processed'
 RES = PROJ + '/Data/_verify/verification_results.csv'
 

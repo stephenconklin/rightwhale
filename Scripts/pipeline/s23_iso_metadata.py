@@ -9,7 +9,7 @@ import csv, datetime, os, math
 from lxml import etree as ET
 from osgeo import gdal, osr
 
-PROJ = os.environ.get('RW_PROJ', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale')
+PROJ = os.environ.get('RW_PROJ', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale')
 OUT = PROJ + ('/Data/_verify/metadata/' if os.environ.get('RW_VERIFY') == '1' else '/Documents/metadata/') + 'narw_speedweighted_strike_risk_iso19115-2.xml'
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 exec(open(PROJ + '/Scripts/pipeline/rw_config.py').read())     # DUKE_VERSION, AIS_YEAR, ...

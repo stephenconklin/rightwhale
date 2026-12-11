@@ -8,7 +8,7 @@ A last pass registers every COG of the vintage folder, rebuilt or not, with its 
 was not registered).
 Verification mode (RW_VERIFY=1): writes nothing; checks the existing COGs against their sources and that catalog.files
 lists every COG with its current size and sha256 (read-only session; results to the CSV only)."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import numpy as np, psycopg2, csv
 os.environ.setdefault('PGSERVICEFILE', PROJ + '/infra/pg_service.conf')

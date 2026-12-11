@@ -12,7 +12,7 @@ Sightings: OBIS records de-duplicated on lon/lat rounded to 3 decimals + full ev
 de-duplicated records in that era. The Gulf of St. Lawrence box (66.5-60 W, 45.5-50 N) is shown for comparison.
 Outputs: rightwhale.gpkg:narw_critical_habitat_us_ca; critical_habitat_monthly_whales_traffic.csv;
 critical_habitat_obis_sightings_by_era.csv"""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 
 # ---- merged critical habitat ----

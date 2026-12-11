@@ -7,7 +7,7 @@ Risk uses the same fixed traffic weights as risk_index (density/100*25 x mean 20
 here is the density part only; traffic, speed and encounter-model uncertainty are not included."""
 import csv, numpy as np
 from osgeo import gdal, ogr
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'
 D = PROJ + '/Data/raw/duke_narw/Rasters/2010-2019/NARW_v12.2_2010_2019_{k}_month{m:02d}.img'
 GPKG = PROJ + '/Data/processed/rightwhale.gpkg'
 OUT = PROJ + '/Data/processed/uncertainty/'

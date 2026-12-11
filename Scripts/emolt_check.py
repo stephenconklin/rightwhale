@@ -6,7 +6,7 @@ Outputs Data/processed/temperature/emolt_vs_glorys_*.csv: overall bias/RMSE/corr
 import csv, collections, numpy as np
 from osgeo import gdal
 gdal.UseExceptions()
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'
 RAW = PROJ + '/Data/raw/glorys/'; OUT = PROJ + '/Data/processed/temperature/'
 E = PROJ + '/Data/raw/emolt/emolt_rt_bottom_tow_means_2018_2026.csv'
 bands = {}

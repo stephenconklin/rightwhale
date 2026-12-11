@@ -9,7 +9,7 @@ Outputs Data/processed/temperature/emolt_vs_glorys_*.csv: overall bias/RMSE/corr
 import csv, collections, numpy as np
 from osgeo import gdal
 gdal.UseExceptions()
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())   # PROJ, RAW, PROC (output), IN (inputs), GPKG (output), GPKG_IN, CETMAP, data versions (rw_config)
 E = RAW + '/' + F('emolt')
 GLORYS_DIR = RAW + '/glorys/'; OUT = PROC + '/temperature/'; os.makedirs(OUT, exist_ok=True)

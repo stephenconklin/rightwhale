@@ -16,7 +16,7 @@ What goes where (one run = one row in catalog.runs, tagged with a vintage built 
   * catalog.files: every processed .tif/.csv with size, sha256 and (rasters) footprint.
 Checks after loading (and in verification mode): feature counts, row counts, and per-raster value counts and sums
 against the files. Results go to Data/_verify/verification_results.csv (step s30) and, in real mode, catalog.verification."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import io, re, csv, time, hashlib, subprocess
 import numpy as np, pandas as pd, psycopg2

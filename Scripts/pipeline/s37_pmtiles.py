@@ -44,7 +44,7 @@ Real mode: builds into Data/public/pmtiles, writes infra/api/pmtiles.json, regis
 'pmtiles'). The previous archive is kept (pages already open keep working until the deploy after next); older ones are
 moved to _to_delete/pmtiles. Verification mode (RW_VERIFY=1): builds into Data/_verify/public/pmtiles, runs the checks on
 it, and checks that the published archive named in infra/api/pmtiles.json is byte-identical (read-only)."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import psycopg2, gzip, struct, hashlib, shutil, http.client, threading, glob
 from concurrent.futures import ThreadPoolExecutor

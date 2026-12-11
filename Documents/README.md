@@ -100,7 +100,7 @@ The first-pass steps were originally run interactively. They are now scripts, an
 ### Running the pipeline from Terminal
 QGIS does not need to be open, and there is no time limit:
 ```
-cd ~/Documents/ConklinGeospatial/Projects/RightWhale
+cd ~/Documents/ConklinGeospatial/Projects/GITHub/RightWhale
 Scripts/pipeline/rw.sh --verify                    # every step, verification mode (writes Data/_verify, compares)
 Scripts/pipeline/rw.sh --verify --steps s04 s05    # selected steps
 Scripts/pipeline/rw.sh --from s06                  # real mode from s06 on (overwrites Data/processed)

@@ -14,7 +14,7 @@
   speed_zones_us_dma_snapshot       NOAA DMA / Slow Zones active at the latest s01c snapshot (dated in snapshot_date)
   nefsc_aerial_survey_lines/strata  NEFSC right whale aerial survey design (s01c)
   duke_model_footprint_JJA          outline of cells the Duke model predicts in all of June-August (2003-2009 and 2010-2019)"""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import re
 REF = RAW + '/reference/'

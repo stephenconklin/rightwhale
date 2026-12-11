@@ -412,7 +412,9 @@
     <constraint desc="" exp="" field="source"/>
   </constraintExpressions>
   <expressionfields/>
-  <attributeactions/>
+  <attributeactions>
+    <defaultAction key="Canvas" value="{00000000-0000-0000-0000-000000000000}"/>
+  </attributeactions>
   <attributetableconfig actionWidgetStyle="dropDown" sortExpression="" sortOrder="0">
     <columns/>
   </attributetableconfig>

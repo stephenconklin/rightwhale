@@ -9,7 +9,7 @@ Risk uses the same fixed traffic weights as risk_index (density/100*25 x mean 20
 here is the density part only; traffic, speed and encounter-model uncertainty are not included."""
 import csv, numpy as np
 from osgeo import gdal, ogr
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())   # PROJ, RAW, PROC (output), IN (inputs), GPKG (output), GPKG_IN, CETMAP, data versions (rw_config)
 D = DUKE.replace('{era}', '2010-2019').replace('{eraf}', '2010_2019').replace('{stat}', '{k}')
 OUT = PROC + '/uncertainty/'

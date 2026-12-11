@@ -8,7 +8,7 @@ share of pixels differing > 30/255).
 To open the PostGIS project in QGIS, QGIS must find the service: either set PGSERVICEFILE to
 <project>/infra/pg_service.conf (QGIS > Settings > Options > System > Environment) or copy that file's [rightwhale]
 block into ~/.pg_service.conf."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import re, csv, numpy as np
 from qgis.core import QgsProject, QgsDataSourceUri, QgsLayoutExporter, QgsVectorLayer

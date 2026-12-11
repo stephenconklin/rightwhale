@@ -2,7 +2,7 @@
 Real mode: Exports/figures/. Verification mode: Data/_verify/figures/, and each PNG is compared pixel by pixel with the one
 in Exports/figures (share of pixels differing by more than 30/255), results to Data/_verify/verification_results.csv.
 The layouts themselves are built by the authoring scripts Scripts/fig1..fig5 (run those only when a figure design changes)."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import csv, time
 from qgis.core import QgsProject, QgsLayoutExporter

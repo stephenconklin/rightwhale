@@ -132,14 +132,14 @@
       <rastershader>
         <colorrampshader classificationMode="1" clip="0" colorRampType="DISCRETE" labelPrecision="6" maximumValue="nan" minimumValue="nan">
           <item alpha="0" color="#000000" label="0" value="1e-12"/>
-          <item alpha="255" color="#fff5eb" label="&lt;0.02" value="0.02"/>
-          <item alpha="255" color="#fdd0a2" label="0.02–0.06" value="0.06"/>
-          <item alpha="255" color="#fdae6b" label="0.06–0.2" value="0.2"/>
-          <item alpha="255" color="#fd8d3c" label="0.2–0.6" value="0.6"/>
-          <item alpha="255" color="#f16913" label="0.6–2" value="2"/>
-          <item alpha="255" color="#d94801" label="2–6" value="6"/>
-          <item alpha="255" color="#a63603" label="6–20" value="20"/>
-          <item alpha="255" color="#7f2704" label=">20" value="1000000000"/>
+          <item alpha="255" color="#fff7bc" label="&lt;0.02" value="0.02"/>
+          <item alpha="255" color="#fee391" label="0.02–0.06" value="0.06"/>
+          <item alpha="255" color="#fec44f" label="0.06–0.2" value="0.2"/>
+          <item alpha="255" color="#fe9929" label="0.2–0.6" value="0.6"/>
+          <item alpha="255" color="#ec7014" label="0.6–2" value="2"/>
+          <item alpha="255" color="#cc4c02" label="2–6" value="6"/>
+          <item alpha="255" color="#a3190f" label="6–20" value="20"/>
+          <item alpha="255" color="#67000d" label=">20" value="1000000000"/>
           <rampLegendSettings direction="0" maximumLabel="" minimumLabel="" orientation="2" prefix="" suffix="" useContinuousLegend="1">
             <numericFormat id="basic">
               <Option type="Map">

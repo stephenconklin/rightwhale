@@ -30,7 +30,7 @@ wide and lies inside one 5 km cell); the hillshade at a sample of its pixel cent
 original's 1 km pixel: share identical and mean difference); count, time and MB written.
 Verification mode (RW_VERIFY=1): builds every copy into Data/_verify/cogs_display/<vintage>/, checks it, and checks that the
 published copy is byte-identical (GDAL's COG writer is deterministic); read-only for Data/cogs and the database."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 import numpy as np, psycopg2, csv, sys, shutil, filecmp, multiprocessing, concurrent.futures as cf
 os.environ.setdefault('PGSERVICEFILE', PROJ + '/infra/pg_service.conf')

@@ -1,4 +1,4 @@
-exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/rw_layout.py').read())
+exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/rw_layout.py').read())
 import csv
 CET = P.crs()
 LAEA = QgsCoordinateReferenceSystem("USER:100001")
@@ -23,8 +23,7 @@ for i, mo in enumerate(months):
     n = float(rows[i + 1]["expected_animals_mean"])
     rect(lay, x + 0.8, y + 0.8, 24, 5.6, fill="255,255,255,225", outline="#bbbbbb", width="0.1")
     text(lay, f"<b>{mo}</b> · {n:,.0f} whales", x + 1.6, y + 1.4, 23, 5, size=7, html=True)
-add_scalebar(lay, first, x0 + 2, y0 + h - 9, 50, 1, size=5.5)
-add_north(lay, first, x0 + w - 7, y0 + h - 9, size=6)
+scale_box(lay, first, 50, 1, 'bl', size=5.2, arrow=4.5)
 # right column
 rx, rw = 223, 47
 add_legend(lay, first, [("Jan density", "Density (animals / 100 km²)")], rx, y0, rw, size=6.8)

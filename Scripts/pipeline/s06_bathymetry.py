@@ -23,7 +23,7 @@ Products:
   Gulf of Maine temperature region (step 10 / temperature_trend.py).
   rightwhale.gpkg:ref_depth_contours             -50, -100, -200, -1000, -2000, -3000, -4000 m from the 500 m elevation
                                                   (ContourGenerateEx; all pieces kept)"""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 
 GB = RAW + '/gebco/'

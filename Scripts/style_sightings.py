@@ -9,8 +9,8 @@ LAYER = "OBIS sightings 2010-2026 (fig)"
 MONTH_EXPR = 'coalesce(to_int("month"), to_int(substr("eventDate", 6, 2)))'
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 # cyclic, season-anchored: winter purples/blues, spring magenta-red, summer orange-yellow, fall green-teal
-MONTH_COLORS = ["#3b0f70", "#7b1fa2", "#c2185b", "#e53935", "#f4511e", "#fb8c00",
-                "#f9c80e", "#b5c934", "#66a61e", "#1b7837", "#00897b", "#1e6fd9"]
+MONTH_COLORS = ["#513b75", "#8013b5", "#c12063", "#d6223f", "#f45e17", "#ff9800",   # dashboard palette (2026-12-07):
+                "#ffd32e", "#adcb67", "#6ca85d", "#1f6f2c", "#00897b", "#2572e3"]   # color-vision safe, DASHBOARD.md
 SEASONS = [("Winter (Dec–Feb)", (12, 1, 2), "#2c7bb6"), ("Spring (Mar–May)", (3, 4, 5), "#d7191c"),
            ("Summer (Jun–Aug)", (6, 7, 8), "#fdae61"), ("Fall (Sep–Nov)", (9, 10, 11), "#1a9641")]
 
@@ -72,7 +72,7 @@ def style_override(mapitem, style_name, layer_name=LAYER):
 if __name__ == "__main__" or True:
     import csv
     counts = {}
-    for row in csv.DictReader(open("/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Data/raw/obis/obis_eubalaena_glacialis_2026-12-04.csv")):
+    for row in csv.DictReader(open("/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Data/raw/obis/obis_eubalaena_glacialis_2026-12-04.csv")):
         try:
             if int(float(row["date_year"] or 0)) < 2010:
                 continue

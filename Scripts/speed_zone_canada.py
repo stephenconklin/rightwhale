@@ -3,7 +3,7 @@ The Duke density model does not cover the Gulf, so sightings (effort-biased) sta
 from qgis.core import *
 import collections, csv, statistics
 P = QgsProject.instance()
-PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale'
+PROJ = '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale'
 GPKG = PROJ + '/Data/processed/rightwhale.gpkg'
 OUT = PROJ + '/Data/processed/speedzones/gsl_sightings_by_zone_2015_2026.csv'
 ca = QgsVectorLayer(GPKG + '|layername=speed_zones_ca_tc_2026', 'ca', 'ogr')

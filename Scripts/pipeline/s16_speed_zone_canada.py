@@ -5,7 +5,7 @@ The Duke density model does not cover the Gulf, so sightings (effort-biased) sta
 from qgis.core import *
 import collections, csv, statistics
 P = QgsProject.instance()
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())   # PROJ, RAW, PROC (output), IN (inputs), GPKG (output), GPKG_IN, CETMAP, data versions (rw_config)
 os.makedirs(PROC + '/speedzones', exist_ok=True)
 OUT = PROC + '/speedzones/gsl_sightings_by_zone_2015_2026.csv'

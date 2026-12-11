@@ -14,7 +14,7 @@
 
 ## Health checks (run before a demo)
 ```
-cd ~/Documents/ConklinGeospatial/Projects/RightWhale
+cd ~/Documents/ConklinGeospatial/Projects/GITHub/RightWhale
 Scripts/pipeline/rw.sh --verify            # whole pipeline, verification mode (~10 min; writes nothing real; exit 1 on a FAIL)
 /bin/zsh Scripts/tests/run_area_checks.sh  # area engine + API tests (~4 min; exit 1 on a FAIL)
 ```

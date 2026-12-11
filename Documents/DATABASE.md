@@ -4,7 +4,7 @@ The `rightwhale` database runs in Docker (OrbStack on the Mac; the same compose 
 
 ## Start, stop, connect
 ```
-cd ~/Documents/ConklinGeospatial/Projects/RightWhale/infra
+cd ~/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/infra
 docker compose up -d db          # start (also on reboot: restart policy unless-stopped)
 docker compose stop db           # stop; data persists in the Docker volume rightwhale_pgdata
 python3 setup_db.py              # first time only: writes .env (random password) and pg_service.conf, starts the db

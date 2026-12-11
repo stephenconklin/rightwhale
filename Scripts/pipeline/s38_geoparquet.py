@@ -50,7 +50,7 @@ Real mode writes Data/public/parquet/<vintage>/ (each file through a .part file)
 stops the step before anything is published (the new files stay in Data/_verify/public/parquet). Verification mode
 (RW_VERIFY=1) builds into Data/_verify/public/parquet, checks, and checks that the published files are byte-identical
 (read-only for Data/public and the database)."""
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())
 exec(open(PIPE + '/cog_rules.py').read())        # units and titles of the COGs (shared with s36)
 import psycopg2, io, sys, shutil, filecmp, glob

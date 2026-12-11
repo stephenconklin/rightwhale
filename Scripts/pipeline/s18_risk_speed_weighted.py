@@ -8,7 +8,7 @@ Each monthly file has values in exactly the cells risk_index_monthMM has (cells 
 basins in summer included); the annual files only in cells modelled all 12 months, as risk_index_annual_sum (PIPE-04)."""
 import os, csv, calendar, numpy as np
 from osgeo import gdal, ogr
-PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
+PIPE = globals().get('PIPE') or __import__('os').environ.get('RW_PIPE', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline')   # run_all passes PIPE (PIPE-14)
 exec(open(PIPE + '/rw_common.py').read())   # PROJ, RAW, PROC (output), IN (inputs), GPKG (output), GPKG_IN, CETMAP, data versions (rw_config)
 R = IN + '/risk/'; S = IN + '/ais_speed/'; OUTD = PROC + '/risk_speed/'
 os.makedirs(OUTD, exist_ok=True)

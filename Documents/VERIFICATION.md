@@ -10,7 +10,7 @@ Every step of the first pass was first run interactively in QGIS. Those steps ar
 ## How to repeat it
 In the QGIS Python console, with `RightWhaleMap.qgz` open:
 ```python
-exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale/Scripts/pipeline/run_all.py').read())
+exec(open('/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale/Scripts/pipeline/run_all.py').read())
 run(verify=True)                                    # all steps; or run(['s04'], verify=True) for one
 run(['s05'], verify=True, params={'SPOT_CELLS': 10})  # s05 queries a live service; keep the spot check small
 ```

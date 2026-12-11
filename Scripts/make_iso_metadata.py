@@ -1,6 +1,6 @@
 """Write an ISO 19115-2 (gmi/gmd, NOAA InPort-style) metadata record for the speed-weighted relative strike-risk product.
 Run: python3 make_iso_metadata.py   (needs lxml). Numbers are read from the project CSVs so the record stays in step with the data.
-Set RW_PROJ to the project folder if it is not ~/mnt/RightWhale (e.g. on the Mac: the ConklinGeospatial/Projects/RightWhale path)."""
+Set RW_PROJ to the project folder if it is not ~/mnt/RightWhale (e.g. on the Mac: the ConklinGeospatial/Projects/GITHub/RightWhale path)."""
 import csv, datetime, os
 from lxml import etree as ET
 

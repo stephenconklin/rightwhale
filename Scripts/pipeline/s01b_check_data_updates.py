@@ -5,7 +5,7 @@ Writes Documents/data_update_check_<date>.csv (RW_VERIFY=1: Data/_verify/) and p
 are done by the per-source steps. Every 'in project' value comes from rw_config.py (code review PIPE-15).
 Sources that publish only as reports (population estimate, Canadian interim orders, DFO science advice) are listed as manual checks."""
 import csv, datetime, json, os, re, subprocess
-PROJ = os.environ.get('RW_PROJ', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/RightWhale')
+PROJ = os.environ.get('RW_PROJ', '/Users/stephenconklin/Documents/ConklinGeospatial/Projects/GITHub/RightWhale')
 exec(open(PROJ + '/Scripts/pipeline/rw_config.py').read())   # versions currently used
 TODAY = datetime.date.today().isoformat()
 CM = os.path.expanduser('~/venvs/cmems/bin/copernicusmarine')
